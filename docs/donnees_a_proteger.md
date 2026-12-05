@@ -1,7 +1,7 @@
 # Données à protéger et leurs formats
 
 Projet HIDEme — Groupe G6 — Marzak Khawla et Loukhmi Rayane
-Version 0.1 — 5 décembre 2026 — à relire par Rayane
+Version 0.3 — 5 décembre 2026 — à relire par Rayane
 
 Ce fichier liste ce que le bouclier doit masquer.
 Il sert de base aux règles (regex), aux listes, et à l'annotation du jeu de test.
@@ -50,13 +50,16 @@ Le `n` dans l'étiquette numérote les occurrences dans un même message : `[NOM
 
 ### 2.2 CIN (carte nationale d'identité) — `[CIN_n]`
 
-- **Format** : 1 ou 2 lettres, puis 5 à 6 chiffres. Longueur totale maximale : 8. Le premier chiffre n'est pas zéro. Les lettres indiquent la ville de délivrance.
+- **Format** : 1 ou 2 lettres, puis 5 à 7 chiffres. Longueur totale maximale : 8. Le premier chiffre n'est pas zéro. Les lettres indiquent la région de première délivrance (ex. A, AA, AC, AJ = Rabat ; K, KB = Tanger ; BX, DF, PK, PP, PS, PH, PZ = Marocains de l'étranger).
+- **Observé sur document réel** : 1 carte comptée le 5 décembre 2026 → 2 lettres + 6 chiffres = 8 caractères. À confirmer sur 2 ou 3 autres cartes.
+- **Regex de départ** : `[A-Za-z]{1,2}[1-9][0-9]{4,6}` (adaptée de django-localflavor).
 - **Variantes** : majuscules ou minuscules (`bk123456`), espace ou tiret (`BK 123456`, `BK-123456`).
 - **Mots de contexte** : `CIN`, `cin dyali`, `carte nationale`, `la carte`, `بطاقة`, `البطاقة الوطنية`, `CNIE`.
 - **Exemples inventés** : `BK123456`, `J456789`, `AB98765`.
 - **Méthode** : regex + mot de contexte obligatoire. Sans contexte, `AB98765` peut être une référence de commande.
-- **Confiance** : Probable. Format repris par plusieurs bibliothèques open source (django-localflavor, zellige.js, morocco-validator). Je n'ai pas trouvé de page officielle qui donne le format noir sur blanc.
-- **Point ouvert** : un article mentionne une nouvelle CIN à 10 chiffres. Je ne sais pas si ce numéro remplace l'ancien format. À vérifier sur cnie.ma.
+- **Confiance** : Probable, renforcé par 1 observation réelle. Format repris par plusieurs bibliothèques open source (django-localflavor, zellige.js, morocco-validator). Pas de page officielle trouvée qui donne le format noir sur blanc.
+- **Source contradictoire** : Wikipédia décrit un numéro à 12 caractères (1 à 3 lettres + 6 chiffres + 2 chiffres de contrôle), sans citer de source. L'observation réelle (8 caractères) ne correspond pas. On garde le format à 8.
+- **Point ouvert** : l'IDCS (registre national de la population) est un autre numéro, à 10 chiffres, aléatoire. Ce n'est pas la CIN. Hors périmètre de la version 1.
 
 ### 2.3 Téléphone — `[TEL_n]`
 
@@ -74,8 +77,9 @@ Le `n` dans l'étiquette numérote les occurrences dans un même message : `[NOM
 - **Variantes** : avec espaces par groupes (`007 780 0000123456789012 34`), sans espaces.
 - **Mots de contexte** : `RIB`, `rib dyali`, `compte`, `numéro de compte`, `حساب`, `virement`, `virement l`.
 - **Exemples inventés** : `007780000012345678901234`, `011519000001205000534921`, `230780001122334455667788`.
-- **Méthode** : regex 24 chiffres + mot de contexte. La clé des 2 derniers chiffres permet une vérification. Formule de la clé : hypothèse, probablement modulo 97 comme en France. À tester sur des RIB inventés avant de l'activer.
-- **Confiance** : Vérifié pour la longueur (HSBC, Sécurité sociale américaine). Hypothèse pour la clé.
+- **Méthode** : regex 24 chiffres + mot de contexte. La clé des 2 derniers chiffres permet une vérification.
+- **Formule de la clé** : `clé = 97 - ((22 premiers chiffres × 100) mod 97)`. Testée sur 4 RIB d'exemple publiés par des banques et des validateurs : 4 sur 4 corrects. Pas de texte officiel trouvé, mais la formule est la même qu'en France.
+- **Confiance** : Vérifié pour la longueur (HSBC, Sécurité sociale américaine). Probable pour la clé (4 exemples concordants).
 
 ### 2.5 IBAN — `[IBAN_n]`
 
@@ -103,7 +107,8 @@ Le `n` dans l'étiquette numérote les occurrences dans un même message : `[NOM
 - **Mots de contexte** : `CNSS`, `immatriculation`, `numéro cnss`, `الضمان الاجتماعي`, `sécurité sociale`, `AMO`.
 - **Exemples inventés** : `123456789`, `987654321`, `456 789 123`.
 - **Méthode** : regex + mot de contexte obligatoire. 9 chiffres seuls, c'est trop ambigu.
-- **Confiance** : Probable. Deux guides concordants (wafir.ma, usekayn). Pas de page CNSS officielle trouvée qui donne la longueur. À vérifier sur macnss.ma ou sur une attestation CNSS vide.
+- **Confiance** : Probable, mais sources contradictoires. Deux guides disent 9 chiffres (wafir.ma, usekayn). Une autre page du même site wafir.ma dit « 8 ou 10 chiffres ». Pas de page CNSS officielle trouvée. À vérifier en comptant sur une attestation ou un bulletin de paie réel (sans recopier le numéro).
+- **Décision provisoire** : la regex accepte 8 à 10 chiffres, avec mot de contexte obligatoire. On resserrera après vérification.
 - **Point ouvert** : le numéro d'affiliation de l'employeur a un autre format. On ne le traite pas dans la version 1.
 
 ### 2.8 E-mail — `[EMAIL_n]`
@@ -164,21 +169,50 @@ Les positions déjà masquées sont réservées. Une règle suivante ne peut pas
 
 ---
 
-## 5. Sources
+## 5. Cas d'usage principal et numéros non personnels
+
+**Décision (5 décembre 2026)** : le cas d'usage principal est le support client d'une banque. Le support télécom est le cas secondaire. Répartition visée dans le jeu de test : 80 % banque, 20 % télécom.
+
+Pourquoi la banque : elle couvre les 10 types de données. La télécom n'en couvre que 5 ou 6. Si le bouclier marche pour la banque, il marche pour la télécom.
+
+**Banque fictive : « Banque Atlas ».** Les vraies banques ont chacune leurs formats internes, que nous ne connaissons pas. Nous fixons donc nos propres formats. C'est une hypothèse de travail, à dire clairement dans le rapport.
+
+Ces numéros ne sont **pas** des données personnelles. Le bouclier ne doit pas les masquer. Mais ils ressemblent aux données personnelles, donc ils servent de pièges dans le jeu de test.
+
+| Numéro | Format Banque Atlas | Étiquette interne | Risque de confusion |
+|--------|---------------------|-------------------|---------------------|
+| Numéro client | `CL` + 8 chiffres (`CL12345678`) | `NUM_CLIENT` | Faible |
+| Référence de virement | 12 chiffres (`202612050042`) | `REF_VIREMENT` | Avec un bout de RIB |
+| Numéro de réclamation | `REC-` + 6 chiffres (`REC-004512`) | `NUM_RECLAMATION` | Faible |
+| Numéro de chèque | 7 chiffres (`1234567`) | `NUM_CHEQUE` | Avec un CIN sans lettres, ou un CNSS |
+| Code agence | 3 chiffres (`780`) | `CODE_AGENCE` | Avec le code banque du RIB |
+| Numéro de contrat (télécom) | `CT` + 9 chiffres (`CT123456789`) | `NUM_CONTRAT` | Avec un CNSS, si les lettres manquent |
+
+Règle : un numéro précédé de son mot de contexte (`client`, `réclamation`, `chèque`, `agence`, `contrat`) n'est pas masqué. Un numéro de 9 chiffres sans contexte est ambigu : on le laisse tel quel, et on le note dans les cas difficiles du jeu de test.
+
+Numéros à masquer quand même, même s'ils sont « internes » : le numéro de carte (il identifie la personne) et tout numéro de compte.
+
+---
+
+## 6. Sources
 
 - Téléphone : plan national de numérotage du Maroc, ANRT, publié par l'UIT — https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000900004PDFF.pdf
 - RIB (24 chiffres, 3+3+16+2) : HSBC — https://www.hsbc.com.my/content/dam/hsbc/my/docs/help/important-information/morocco-bene-acc-length-notice.pdf ; US Social Security Administration — https://secure.ssa.gov/poms.Nsf/lnx/0202402297
 - IBAN (28 caractères) : ABN AMRO — https://www.abnamro.nl/en/personal/payments/making-payments/international-transfer/morocco.html
 - CNSS (9 chiffres, non officiel) : https://wafir.ma/fr/guide/cnss-tout-savoir-maroc-2026
-- CIN (1–2 lettres + chiffres, max 8, non officiel) : django-localflavor PR #507 — https://github.com/django/django-localflavor/pull/507
+- CIN (1–2 lettres + chiffres, max 8, non officiel) : django-localflavor PR #507 — https://github.com/django/django-localflavor/pull/507 ; préfixes régionaux : https://en.wikipedia.org/wiki/National_identity_card_(Morocco) (sans source citée) ; 1 observation réelle.
+- CNSS, version « 8 ou 10 chiffres » (contradictoire) : https://wafir.ma/fr/cnss/portail-cnss-mon-compte
+- IDCS (10 chiffres, hors périmètre) : guide RNP — https://lodj.ma/attachment/2320164
 - Carte bancaire : algorithme de Luhn, norme ISO/IEC 7812.
 - IBAN : contrôle modulo 97, norme ISO 13616.
 
 ---
 
-## 6. Terminé quand
+## 7. Terminé quand
 
-- [ ] Rayane a relu les 10 fiches.
-- [ ] Les deux points « Probable » (CIN, CNSS) ont été vérifiés sur un site officiel, ou notés comme hypothèses dans le rapport.
-- [ ] La formule de la clé RIB a été testée.
+- [ ] Rayane a relu les 10 fiches et la section 5.
+- [x] Cas d'usage principal choisi : banque.
+- [x] CIN : format confirmé sur 1 document réel (2 lettres + 6 chiffres). À confirmer sur d'autres cartes.
+- [ ] CNSS : longueur confirmée sur un document réel.
+- [x] La formule de la clé RIB a été testée (4 exemples publics, 4 corrects).
 - [ ] Le fichier est sur GitHub.
