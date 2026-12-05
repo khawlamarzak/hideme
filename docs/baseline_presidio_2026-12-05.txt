@@ -1,0 +1,101 @@
+
+===== Presidio, langue = en =====
+  OK   NOM      Karim Alaoui  (vu comme PERSON)
+  RATE CIN      BK123456
+  OK   TEL      0612345678  (vu comme DATE_TIME)
+  FAUX ORGANIZATION « Salam »
+  FAUX ORGANIZATION « CIN »
+  OK   NOM      Fatima Zahra Bennani  (vu comme PERSON)
+  OK   RIB      011780000012345678901234  (vu comme DATE_TIME)
+  FAUX ORGANIZATION « RIB »
+  OK   TEL      +212661234567  (vu comme PHONE_NUMBER)
+  OK   NOM      Youssef El Idrissi  (vu comme PERSON)
+  RATE NOM      خديجة التازي
+  RATE CIN      J456789
+  FAUX PERSON   « السلام، »
+  OK   EMAIL    hamid.berrada@example.ma  (vu comme EMAIL_ADDRESS)
+  OK   CARTE    4111 1111 1111 1111  (vu comme CREDIT_CARD)
+  FAUX URL      « hamid.be »
+  FAUX URL      « example.ma »
+  RATE ADRESSE  12 Derb Sultan, Casablanca
+  FAUX ORGANIZATION « kan sken f 12 »
+  FAUX LOCATION « Casablanca »
+  FAUX ORGANIZATION « l'adresse dyali »
+  OK   NOM      Mohamed Amrani  (vu comme PERSON)
+  OK   CIN      AB98765  (vu comme ORGANIZATION)
+  OK   TEL      07 12 34 56 78  (vu comme PHONE_NUMBER)
+  FAUX DATE_TIME « 07 12 »
+  FAUX DATE_TIME « 56 78 »
+  OK   NOM      Salma Chraibi  (vu comme PERSON)
+  RATE IBAN     MA64011519000001205000534921
+  FAUX ORGANIZATION « IBAN »
+  OK   TEL      0522334455  (vu comme DATE_TIME)
+  OK   NOM      Krim  (vu comme PERSON)
+  FAUX PERSON   « tsiftou liya »
+  OK   CNSS     123456789  (vu comme DATE_TIME)
+  OK   NOM      Nadia Ouazzani  (vu comme PERSON)
+  RATE ADRESSE  Hay Riad Rabat
+  FAUX ORGANIZATION « Numéro »
+
+  Bilan par type :
+    NOM      7/8
+    CIN      1/3
+    TEL      4/4
+    RIB      1/1
+    EMAIL    1/1
+    CARTE    1/1
+    ADRESSE  0/2
+    IBAN     0/1
+    CNSS     1/1
+    TOTAL    16/22 trouvés, 14 fausses alertes
+
+===== Presidio, langue = fr =====
+  OK   NOM      Karim Alaoui  (vu comme PERSON)
+  OK   CIN      BK123456  (vu comme ORGANIZATION)
+  OK   TEL      0612345678  (vu comme PHONE_NUMBER)
+  FAUX PERSON   « Salam »
+  FAUX PERSON   « nbdel numéro dyal tele »
+  OK   NOM      Fatima Zahra Bennani  (vu comme PERSON)
+  RATE RIB      011780000012345678901234
+  FAUX LOCATION « Fatima »
+  FAUX ORGANIZATION « RIB »
+  OK   TEL      +212661234567  (vu comme PHONE_NUMBER)
+  RATE NOM      Youssef El Idrissi
+  FAUX LOCATION « ana Youssef »
+  OK   NOM      خديجة التازي  (vu comme PERSON)
+  RATE CIN      J456789
+  FAUX PERSON   « السلام »
+  OK   EMAIL    hamid.berrada@example.ma  (vu comme EMAIL_ADDRESS)
+  RATE CARTE    4111 1111 1111 1111
+  FAUX URL      « hamid.be »
+  FAUX URL      « example.ma »
+  RATE ADRESSE  12 Derb Sultan, Casablanca
+  FAUX PERSON   « Derb Sultan »
+  FAUX LOCATION « Casablanca »
+  FAUX PERSON   « nbdel »
+  OK   NOM      Mohamed Amrani  (vu comme PERSON)
+  RATE CIN      AB98765
+  OK   TEL      07 12 34 56 78  (vu comme PHONE_NUMBER)
+  FAUX ORGANIZATION « Smiya dyal »
+  FAUX LOCATION « CIN »
+  OK   NOM      Salma Chraibi  (vu comme LOCATION)
+  RATE IBAN     MA64011519000001205000534921
+  FAUX LOCATION « IBAN »
+  OK   TEL      0522334455  (vu comme PHONE_NUMBER)
+  OK   NOM      Krim  (vu comme PERSON)
+  RATE CNSS     123456789
+  OK   NOM      Nadia Ouazzani  (vu comme PERSON)
+  RATE ADRESSE  Hay Riad Rabat
+  FAUX ORGANIZATION « Numéro »
+
+  Bilan par type :
+    NOM      7/8
+    CIN      1/3
+    TEL      4/4
+    RIB      0/1
+    EMAIL    1/1
+    CARTE    0/1
+    ADRESSE  0/2
+    IBAN     0/1
+    CNSS     0/1
+    TOTAL    13/22 trouvés, 15 fausses alertes

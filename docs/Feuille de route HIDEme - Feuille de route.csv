@@ -1,38 +1,38 @@
-﻿Semaine,Phase,Tâche,Responsable,Statut,Livrable
-S1,Cadrage,Valider le sujet et le périmètre avec l'encadrante,Les deux,À faire,Sujet validé
-S1,Cadrage,Créer le dépôt GitHub et la structure du projet,Rayane,À faire,Dépôt initialisé
-S1,Cadrage,Installer Presidio et le tester sur 10 messages,Khawla,À faire,Notes de test
-S1,Cadrage,"Lister les données à protéger et leurs formats (CIN, RIB, téléphone, CNSS, e-mail, IBAN, carte)",Khawla,À faire,Liste des entités
-S2,Cadrage,"Faire la revue de l'existant : outils de masquage, ressources en darija",Les deux,À faire,Note de synthèse
-S2,Cadrage,Tester 2 ou 3 modèles NER existants sur des messages en darija et arabizi,Khawla,À faire,Tableau de résultats
-S2,Cadrage,"Choisir les outils : LangGraph, base vectorielle, modèle de langage",Rayane,À faire,Choix techniques
-S2,Cadrage,Définir le format et les règles d'annotation du jeu de test,Khawla,À faire,Guide d'annotation
-S3,Jeu de test,"Écrire 150 messages à la main (support banque et télécom, données inventées)",Les deux,À faire,150 messages
-S3,Jeu de test,"Générer 350 messages avec un modèle, puis les relire",Rayane,À faire,350 messages relus
-S4,Jeu de test,Annoter les 500 messages,Les deux,À faire,Jeu de test annoté
-S4,Jeu de test,"Vérifier l'annotation : 50 messages annotés par les deux, puis comparés",Les deux,À faire,Taux d'accord
-S4,Jeu de test,"Écrire le script d'évaluation : précision, rappel, F1 par type de donnée",Khawla,À faire,Script d'évaluation
-S5,Bouclier v1,"Brancher Presidio pour les données internationales (e-mail, IBAN, carte)",Khawla,À faire,Module de base
-S5,Bouclier v1,"Écrire les détecteurs marocains : CIN, téléphone, RIB, CNSS",Khawla,À faire,Pack Maroc v1
-S5,Bouclier v1,Écrire le masquage et la restauration (table de correspondance),Rayane,À faire,Fonctions masquer et restaurer
-S6,Bouclier v1,Ajouter les mots de contexte et les clés de contrôle,Khawla,À faire,Détecteurs affinés
-S6,Bouclier v1,Écrire les tests unitaires du bouclier,Rayane,À faire,Tests unitaires
-S6,Bouclier v1,Faire la première mesure : bouclier v1 contre Presidio seul,Khawla,À faire,Rapport de mesure 1
-S7,Bouclier v2,"Construire les listes de prénoms, noms et villes, avec variantes d'écriture",Rayane,À faire,Listes
-S7,Bouclier v2,"Normaliser l'arabizi (chiffres 3, 7, 9) et les mélanges de langues",Khawla,À faire,Normaliseur
-S7,Bouclier v2,Intégrer le meilleur modèle NER existant comme troisième couche,Khawla,À faire,Couche NER
-S8,Bouclier v2,"Affiner un modèle NER sur Colab, seulement si les résultats sont insuffisants",Khawla,À faire,Modèle affiné (optionnel)
-S8,Bouclier v2,Faire la deuxième mesure et analyser les erreurs,Khawla,À faire,Rapport de mesure 2
-S8,Bouclier v2,Préparer la FAQ et 20 documents pour le RAG,Rayane,À faire,Corpus RAG
-S9,Plateforme,Créer le serveur MCP avec 3 outils simulés,Rayane,À faire,Serveur MCP
-S9,Plateforme,Mettre en place le RAG : embeddings et base vectorielle,Rayane,À faire,RAG fonctionnel
-S9,Plateforme,Construire l'agent orchestrateur et 2 agents spécialisés avec LangGraph,Les deux,À faire,Agents
-S10,Plateforme,"Construire la passerelle des outils : restaurer les arguments, masquer les résultats",Khawla,À faire,Passerelle
-S10,Plateforme,Ajouter le journal de traçabilité,Rayane,À faire,Journal
-S10,Plateforme,Écrire 100 scénarios de test pour l'agent,Les deux,À faire,Scénarios
-S11,Évaluation et démo,Comparer l'agent avec et sans bouclier sur les 100 scénarios,Khawla,À faire,Résultats agent
-S11,Évaluation et démo,"Mesurer le RAG (50 questions), les fuites, le temps et le coût",Rayane,À faire,Résultats RAG et coût
-S11,Évaluation et démo,"Créer l'interface Streamlit, l'image Docker et la mise en ligne",Rayane,À faire,Démo en ligne
-S12,Rapport et soutenance,Rédiger le rapport,Les deux,À faire,Rapport
-S12,Rapport et soutenance,Préparer les slides et répéter la démo,Les deux,À faire,Présentation
-S12,Rapport et soutenance,Nettoyer le dépôt et écrire le README,Les deux,À faire,Dépôt final
+﻿Semaine,Phase,Tâche,Responsable,Statut,Livrable,Étapes concrètes,Terminé quand
+S1,Cadrage,Valider le sujet et le périmètre avec l'encadrante,Les deux,À faire,Sujet validé,Envoyer le PDF du sujet à l'encadrante. Noter ses remarques. Ajuster le périmètre.,L'encadrante a validé par écrit.
+S1,Cadrage,Créer le dépôt GitHub et la structure du projet,Rayane,Fait,Dépôt initialisé,Dossiers créés. Dépôt GitHub créé. Rayane invité. Reste : passer le dépôt en privé et vérifier le premier push.,Rayane a cloné le dépôt.
+S1,Cadrage,Installer Presidio et le tester sur 10 messages,Khawla,En cours,Notes de test,Créer .venv. Installer Presidio et spaCy. Placer le script dans tests/. Le lancer. Ajouter vos propres messages.,Le script tourne sur les deux machines. Les résultats sont notés dans docs/.
+S1,Cadrage,"Lister les données à protéger et leurs formats (CIN, RIB, téléphone, CNSS, e-mail, IBAN, carte)",Khawla,À faire,Liste des entités,"Pour chaque type : format exact, exemples valides et invalides, mots de contexte. Vérifier chaque format sur une source officielle.",docs/entites.md couvre les 8 types.
+S2,Cadrage,"Faire la revue de l'existant : outils de masquage, ressources en darija",Les deux,À faire,Note de synthèse,"Chercher les outils de masquage pour l'arabe et la darija. Lire Presidio, DarijaBanking, DarijaBERT. Noter ce qui manque.","Note de 2 pages, avec sources."
+S2,Cadrage,Tester 2 ou 3 modèles NER existants sur des messages en darija et arabizi,Khawla,À faire,Tableau de résultats,"Choisir 2 ou 3 modèles : multilingue, arabe, DarijaBERT. Les lancer sur 30 messages. Compter les noms trouvés.","Tableau : modèle, rappel sur les noms."
+S2,Cadrage,"Choisir les outils : LangGraph, base vectorielle, modèle de langage",Rayane,À faire,Choix techniques,Comparer 2 options par composant. Faire un essai minimal LangGraph + MCP.,"Choix écrits dans docs/, avec la raison."
+S2,Cadrage,Définir le format et les règles d'annotation du jeu de test,Khawla,À faire,Guide d'annotation,"Choisir le format : JSONL avec texte et entités (début, fin, type). Écrire les règles pour les cas ambigus.","Guide écrit, avec 10 exemples annotés."
+S3,Jeu de test,"Écrire 150 messages à la main (support banque et télécom, données inventées)",Les deux,À faire,150 messages,"Répartir par langue (français, arabe, darija, arabizi, mélange) et par scénario. Varier les types de données.",150 messages dans data/.
+S3,Jeu de test,"Générer 350 messages avec un modèle, puis les relire",Rayane,À faire,350 messages relus,Écrire le prompt de génération. Générer par lots de 50. Relire chaque message : corriger ou jeter.,350 messages relus. La part générée est notée.
+S4,Jeu de test,Annoter les 500 messages,Les deux,À faire,Jeu de test annoté,"Annoter par lots de 50, en suivant le guide.",500 messages au format JSONL.
+S4,Jeu de test,"Vérifier l'annotation : 50 messages annotés par les deux, puis comparés",Les deux,À faire,Taux d'accord,Chacun annote les mêmes 50 messages. Calculer l'accord. Corriger le guide en cas de désaccord.,Accord mesuré et noté dans docs/.
+S4,Jeu de test,"Écrire le script d'évaluation : précision, rappel, F1 par type de donnée",Khawla,À faire,Script d'évaluation,"Lire les prédictions et les annotations. Calculer précision, rappel et F1 par type et par langue.",Le script produit un tableau à partir du jeu de test.
+S5,Bouclier v1,"Brancher Presidio pour les données internationales (e-mail, IBAN, carte)",Khawla,À faire,Module de base,"Configurer l'AnalyzerEngine. Garder e-mail, IBAN, carte. Désactiver les détecteurs qui créent de fausses alertes.",Une fonction analyser(texte) renvoie les entités.
+S5,Bouclier v1,"Écrire les détecteurs marocains : CIN, téléphone, RIB, CNSS",Khawla,À faire,Pack Maroc v1,"Un fichier par type dans hideme/detecteurs/. Expression régulière, puis validation.",Chaque détecteur passe ses exemples valides et invalides.
+S5,Bouclier v1,Écrire le masquage et la restauration (table de correspondance),Rayane,À faire,Fonctions masquer et restaurer,"masquer(texte) renvoie le texte masqué et la table. restaurer(texte, table) remet les valeurs. Gérer une valeur citée deux fois.",Aller-retour sans perte sur 20 messages.
+S6,Bouclier v1,Ajouter les mots de contexte et les clés de contrôle,Khawla,À faire,Détecteurs affinés,"Ajouter les mots de contexte en français, darija et arabizi. Ajouter la clé de contrôle du RIB et de la carte.","Moins de fausses alertes qu'avant, mesuré."
+S6,Bouclier v1,Écrire les tests unitaires du bouclier,Rayane,À faire,Tests unitaires,"Utiliser pytest. Couvrir les cas normaux, les cas limites et les cas négatifs.",pytest passe sur les deux machines.
+S6,Bouclier v1,Faire la première mesure : bouclier v1 contre Presidio seul,Khawla,À faire,Rapport de mesure 1,Lancer le script sur les 500 messages. Comparer avec Presidio seul.,Tableau dans docs/mesure1.md.
+S7,Bouclier v2,"Construire les listes de prénoms, noms et villes, avec variantes d'écriture",Rayane,À faire,Listes,Trouver des sources publiques de prénoms et de noms. Ajouter les variantes. Ajouter villes et quartiers.,"Listes dans data/, sources citées."
+S7,Bouclier v2,"Normaliser l'arabizi (chiffres 3, 7, 9) et les mélanges de langues",Khawla,À faire,Normaliseur,"Table de correspondance des chiffres (3, 7, 9). L'appliquer pour la détection seulement. Garder le texte d'origine pour le masquage.","Les noms en arabizi sont mieux trouvés, mesuré."
+S7,Bouclier v2,Intégrer le meilleur modèle NER existant comme troisième couche,Khawla,À faire,Couche NER,Charger le modèle en local. Fusionner ses résultats avec les règles et les listes. Gérer les chevauchements.,Les trois couches sont actives.
+S8,Bouclier v2,"Affiner un modèle NER sur Colab, seulement si les résultats sont insuffisants",Khawla,À faire,Modèle affiné (optionnel),Convertir le jeu au format BIO. Séparer entraînement et test. Entraîner sur Colab.,À faire seulement si le rappel sur les noms est sous 85 %.
+S8,Bouclier v2,Faire la deuxième mesure et analyser les erreurs,Khawla,À faire,Rapport de mesure 2,Relancer la mesure. Classer les erreurs par cause.,"docs/mesure2.md, avec l'analyse des erreurs."
+S8,Bouclier v2,Préparer la FAQ et 20 documents pour le RAG,Rayane,À faire,Corpus RAG,"Écrire une FAQ bancaire fictive. Écrire 20 documents courts, dont certains avec des données inventées.",Corpus dans data/rag/.
+S9,Plateforme,Créer le serveur MCP avec 3 outils simulés,Rayane,À faire,Serveur MCP,"Trois outils : consulter un solde, changer un téléphone, ouvrir une réclamation. Base de clients fictive.",Chaque outil répond à un appel de test.
+S9,Plateforme,Mettre en place le RAG : embeddings et base vectorielle,Rayane,À faire,RAG fonctionnel,Découper les documents. Calculer les embeddings. Indexer. Écrire chercher(question).,10 questions donnent le bon document.
+S9,Plateforme,Construire l'agent orchestrateur et 2 agents spécialisés avec LangGraph,Les deux,À faire,Agents,Graphe LangGraph : l'orchestrateur envoie vers l'agent FAQ ou l'agent actions.,Une demande passe de bout en bout.
+S10,Plateforme,"Construire la passerelle des outils : restaurer les arguments, masquer les résultats",Khawla,À faire,Passerelle,Intercepter chaque appel d'outil. Restaurer les arguments. Masquer le résultat avant le retour au modèle.,Aucune valeur réelle dans les messages envoyés au modèle.
+S10,Plateforme,Ajouter le journal de traçabilité,Rayane,À faire,Journal,"Noter chaque étape en JSON : entrée masquée, outil appelé, durée, coût.",Une conversation se relit étape par étape.
+S10,Plateforme,Écrire 100 scénarios de test pour l'agent,Les deux,À faire,Scénarios,"Pour chaque scénario : message, outil attendu, arguments attendus.",100 scénarios dans data/.
+S11,Évaluation et démo,Comparer l'agent avec et sans bouclier sur les 100 scénarios,Khawla,À faire,Résultats agent,"Lancer les 100 scénarios avec le bouclier, puis sans.",Écart en points noté.
+S11,Évaluation et démo,"Mesurer le RAG (50 questions), les fuites, le temps et le coût",Rayane,À faire,Résultats RAG et coût,50 questions avec réponse de référence. Chercher des valeurs réelles dans le journal. Mesurer temps et coût.,Tableau des quatre mesures.
+S11,Évaluation et démo,"Créer l'interface Streamlit, l'image Docker et la mise en ligne",Rayane,À faire,Démo en ligne,Page de chat avec un panneau « ce que le modèle voit ». Dockerfile. Hébergement.,Un lien public fonctionne.
+S12,Rapport et soutenance,Rédiger le rapport,Les deux,À faire,Rapport,Faire le plan. Rédiger avec vos mots. Ajouter figures et sources.,Rapport relu par les deux.
+S12,Rapport et soutenance,Préparer les slides et répéter la démo,Les deux,À faire,Présentation,10 à 12 slides. Prévoir une vidéo de secours pour la démo. Répéter.,Deux répétitions chronométrées.
+S12,Rapport et soutenance,Nettoyer le dépôt et écrire le README,Les deux,À faire,Dépôt final,Écrire le README. Choisir une licence. Supprimer les fichiers inutiles.,Une autre personne peut installer et lancer le projet.
