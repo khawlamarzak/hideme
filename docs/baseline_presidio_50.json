@@ -1,0 +1,380 @@
+{
+  "fr": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 34,
+    "masque": 45,
+    "fuites": 21,
+    "predictions": 122,
+    "faux_positifs_piege": 13,
+    "faux_positifs_autre": 47,
+    "rappel_strict": 0.4788732394366197,
+    "rappel_masquage": 0.6338028169014085,
+    "precision": 0.2786885245901639,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "rate": 4,
+        "masque": 12,
+        "bon_type": 10,
+        "partiel": 1
+      },
+      "CIN": {
+        "attendu": 6,
+        "masque": 5,
+        "rate": 1,
+        "bon_type": 0,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "bon_type": 15,
+        "masque": 15,
+        "rate": 1,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "masque": 1,
+        "rate": 7,
+        "bon_type": 0,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "masque": 1,
+        "partiel": 2,
+        "bon_type": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "rate": 4,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "bon_type": 3,
+        "masque": 3,
+        "rate": 1,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "partiel": 2,
+        "rate": 1,
+        "masque": 2,
+        "bon_type": 0
+      }
+    },
+    "fausses_alertes_pieges": {
+      "VILLE_SEULE": 8,
+      "NUM_CONTRAT": 2,
+      "NUM_CLIENT": 1,
+      "DATE_RDV": 1,
+      "REF_VIREMENT": 1
+    },
+    "fausses_alertes_autres": {
+      "ORGANIZATION": 8,
+      "ADRESSE": 14,
+      "NOM": 25
+    },
+    "liste_fuites": [
+      [
+        2,
+        "CARTE",
+        "4056 4139 5376 7241"
+      ],
+      [
+        5,
+        "NOM",
+        "amine berrada"
+      ],
+      [
+        8,
+        "NOM",
+        "7amid zerouali"
+      ],
+      [
+        11,
+        "ADRESSE",
+        "98 درب ابن سينا، أكدال، مكناس"
+      ],
+      [
+        14,
+        "CIN",
+        "w837631"
+      ],
+      [
+        14,
+        "TEL",
+        "+212756670106"
+      ],
+      [
+        22,
+        "NOM",
+        "Ayoub Fassi"
+      ],
+      [
+        23,
+        "CNSS",
+        "152 427 868"
+      ],
+      [
+        25,
+        "RIB",
+        "022216073375433036541482"
+      ],
+      [
+        27,
+        "DATE",
+        "14 juin 2006"
+      ],
+      [
+        30,
+        "CARTE",
+        "4343 3200 3791 7697"
+      ],
+      [
+        32,
+        "RIB",
+        "013870831727889579868721"
+      ],
+      [
+        35,
+        "RIB",
+        "181054668893734670656235"
+      ],
+      [
+        36,
+        "CNSS",
+        "304653755"
+      ],
+      [
+        39,
+        "RIB",
+        "157518506716572628498780"
+      ],
+      [
+        41,
+        "RIB",
+        "157783777014363495788545"
+      ],
+      [
+        44,
+        "CARTE",
+        "5775 2047 1167 1909"
+      ],
+      [
+        46,
+        "CARTE",
+        "4913 3412 3281 2061"
+      ],
+      [
+        47,
+        "NOM",
+        "Hajar Fassi"
+      ],
+      [
+        47,
+        "RIB",
+        "007344713493618324210295"
+      ],
+      [
+        48,
+        "RIB",
+        "022648877190659401399007"
+      ]
+    ]
+  },
+  "en": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 36,
+    "masque": 49,
+    "fuites": 16,
+    "predictions": 188,
+    "faux_positifs_piege": 15,
+    "faux_positifs_autre": 84,
+    "rappel_strict": 0.5070422535211268,
+    "rappel_masquage": 0.6901408450704225,
+    "precision": 0.19148936170212766,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "rate": 4,
+        "bon_type": 9,
+        "masque": 12,
+        "partiel": 1
+      },
+      "CIN": {
+        "attendu": 6,
+        "rate": 6,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "bon_type": 15,
+        "masque": 15,
+        "rate": 1,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "masque": 7,
+        "rate": 1,
+        "bon_type": 0,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "rate": 1,
+        "partiel": 2,
+        "bon_type": 0,
+        "masque": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "bon_type": 3,
+        "masque": 4,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "rate": 1,
+        "masque": 1,
+        "bon_type": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 1
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "partiel": 2,
+        "rate": 2,
+        "masque": 1,
+        "bon_type": 0
+      }
+    },
+    "fausses_alertes_pieges": {
+      "VILLE_SEULE": 7,
+      "REF_VIREMENT": 5,
+      "NUM_CONTRAT": 1,
+      "NUM_CHEQUE": 1,
+      "NUM_CLIENT": 1
+    },
+    "fausses_alertes_autres": {
+      "NOM": 34,
+      "ORGANIZATION": 43,
+      "ADRESSE": 7
+    },
+    "liste_fuites": [
+      [
+        5,
+        "NOM",
+        "amine berrada"
+      ],
+      [
+        8,
+        "NOM",
+        "7amid zerouali"
+      ],
+      [
+        11,
+        "ADRESSE",
+        "98 درب ابن سينا، أكدال، مكناس"
+      ],
+      [
+        12,
+        "CIN",
+        "U446578"
+      ],
+      [
+        14,
+        "NOM",
+        "salma naciri"
+      ],
+      [
+        14,
+        "CIN",
+        "w837631"
+      ],
+      [
+        14,
+        "TEL",
+        "+212756670106"
+      ],
+      [
+        19,
+        "CIN",
+        "AD236193"
+      ],
+      [
+        21,
+        "CIN",
+        "BH613542"
+      ],
+      [
+        22,
+        "IBAN",
+        "MA64011241182449353487401670"
+      ],
+      [
+        23,
+        "CNSS",
+        "152 427 868"
+      ],
+      [
+        27,
+        "CIN",
+        "m916934"
+      ],
+      [
+        35,
+        "RIB",
+        "181054668893734670656235"
+      ],
+      [
+        43,
+        "ADRESSE",
+        "Hay Salam Rbat"
+      ],
+      [
+        45,
+        "NOM",
+        "زينب الفاسي"
+      ],
+      [
+        45,
+        "CIN",
+        "AE418699"
+      ]
+    ]
+  }
+}

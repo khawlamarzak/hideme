@@ -1,0 +1,312 @@
+{
+  "regles": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 49,
+    "masque": 49,
+    "fuites": 22,
+    "predictions": 49,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 0.6901408450704225,
+    "rappel_masquage": 0.6901408450704225,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "rate": 17,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "bon_type": 16,
+        "masque": 16,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "bon_type": 8,
+        "masque": 8,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "rate": 5,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": [
+      [
+        5,
+        "NOM",
+        "amine berrada"
+      ],
+      [
+        6,
+        "NOM",
+        "Karim Tazi"
+      ],
+      [
+        8,
+        "NOM",
+        "7amid zerouali"
+      ],
+      [
+        9,
+        "ADRESSE",
+        "119 rue Al Massira, Malabata, Kénitra"
+      ],
+      [
+        11,
+        "ADRESSE",
+        "98 درب ابن سينا، أكدال، مكناس"
+      ],
+      [
+        12,
+        "ADRESSE",
+        "Maarif Rbat"
+      ],
+      [
+        14,
+        "NOM",
+        "salma naciri"
+      ],
+      [
+        17,
+        "ADRESSE",
+        "28 rue Ibn Sina, Hay Hassani, Tanja"
+      ],
+      [
+        20,
+        "NOM",
+        "Amine Chraibi"
+      ],
+      [
+        22,
+        "NOM",
+        "Ayoub Fassi"
+      ],
+      [
+        24,
+        "NOM",
+        "Fatima Zahra Berrada"
+      ],
+      [
+        25,
+        "NOM",
+        "Rachid Ouazzani"
+      ],
+      [
+        26,
+        "NOM",
+        "Amine Amrani"
+      ],
+      [
+        30,
+        "NOM",
+        "Abdellah Chraibi"
+      ],
+      [
+        34,
+        "NOM",
+        "Anas Kettani"
+      ],
+      [
+        37,
+        "NOM",
+        "Youssef Lahlou"
+      ],
+      [
+        42,
+        "NOM",
+        "Hamid El Mansouri"
+      ],
+      [
+        43,
+        "ADRESSE",
+        "Hay Salam Rbat"
+      ],
+      [
+        44,
+        "NOM",
+        "Youssef Bennani"
+      ],
+      [
+        45,
+        "NOM",
+        "زينب الفاسي"
+      ],
+      [
+        47,
+        "NOM",
+        "Hajar Fassi"
+      ],
+      [
+        49,
+        "NOM",
+        "Omar Kettani"
+      ]
+    ]
+  },
+  "regles_plus_presidio": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 59,
+    "masque": 62,
+    "fuites": 6,
+    "predictions": 118,
+    "faux_positifs_piege": 12,
+    "faux_positifs_autre": 39,
+    "rappel_strict": 0.8309859154929577,
+    "rappel_masquage": 0.8732394366197183,
+    "precision": 0.5,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "rate": 4,
+        "masque": 12,
+        "bon_type": 10,
+        "partiel": 1
+      },
+      "CIN": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "bon_type": 16,
+        "masque": 16,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "bon_type": 8,
+        "masque": 8,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "partiel": 2,
+        "rate": 2,
+        "masque": 1,
+        "bon_type": 0
+      }
+    },
+    "fausses_alertes_pieges": {
+      "VILLE_SEULE": 8,
+      "NUM_CONTRAT": 2,
+      "DATE_RDV": 1,
+      "REF_VIREMENT": 1
+    },
+    "fausses_alertes_autres": {
+      "ADRESSE": 14,
+      "NOM": 25
+    },
+    "liste_fuites": [
+      [
+        5,
+        "NOM",
+        "amine berrada"
+      ],
+      [
+        8,
+        "NOM",
+        "7amid zerouali"
+      ],
+      [
+        11,
+        "ADRESSE",
+        "98 درب ابن سينا، أكدال، مكناس"
+      ],
+      [
+        22,
+        "NOM",
+        "Ayoub Fassi"
+      ],
+      [
+        43,
+        "ADRESSE",
+        "Hay Salam Rbat"
+      ],
+      [
+        47,
+        "NOM",
+        "Hajar Fassi"
+      ]
+    ]
+  }
+}
