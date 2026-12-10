@@ -1,0 +1,72 @@
+# Messages écrits à la main pour le jeu de test HIDEme.
+# Une ligne = un message. Les lignes qui commencent par # sont ignorées.
+# « ## auteur X » dit qui a écrit les lignes qui suivent.
+# « ## domaine langue » fixe le domaine et la langue des lignes qui suivent.
+#   domaines : banque, telecom, autre      langues : fr, darija, ar, mixte
+# [TYPE:valeur] = à masquer      {TYPE:valeur} = piège, à ne pas masquer
+# Toutes les valeurs sont INVENTÉES. Jamais une vraie donnée.
+#
+# Les messages ci-dessous ont été rédigés par Claude le 10 décembre 2026, d'après le style
+# observé dans les forums et avis clients marocains (arabizi avec 3/7/9, mélange darija-français,
+# fautes, abréviations). Aucun message réel n'a été copié.
+# Khawla et Rayane ajoutent les leurs sous un en-tête « ## auteur khawla » / « ## auteur rayane ».
+
+## auteur claude
+
+## banque darija
+salam, smiti [NOM:oussama boukhris] w lcarte dyali tsar9at lbar7 f tram, 3afak bloqiwha dghya. rqm dyali [TEL:06 61 23 45 67]
+slm, kayn mochkil f lcompte, dar liya prelevement d {MONTANT:350}dh ma 3reftch 3lach. rib dyali [RIB:011588139986987973091101] w smiti [NOM:7amza la7lou]
+wach momkin nbdel rqm tel dyali ? l9dim [TEL:0612345678] w jdid [TEL:0712 345 678]. cin [CIN:bk 456789]
+lgab dyal agence {CODE_AGENCE:412} kla liya lcarte lbare7 f lil w agence m9fola, chno ndir ? num client {NUM_CLIENT:CL40012233}
+ana [NOM:MARZOUKI Yassine], bghit n3ref wach lvirement {REF_VIREMENT:202612081137} wsel wla mazal, had 3 iyam w walo
+3andi {MOT:amal} f service dyalkom, mn fdlkom chofo liya lcheque {NUM_CHEQUE:4471120} 3lach rj3 impayé, ana f {VILLE_SEULE:tanja}
+salam khouti, bba twafa lah yr7mo, cin dyalo [CIN:A123456] w bghina n3rfo chno lwra9 bach n7lo lcompte, 3ayto 3lia [TEL:+212 661 23 45 67]
+bghit nfta7 compte l weldi, mzyoud f [DATE:14/02/2010], cin dyali [CIN:BH 778899], w rdv ila momkin nhar {DATE_RDV:15/12}
+lapplication ma khddamach mn lbare7, kat9ol liya mot de passe ghalet, ana [NOM:salma ait lahcen], mail dyali [EMAIL:salma.aitlahcen@example.ma]
+wach lagence dyal {VILLE_SEULE:kech} khdama nhar sebt ? w ch7al lfrais dyal lcarte visa ?
+salam, ana sakna f [ADRESSE:derb ghallef casa] bghit nbdel ladresse f lcompte, l9dima kant f {VILLE_SEULE:rbat}
+chi wa7ed 3yet liya mn had rqm [TEL:0522 44 55 66] gal liya rah mn lbanka w bgha code dyal lcarte, wach hadchi s7i7 ??
+salam, lvirement li drt lbar7 mazal ma wsel, rib dyal khoya [RIB:011588139986987973091100] (y9der ghalet f chi ra9m), w smiti [NOM:imane fikri]
+
+## banque fr
+Bonjour, je soussigné M. [NOM:Rachid El Harti], titulaire du compte n° [RIB:022 170 7536455681518844 97], conteste le prélèvement de {MONTANT:1200} DH du {DATE_RDV:03/12}.
+bonjour, ma carte a été bloquée pour "usage frauduleux" alors que c'est moi qui ai payé à {VILLE_SEULE:Marrakech}. numéro de carte [CARTE:4984 1622 9486 6280], merci de la débloquer. [NOM:Ettalbi Soufiane]
+Je n'arrive pas à faire un virement vers la France depuis l'appli. Le mien c'est [IBAN:ma64 1818 7534 7787 6804 5717 8460]. Réclamation déjà ouverte : {NUM_RECLAMATION:REC-118204}.
+bonjour, pouvez vous m'envoyer une attestation de RIB par mail svp ? mon adresse : [EMAIL:AMINE.BERRADA@EXAMPLE.COM], merci d avance
+Suite à mon passage à l'agence {CODE_AGENCE:780} hier, on m'a demandé ma CNIE [CIN:JB912345] et mon numéro CNSS [CNSS:1234 56789] pour le dossier de crédit, est-ce normal ?
+Bonjour, je souhaite clôturer mon compte. Je suis né le [DATE:05-06-1992] à {VILLE_SEULE:Fès}, mon numéro client est {NUM_CLIENT:CL77889900}. Cordialement, [NOM:Lamia Sebti]
+bjr, le distributeur de l'agence {CODE_AGENCE:115} m'a débité {MONTANT:2000} dh sans donner les billets, le {DATE_RDV:08/12} à 22h. mon tel [TEL:06.44.55.66.77]
+Bonjour, est-ce que les frais de tenue de compte ont augmenté cette année ? je ne trouve pas la grille tarifaire sur le site.
+
+## banque ar
+السلام عليكم، اسمي [NOM:أمين الكتاني]، بطاقتي البنكية ضاعت مني اليوم، المرجو توقيفها. رقم هاتفي [TEL:0661234567]
+من فضلكم، التحويل رقم {REF_VIREMENT:202612091150} لم يصل إلى حسابي [RIB:181294055761698716897671] منذ ثلاثة أيام
+أريد فتح حساب لابنتي، ولدت في [DATE:12/03/2015]، وبطاقتي الوطنية رقم [CIN:K 345678]
+ساكنة في [ADRESSE:حي السلام سلا] وأريد تغيير العنوان في الحساب، رقم الزبون {NUM_CLIENT:CL55001122}
+واش الوكالة ديال {VILLE_SEULE:طنجة} خدامة نهار السبت؟
+رقمي [TEL:٠٦١٢٣٤٥٦٧٨] ما خدامش فالتطبيق، عاود سجلوه عافاكم، سميتي [NOM:خديجة بنعلي]
+
+## banque mixte
+Salam, ana [NOM:Youssef Lahlou], j'ai un problème avec le virement {REF_VIREMENT:202612051942} vers [IBAN:MA64 1812 6714 7513 6270 1079 8181], ça fait 4 jours w mazal walo
+bonjour, بغيت نبدل رقم الهاتف, l9dim [TEL:0677889900] jdid [TEL:0611223344], merci. cin [CIN:ab654321]
+svp 3afak, mon fils a utilisé ma carte [CARTE:4601-6105-5008-7549] sur un jeu, {MONTANT:3000}dh, wach momkin remboursement ? rdv possible le {DATE_RDV:15 décembre} ?
+salam, sakna f [ADRESSE:45 avenue hassan 2 agadir] et je veux recevoir le chéquier par courrier, num client {NUM_CLIENT:CL12300045}
+Bonjour, hadi 3 mois w lprélèvement dyal lassurance kayt7seb 2 fois, compte [RIB:230469788093208196727382], réclamation {NUM_RECLAMATION:REC-220017} toujours sans réponse!!
+3andi {AGE:34} ans w bghit crédit immobilier, chhal lmax li momkin ? ana salarié, cnss [CNSS:87654321]
+
+## telecom darija
+salam, rqm dyali [TEL:0661 23 45 67] t9ta3 mn lbare7, ma kaykhdemch la appel la internet, contrat {NUM_CONTRAT:CT100223344}
+bghit nbdel l puce dyali li tsar9at, cin [CIN:BE445566] w smiti [NOM:nadia ouchen], ana sakna f [ADRESSE:lot nasr rqm 5 salé]
+lpass internet dyal 10gb tsala f 2 iyam?? 3afak chofo liya lconso, rqm [TEL:212 7 12 34 56 78]
+fibre ma khddamach f dar mn 3 iyam, ladresse [ADRESSE:résidence al amal imm 3 appt 7 hay riad rabat], technicien ja nhar {DATE_RDV:08/12} w ma dar walo
+facture dyal had chhar jat {MONTANT:890}dh bla sbab, 3adatan {MONTANT:299}. contrat {NUM_CONTRAT:CT998877665}, 3ayto liya 3la [TEL:05 22 11 22 33]
+wach momkin ndir portabilité l rqm dyali mn chi opérateur akhor l 3ndkom bla ma nbdlo ?
+
+## telecom fr
+Bonjour, je souhaite résilier mon contrat {NUM_CONTRAT:CT554433221}. Ligne [TEL:+212 (0) 6 12 34 56 78]. Merci de m'envoyer la confirmation à [EMAIL:y.lahlou@example.ma]
+bonjour j'ai activé une "tonalité" que je n'ai jamais demandée, je suis facturé {MONTANT:10}dh/mois. mon numéro [TEL:0633 44 55 66], mon nom [NOM:BENNANI KHADIJA]
+Bonjour, débit très lent la nuit sur la fibre, ligne [TEL:0537 11 22 33], adresse d'installation [ADRESSE:12 rue oued sebou, agdal, rabat]
+le technicien ne vient jamais, c'est le 3ème rdv manqué. Réclamation {NUM_RECLAMATION:REC-301177}. Je suis à {VILLE_SEULE:Kénitra}.
+
+## auteur khawla
+## banque darija

@@ -10,6 +10,7 @@ Fichier à remplir : `data/messages_manuels.txt`. Une ligne = un message.
 salam, smiti [NOM:hamza bouzidi], CIN dyali [CIN:BE445566], 3ayto liya 3la [TEL:0644556677]
 ```
 
+- `## auteur khawla` : dit qui a écrit les lignes qui suivent. Permet de séparer les scores par auteur.
 - `## banque darija` : en-tête. Il s'applique à toutes les lignes qui suivent, jusqu'au prochain en-tête.
   - domaines : `banque`, `telecom`, `autre`
   - langues : `fr`, `darija` (écrit en lettres latines), `ar` (écrit en arabe), `mixte`

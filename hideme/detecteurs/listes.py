@@ -418,6 +418,16 @@ def detecter_noms(texte, reserve):
                 reserve.append((mots[i + 1][1], mots[k][2]))
                 i = k + 1
                 continue
+        # Nom + prénom : "BENNANI KHADIJA", "Marzouki Yassine" (ordre fréquent sur les documents)
+        k = _lire_nom(mots, texte, i)
+        if k is not None and k + 1 < len(mots) and _colles(texte, mots[k][2], mots[k + 1][1]):
+            fin_p = _lire_prenom(mots, texte, k + 1)
+            if fin_p is not None and _libre(reserve, debut_mot, mots[fin_p][2]):
+                trouves.append({"debut": debut_mot, "fin": mots[fin_p][2], "type": "NOM",
+                                "valeur": texte[debut_mot:mots[fin_p][2]]})
+                reserve.append((debut_mot, mots[fin_p][2]))
+                i = fin_p + 1
+                continue
         # Prénom (+ nom)
         fin_p = _lire_prenom(mots, texte, i)
         if fin_p is None:

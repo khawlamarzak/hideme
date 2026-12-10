@@ -3,6 +3,7 @@ Transforme les messages écrits à la main (data/messages_manuels.txt) en jeu de
 
 Format du fichier texte, une ligne = un message :
 
+    ## auteur khawla                      <- qui a écrit les lignes qui suivent (claude, khawla, rayane...)
     ## banque darija                      <- en-tête : domaine et langue des lignes qui suivent
     Salam, smiti [NOM:Karim Alaoui], CIN dyali [CIN:BK123456], 3ayto liya 3la [TEL:0612345678]
     Bghit nchouf lcompte, num client {NUM_CLIENT:CL12345678}, ana f {VILLE_SEULE:Casa}
@@ -34,6 +35,7 @@ LANGUES = {"fr", "darija", "ar", "mixte"}
 
 RE_MARQUE = re.compile(r"\[([A-Z_]+):([^\]]+)\]|\{([A-Z_]+):([^}]+)\}")
 RE_ENTETE = re.compile(r"^##\s*(\w+)\s+(\w+)\s*$")
+RE_AUTEUR = re.compile(r"^##\s*auteur\s+(\w+)\s*$", re.IGNORECASE)
 
 
 def convertir_ligne(brut, numero):
@@ -66,12 +68,16 @@ def convertir_ligne(brut, numero):
 
 def convertir_fichier(chemin_entree, premier_id=1001):
     lignes, erreurs = [], []
-    domaine, langue = "banque", "darija"
+    domaine, langue, auteur = "banque", "darija", "inconnu"
     ident = premier_id
     with open(chemin_entree, encoding="utf-8") as f:
         for numero, brut in enumerate(f, start=1):
             brut = brut.rstrip("\n")
             if not brut.strip() or brut.lstrip().startswith("#") and not brut.lstrip().startswith("##"):
+                continue
+            m = RE_AUTEUR.match(brut.strip())
+            if m:
+                auteur = m.group(1).lower()
                 continue
             m = RE_ENTETE.match(brut.strip())
             if m:
@@ -84,7 +90,7 @@ def convertir_fichier(chemin_entree, premier_id=1001):
             texte, entites, pieges, err = convertir_ligne(brut.strip(), numero)
             erreurs += err
             lignes.append({"id": ident, "domaine": domaine, "langue": langue, "texte": texte,
-                           "entites": entites, "pieges": pieges, "gabarit": "manuel"})
+                           "entites": entites, "pieges": pieges, "gabarit": "manuel", "auteur": auteur})
             ident += 1
     return lignes, erreurs
 

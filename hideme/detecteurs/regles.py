@@ -43,10 +43,14 @@ RE_IBAN = re.compile(r"(?<![A-Za-z0-9])MA\s?\d{2}(?:\s?\d{4}){6}(?![A-Za-z0-9])"
 RE_RIB = re.compile(r"(?<!\d)(?:\d ?){23}\d(?!\d)")
 RE_CARTE = re.compile(r"(?<!\d)\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}(?!\d)")
 RE_TEL = re.compile(
-    r"(?<![\d+])(?:\+212|00212|212)[ .-]?[5-7](?:[ .-]?\d){8}(?!\d)"   # international
-    r"|(?<!\d)0[5-7](?:[ .-]?\d){8}(?!\d)"                                # national, 10 chiffres
+    r"(?<![\d+])(?:\+212|00212|212)[ .-]?(?:\(0\)[ .-]?)?[5-7](?:[ .-]?\d){8}(?!\d)"   # international, "(0)" toléré
+    r"|(?<!\d)0[5-7](?:[ .-]?\d){8}(?!\d)"                                             # national, 10 chiffres
 )
-RE_CNSS = re.compile(r"(?<![A-Za-z\d])\d{3} ?\d{3} ?\d{2,4}(?![A-Za-z\d])")
+RE_CNSS = re.compile(r"(?<![A-Za-z\d])(?:\d ?){7,9}\d(?![A-Za-z\d])")   # 8 à 10 chiffres, espaces tolérés
+
+# Chiffres arabes orientaux (٠١٢٣٤٥٦٧٨٩ et ۰..۹) -> chiffres ASCII. Même longueur, donc mêmes positions.
+_CHIFFRES_ARABES = {ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")}
+_CHIFFRES_ARABES.update({ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")})
 RE_CIN = re.compile(r"(?<![A-Za-z\d])[A-Za-z]{1,2}[ -]?[1-9]\d{4,6}(?![A-Za-z\d])")
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MOIS = r"(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)"
@@ -109,11 +113,15 @@ def _libre(reserve, debut, fin):
     return all(fin <= d or debut >= f for d, f in reserve)
 
 
-def detecter(texte):
+def detecter(texte_original):
     trouves, reserve = [], []
+    # Les regex tournent sur une copie où les chiffres arabes sont devenus des chiffres ASCII.
+    # La copie a exactement la même longueur, donc les positions valent pour le texte d'origine.
+    texte = texte_original.translate(_CHIFFRES_ARABES)
 
     def ajouter(m, type_):
-        trouves.append({"debut": m.start(), "fin": m.end(), "type": type_, "valeur": m.group()})
+        trouves.append({"debut": m.start(), "fin": m.end(), "type": type_,
+                        "valeur": texte_original[m.start():m.end()]})
         reserve.append((m.start(), m.end()))
 
     # 1. IBAN (28 caractères) — clé obligatoire
