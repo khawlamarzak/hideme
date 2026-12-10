@@ -70,10 +70,10 @@ daoudi harti haddad hamdaoui jebli kadiri mahdaoui nasri rachidi raji rami tahri
 belhaj bel7aj belkadi bouhlal bourkadi drissi errachidi essaadi ezzahiri fadil fikri guessous
 jabri lahrichi loukili maaroufi ma3roufi malki mouhib moussaoui mrabet nassiri ouali oudghiri
 rahmani rhazi sadik salhi serghini slaoui tabit tounsi zahidi zahraoui zekri zouine benhima
-bennis benslimane bouchta boukhari bouhadi chakir chahid chaoui dahbi el mouden mouden fahmi
+bennis benslimane bouchta boukhari bouhadi chakir chahid chaoui dahbi mouden fahmi
 gharbi hajjaj hammoudi jouahri karimi lakhdar lemsaadi mahfoud majdoubi marzouki mesbahi naji
-ouahbi ouardi rabbah rifai sabri sahraoui sekkat siraj talbi tber yousfi zaki zemmouri ait ahmed
-ait a7med ait ali ait 3ali ait lahcen ait omar ait said ben ahmed ben youssef ben omar ould ali
+ouahbi ouardi rabbah rifai sabri sahraoui sekkat siraj talbi tber yousfi zaki zemmouri
+ahmed ali omar said lahcen youssef
 """.split()
 # Les noms composés (deux mots) sont listés à part pour que "ait ahmed" soit lu d'un bloc.
 NOMS_COMPOSES = ["ait ahmed", "ait a7med", "ait ali", "ait 3ali", "ait lahcen", "ait omar", "ait said",
@@ -101,8 +101,18 @@ NOMS_COMPOSES_AR = ["ايت احمد", "ايت علي", "ايت لحسن", "اي
 
 TITRES = {"m", "mr", "mme", "mlle", "monsieur", "madame", "mademoiselle", "si", "lalla", "lala",
           "sidi", "dr", "docteur", "pr", "السيد", "السيدة", "الانسة", "سي", "لالة"}
-CONTEXTE_PRENOM_SEUL = ["smiti", "smiya", "ana ", "je m'appelle", "je m appelle", "moi c'est", "moi c est",
-                        "اسمي", "انا ", "أنا ", "prénom", "prenom", "nom :", "nom:", "signé", "cordialement"]
+CONTEXTE_PRENOM_SEUL = ["smit", "smiy", "ana ", "je m'appelle", "je m appelle", "moi c'est", "moi c est",
+                        "اسمي", "سميتي", "انا ", "أنا ", "prénom", "prenom", "nom", "signé", "cordialement",
+                        "donnees", "données", "client", "titulaire", "الاسم"]
+# Mots qui ne sont jamais un nom de famille (pour ne pas les coller à un prénom).
+MOTS_OUTILS = set("""w o ou et de du la le les l un une des mon ma mes ton ta tes son sa ses
+dyal dyali dyalo dyalha dyalkom dyalna li had hadi hada hadik hadak f fi fl b bl l m3a 3la 3nd 3ndi
+bghit bghit bgha bghina kayn kaynа makaynch ma mazal wach chno chnu chhal ch7al 3afak 3afakom svp
+cin rib tel tele num nmra numero numéro rqm carte compte iban mail email adresse adress ana nta nti
+hna howa hiya homa je tu il elle on nous vous ils et est a à au aux pour par sur avec sans que qui
+rah ra rani raha ghadi ghir bzaf daba lbare7 lbar7 lyoum ghda salam bonjour bonsoir merci svp
+sakna saken sakn mzyoud mzyouda khoya khouti khti wldi bnti bba mama""".split())
+
 
 VILLES = """
 casablanca casa kazablanka الدار البيضاء الدارالبيضاء كازا كازابلانكا
@@ -254,9 +264,10 @@ def _ensemble(mots):
 
 PRENOMS_SET = _ensemble(PRENOMS) | _ensemble(PRENOMS_AR)
 PRENOMS_COMPOSES_SET = _ensemble(PRENOMS_COMPOSES) | _ensemble(PRENOMS_COMPOSES_AR)
-NOMS_SET = _ensemble(NOMS) | _ensemble(NOMS_AR)
+NOMS_SET = (_ensemble(NOMS) | _ensemble(NOMS_AR)) - {"el", "al", "l", "ait", "ben", "bent", "ould", "bou", "abou", "ibn"}
 NOMS_COMPOSES_SET = _ensemble(NOMS_COMPOSES) | _ensemble(NOMS_COMPOSES_AR)
 TITRES_SET = _ensemble(TITRES)
+MOTS_ADRESSE_SET = _ensemble(MOTS_ADRESSE)
 
 
 def _variantes_arabes(mot):
@@ -390,6 +401,16 @@ def _lire_prenom(mots, texte, i):
     return None
 
 
+def _ressemble_a_un_nom(mot):
+    """Mot inconnu des listes, mais plausible comme nom de famille : au moins 3 lettres,
+    pas un mot-outil, pas un mot d'adresse, pas un nombre."""
+    if len(mot) < 3 or mot in MOTS_OUTILS or mot in MOTS_ADRESSE_SET or mot in TITRES_SET:
+        return False
+    if re.fullmatch(r"[\d.,/-]+", mot):
+        return False
+    return mot in PARTICULES or re.fullmatch(r"[^\W\d_]+[\w]*", mot) is not None
+
+
 def _contexte_prenom(texte, debut):
     avant = texte[max(0, debut - 25):debut].lower()
     return any(c in avant for c in CONTEXTE_PRENOM_SEUL)
@@ -434,10 +455,21 @@ def detecter_noms(texte, reserve):
             i += 1
             continue
         k = None
-        if fin_p + 1 < len(mots) and _colles(texte, mots[fin_p][2], mots[fin_p + 1][1]):
+        suivant_colle = fin_p + 1 < len(mots) and _colles(texte, mots[fin_p][2], mots[fin_p + 1][1])
+        if suivant_colle:
             k = _lire_nom(mots, texte, fin_p + 1)
         if k is None and _contexte_prenom(texte, debut_mot):
             k = fin_p
+            # Prénom avec contexte, suivi d'un mot inconnu qui ressemble à un nom : on le prend aussi.
+            if suivant_colle:
+                m1 = mots[fin_p + 1][0]
+                # particule + mot inconnu : "el berkani", "ait oumghar"
+                if m1 in PARTICULES and fin_p + 2 < len(mots) \
+                        and _colles(texte, mots[fin_p + 1][2], mots[fin_p + 2][1]) \
+                        and _ressemble_a_un_nom(mots[fin_p + 2][0]):
+                    k = fin_p + 2
+                elif _ressemble_a_un_nom(m1):
+                    k = fin_p + 1
         if k is not None and _libre(reserve, debut_mot, mots[k][2]):
             trouves.append({"debut": debut_mot, "fin": mots[k][2], "type": "NOM",
                             "valeur": texte[debut_mot:mots[k][2]]})

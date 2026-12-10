@@ -1,0 +1,450 @@
+{
+  "listes_seules": {
+    "messages": 62,
+    "attendu": 86,
+    "bon_type": 31,
+    "masque": 31,
+    "fuites": 55,
+    "predictions": 31,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 0.36046511627906974,
+    "rappel_masquage": 0.36046511627906974,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 23,
+        "bon_type": 22,
+        "masque": 22,
+        "rate": 1,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 12,
+        "rate": 12,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 19,
+        "rate": 19,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 11,
+        "rate": 11,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 3,
+        "rate": 3,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 3,
+        "rate": 3,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 9,
+        "bon_type": 9,
+        "masque": 9,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": [
+      [
+        1001,
+        "TEL",
+        "06 61 23 45 67"
+      ],
+      [
+        1002,
+        "RIB",
+        "011588139986987973091101"
+      ],
+      [
+        1003,
+        "TEL",
+        "0612345678"
+      ],
+      [
+        1003,
+        "TEL",
+        "0712 345 678"
+      ],
+      [
+        1003,
+        "CIN",
+        "bk 456789"
+      ],
+      [
+        1007,
+        "CIN",
+        "A123456"
+      ],
+      [
+        1007,
+        "TEL",
+        "+212 661 23 45 67"
+      ],
+      [
+        1008,
+        "DATE",
+        "14/02/2010"
+      ],
+      [
+        1008,
+        "CIN",
+        "BH 778899"
+      ],
+      [
+        1009,
+        "EMAIL",
+        "salma.aitlahcen@example.ma"
+      ],
+      [
+        1012,
+        "TEL",
+        "0522 44 55 66"
+      ],
+      [
+        1013,
+        "RIB",
+        "011588139986987973091100"
+      ],
+      [
+        1014,
+        "RIB",
+        "022 170 7536455681518844 97"
+      ],
+      [
+        1015,
+        "CARTE",
+        "4984 1622 9486 6280"
+      ],
+      [
+        1015,
+        "NOM",
+        "Ettalbi Soufiane"
+      ],
+      [
+        1016,
+        "IBAN",
+        "ma64 1818 7534 7787 6804 5717 8460"
+      ],
+      [
+        1017,
+        "EMAIL",
+        "AMINE.BERRADA@EXAMPLE.COM"
+      ],
+      [
+        1018,
+        "CIN",
+        "JB912345"
+      ],
+      [
+        1018,
+        "CNSS",
+        "1234 56789"
+      ],
+      [
+        1019,
+        "DATE",
+        "05-06-1992"
+      ],
+      [
+        1020,
+        "TEL",
+        "06.44.55.66.77"
+      ],
+      [
+        1022,
+        "TEL",
+        "0661234567"
+      ],
+      [
+        1023,
+        "RIB",
+        "181294055761698716897671"
+      ],
+      [
+        1024,
+        "DATE",
+        "12/03/2015"
+      ],
+      [
+        1024,
+        "CIN",
+        "K 345678"
+      ],
+      [
+        1027,
+        "TEL",
+        "٠٦١٢٣٤٥٦٧٨"
+      ],
+      [
+        1028,
+        "IBAN",
+        "MA64 1812 6714 7513 6270 1079 8181"
+      ],
+      [
+        1029,
+        "TEL",
+        "0677889900"
+      ],
+      [
+        1029,
+        "TEL",
+        "0611223344"
+      ],
+      [
+        1029,
+        "CIN",
+        "ab654321"
+      ],
+      [
+        1030,
+        "CARTE",
+        "4601-6105-5008-7549"
+      ],
+      [
+        1032,
+        "RIB",
+        "230469788093208196727382"
+      ],
+      [
+        1033,
+        "CNSS",
+        "87654321"
+      ],
+      [
+        1034,
+        "TEL",
+        "0661 23 45 67"
+      ],
+      [
+        1035,
+        "CIN",
+        "BE445566"
+      ],
+      [
+        1036,
+        "TEL",
+        "212 7 12 34 56 78"
+      ],
+      [
+        1038,
+        "TEL",
+        "05 22 11 22 33"
+      ],
+      [
+        1040,
+        "TEL",
+        "+212 (0) 6 12 34 56 78"
+      ],
+      [
+        1040,
+        "EMAIL",
+        "y.lahlou@example.ma"
+      ],
+      [
+        1041,
+        "TEL",
+        "0633 44 55 66"
+      ],
+      [
+        1042,
+        "TEL",
+        "0537 11 22 33"
+      ],
+      [
+        1044,
+        "RIB",
+        "007 780 0001234567890123"
+      ],
+      [
+        1044,
+        "CIN",
+        "bh677999"
+      ],
+      [
+        1045,
+        "CIN",
+        "AB123456"
+      ],
+      [
+        1045,
+        "RIB",
+        "007 780 0009876543210987"
+      ],
+      [
+        1046,
+        "TEL",
+        "0612121517"
+      ],
+      [
+        1050,
+        "RIB",
+        "007 780 0004567891234567"
+      ],
+      [
+        1053,
+        "CIN",
+        "BH677999"
+      ],
+      [
+        1053,
+        "RIB",
+        "007810000012345678901234"
+      ],
+      [
+        1054,
+        "CIN",
+        "BH123456"
+      ],
+      [
+        1054,
+        "RIB",
+        "007810000012345678901234"
+      ],
+      [
+        1055,
+        "TEL",
+        "0612121517"
+      ],
+      [
+        1057,
+        "CIN",
+        "BK123456"
+      ],
+      [
+        1059,
+        "RIB",
+        "007810000012345678901234"
+      ],
+      [
+        1061,
+        "TEL",
+        "0612345678"
+      ]
+    ]
+  },
+  "bouclier": {
+    "messages": 62,
+    "attendu": 86,
+    "bon_type": 85,
+    "masque": 85,
+    "fuites": 1,
+    "predictions": 85,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 0.9883720930232558,
+    "rappel_masquage": 0.9883720930232558,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 23,
+        "bon_type": 22,
+        "masque": 22,
+        "rate": 1,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 12,
+        "bon_type": 12,
+        "masque": 12,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 19,
+        "bon_type": 19,
+        "masque": 19,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 11,
+        "bon_type": 11,
+        "masque": 11,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 9,
+        "bon_type": 9,
+        "masque": 9,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": [
+      [
+        1015,
+        "NOM",
+        "Ettalbi Soufiane"
+      ]
+    ]
+  }
+}

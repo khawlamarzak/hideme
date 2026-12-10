@@ -69,4 +69,33 @@ Bonjour, débit très lent la nuit sur la fibre, ligne [TEL:0537 11 22 33], adre
 le technicien ne vient jamais, c'est le 3ème rdv manqué. Réclamation {NUM_RECLAMATION:REC-301177}. Je suis à {VILLE_SEULE:Kénitra}.
 
 ## auteur khawla
+# Série 1 : messages bruts, écrits spontanément le 10 décembre 2026. Le vrai nom a été remplacé par un nom inventé.
+## banque mixte
+salam j ai perdu ma carte et je veux la bloquer svp voila la les donnees [NOM:hind berkani] rib : [RIB:007 780 0001234567890123] cin :[CIN:bh677999]
+bonsoir wahed virement mawsselsh cin dyali : [CIN:AB123456] et le rib : [RIB:007 780 0009876543210987]
 ## banque darija
+3afakom bghit nbdel num dyali haya nmra [TEL:0612121517]
+## banque mixte
+ana bdelt dar nv adreesse est [ADRESSE:24 rue ibn sina hay riad rabat]
+hi mkn9dersh ntconnecta l application m3rftsh 3lash voila le nom [NOM:hind berkani]
+salam je veux ouvrir un nv compte pour wldi sghir
+la carte mshat liya voila rib : [RIB:007 780 0004567891234567] smiya : [NOM:sara el amrani]
+## banque darija
+svp shnahoma les horaires dyalkom bghit nji nhar tnin m3a {HEURE:9} pour un truc
+## telecom fr
+la facture trop eleve.
+
+## auteur khawla_v2
+# Série 2 : les mêmes 10 situations, reformulées (structure plus régulière). Le vrai nom a été remplacé.
+## banque mixte
+Salam j'ai perdu ma carte et je veux la bloquer svp, smiti [NOM:Hind Berkani], CIN [CIN:BH677999], RIB [RIB:007810000012345678901234].
+Bonsoir, wahed virement mawsselsh l compte dyali, CIN dyali [CIN:BH123456], RIB [RIB:007810000012345678901234], wach t9dro tchoufo liya?
+3afakom bghit nbdel num dyali, hadi hiya nmra jdida [TEL:0612121517], smiti [NOM:Salma Bennani].
+Ana bdelt dar, nouvelle adresse dyali [ADRESSE:résidence Al Amal, immeuble 4, appartement 12, Hay Riad Rabat], smiti [NOM:Youssef Alaoui].
+Hi, mkn9dersh ntconnecta l'application, kat3tini erreur, smiti [NOM:Imane Idrissi], CIN [CIN:BK123456].
+Salam, je veux ouvrir un nouveau compte pour wldi sghir, smito [NOM:Adam Berkani], wach khasni CIN dyalo?
+Salam, le guichet automatique kla liya la carte, smiti [NOM:Karim Bennani], RIB [RIB:007810000012345678901234], 3afakom chno ndir?
+Svp chnahoma les horaires dyalkom? Bghit nji nhar tnin m3a {HEURE:9} pour un renseignement.
+## telecom mixte
+La facture dyal téléphone had chhar tal3a bzaf, numéro dyali [TEL:0612345678], bghit nefhem 3lach zado liya les frais.
+Salam, internet ma kaykhdemch f dar, smiti [NOM:Fatima Zahra Alaoui], adresse dyali [ADRESSE:Hay Salam, immeuble 8, appartement 3, Casablanca], 3afakom choufo liya l problème.

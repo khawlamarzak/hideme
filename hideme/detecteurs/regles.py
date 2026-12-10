@@ -41,6 +41,8 @@ FENETRE_APRES = 20
 # ---------------------------------------------------------------------------
 RE_IBAN = re.compile(r"(?<![A-Za-z0-9])MA\s?\d{2}(?:\s?\d{4}){6}(?![A-Za-z0-9])", re.IGNORECASE)
 RE_RIB = re.compile(r"(?<!\d)(?:\d ?){23}\d(?!\d)")
+# Un client tape parfois un RIB incomplet (20 à 23 chiffres). Avec le mot "rib" ou "compte" devant, on masque quand même.
+RE_RIB_APPROX = re.compile(r"(?<!\d)(?:\d ?){19,23}\d(?!\d)")
 RE_CARTE = re.compile(r"(?<!\d)\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}(?!\d)")
 RE_TEL = re.compile(
     r"(?<![\d+])(?:\+212|00212|212)[ .-]?(?:\(0\)[ .-]?)?[5-7](?:[ .-]?\d){8}(?!\d)"   # international, "(0)" toléré
@@ -134,6 +136,11 @@ def detecter(texte_original):
         if not _libre(reserve, m.start(), m.end()):
             continue
         if cle_rib_ok(_chiffres(m.group())) or _contexte_present(texte, m.start(), m.end(), CONTEXTES["RIB"]):
+            ajouter(m, "RIB")
+
+    # 2 bis. RIB incomplet ou mal tapé (20 à 24 chiffres) — mot de contexte obligatoire
+    for m in RE_RIB_APPROX.finditer(texte):
+        if _libre(reserve, m.start(), m.end()) and _contexte_present(texte, m.start(), m.end(), CONTEXTES["RIB"]):
             ajouter(m, "RIB")
 
     # 3. Carte bancaire (13 à 19 chiffres) — Luhn obligatoire
