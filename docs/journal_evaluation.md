@@ -64,3 +64,24 @@ Réserves :
 - DarijaBERT-arabizi est meilleur seul sur l'arabizi (87 % contre 70 %). Piste v3.1 : les deux modèles en union. À mesurer (temps doublé, fausses alertes additionnées).
 - GLiNER attrape tout mais masque 25 mots qui ne sont pas des noms, en 350 ms : rejeté.
 - Sur le Mac Intel de Khawla, `torch` n'est pas installable (Python 3.13) : le bouclier y tourne en v2.2. La v3 tourne sur Colab ou un serveur Linux.
+
+## Jeu « noms inconnus » (11 décembre 2026)
+
+`data/jeu_test_noms_inconnus_45.jsonl` : 45 messages dont les 45 noms de famille sont absents des listes.
+Trois familles de 15 : A = prénom connu + nom inconnu avec contexte ; B = prénom inconnu + nom inconnu avec contexte ;
+C = nom sans aucun contexte (signature en fin de message, ou nom avant prénom).
+
+| Version | Famille A | Famille B | Famille C | Noms trouvés | Rappel toutes données | Fausses alertes |
+|---|---|---|---|---|---|---|
+| v2.2 règles + listes | 9 / 15 | 0 / 15 | 0 / 15 | **9 / 45 (20 %)** | 58 % | 0 |
+| v3 + XLM-R (seuil 0.5, Docker) | | | | **27 entiers + 4 partiels / 45 (69 %)**, 14 ratés | 80 % | 2 (hors pièges) |
+| v3.1 union XLM-R + DarijaBERT-arabizi | à mesurer | | | | | |
+
+Résultat v3 mesuré le 11 décembre dans le conteneur Docker (`hideme-api`, Linux, CPU) : XLM-R fait passer les
+noms trouvés de 9 à 31 sur 45. Les formats fixes (CIN, TEL, RIB, carte, e-mail, date) restent à 100 %.
+Il reste 14 noms ratés et 2 fausses alertes. Le détail par famille et par langue est à relever avec `--details`.
+
+Lecture : sans NER, le bouclier ne tient que par les listes et le contexte. Dès que le nom est inconnu et que
+le prénom aussi (famille B), ou qu'il n'y a pas de mot de contexte (famille C), tout passe. C'est le cas réel
+d'une banque qui reçoit des clients aux noms rares. La couche 3 n'est pas un bonus : c'est elle qui tient la
+promesse « masquer les noms qu'on ne connaît pas ».

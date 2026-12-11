@@ -59,6 +59,9 @@ def evaluer(lignes, detecteur, afficher_details=False):
         preds = detecteur(texte)
         total["predictions"] += len(preds)
         touchees = [False] * len(preds)
+        if afficher_details:
+            extra = " ".join(f"{k}={ligne[k]}" for k in ("langue", "famille", "domaine") if k in ligne)
+            print(f"--- {ligne['id']} {extra} : {texte[:70]!r}")
 
         for e in ligne["entites"]:
             t = e["type"]

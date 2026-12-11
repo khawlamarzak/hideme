@@ -26,18 +26,24 @@ from hideme.detecteurs import regles, listes  # noqa: E402
 
 
 def detecter(texte, ner=None):
-    """ner : un objet DetecteurNER (couche 3), ou None pour s'en passer."""
+    """ner : un objet DetecteurNER (couche 3), une liste de plusieurs (union), ou None pour s'en passer."""
     trouves = regles.detecter(texte)
     reserve = [(e["debut"], e["fin"]) for e in trouves]
     trouves += listes.detecter(texte, reserve)
     if ner is not None:
-        reserve = [(e["debut"], e["fin"]) for e in trouves]
-        trouves += ner.detecter(texte, reserve)
+        for modele in (ner if isinstance(ner, (list, tuple)) else [ner]):
+            reserve = [(e["debut"], e["fin"]) for e in trouves]
+            trouves += modele.detecter(texte, reserve)
     return sorted(trouves, key=lambda e: e["debut"])
 
 
 def masquer(texte, ner=None):
     return regles.masquer(texte, detecter(texte, ner))
+
+
+def masquer_avec(texte, detections):
+    """Masque avec des détections déjà calculées (évite de détecter deux fois)."""
+    return regles.masquer(texte, detections)
 
 
 restaurer = regles.restaurer

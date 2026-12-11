@@ -7,6 +7,7 @@ Usage :
     python tests/eval_bouclier.py --json docs/eval_bouclier_v2.json
     python tests/eval_bouclier.py --ner                         # v3 : + modèle NER par défaut (XLM-R), demande torch
     python tests/eval_bouclier.py --ner Oelbourki/ner-DarijaBERT-arabizi
+    python tests/eval_bouclier.py --ner Davlan/xlm-roberta-base-ner-hrl Oelbourki/ner-DarijaBERT-arabizi --seuil 0.3   # v3.1 union
 """
 
 import argparse
@@ -37,16 +38,22 @@ if __name__ == "__main__":
     ap.add_argument("--fichier", default=str(RACINE / "data" / "jeu_test_v0_50.jsonl"))
     ap.add_argument("--details", action="store_true")
     ap.add_argument("--json", default=None)
-    ap.add_argument("--ner", nargs="?", const="defaut", default=None,
-                    help="ajoute la couche 3 ; sans valeur = modèle par défaut, sinon un nom de modèle Hugging Face")
+    ap.add_argument("--ner", nargs="*", default=None,
+                    help="ajoute la couche 3 ; sans valeur = modèle par défaut ; un nom = ce modèle ; deux noms = union")
+    ap.add_argument("--seuil", type=float, default=0.5, help="seuil de confiance du NER")
     args = ap.parse_args()
 
-    if args.ner:
+    if args.ner is not None:
         from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
-        nom = MODELE_PAR_DEFAUT if args.ner == "defaut" else args.ner
-        NER = DetecteurNER(nom)
-        print(f"Couche 3 : {nom} (chargé en {NER.temps_chargement:.1f} s)")
-    version = "v3 : règles + listes + NER" if args.ner else "v2 : règles + listes"
+        noms = args.ner or [MODELE_PAR_DEFAUT]
+        modeles = []
+        for nom in noms:
+            d = DetecteurNER(nom, seuil=args.seuil)
+            print(f"Couche 3 : {nom} (chargé en {d.temps_chargement:.1f} s, seuil {args.seuil})")
+            modeles.append(d)
+        NER = modeles if len(modeles) > 1 else modeles[0]
+    version = ("v3.1 : règles + listes + NER en union" if args.ner and len(args.ner) > 1
+               else "v3 : règles + listes + NER" if args.ner is not None else "v2 : règles + listes")
 
     lignes = lire_jsonl(args.fichier)
     res = {}
