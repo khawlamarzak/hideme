@@ -30,28 +30,37 @@ Les corrections ont été faites après avoir vu les messages. Les 100 % sur ces
 La mesure honnête de v2.2 demande de nouveaux messages, écrits par d'autres personnes, non vus avant.
 Reste une fuite connue : nom inconnu placé avant le prénom, sans contexte (« Ettalbi Soufiane »). C'est le rôle de la couche 3 (NER).
 
-## Couche 3 : banc d'essai NER du 10 décembre 2026 (Colab, CPU)
+## Couche 3 : banc d'essai NER des 10 et 11 décembre 2026 (Colab, CPU)
 
 NER seul = rappel du modèle sur les NOM, sans règles ni listes. FA = fausses alertes du NER seul.
-Bouclier + NER = règles v2.2 + listes + ce modèle.
+Bouclier + NER = règles v2.2 + listes + ce modèle. Deux jeux : généré (50 msgs, 17 noms) et manuel (62 msgs, 23 noms).
 
-| Modèle | Jeu | NER seul | FA | Bouclier + NER | Précision | Fuites | ms / msg |
-|---|---|---|---|---|---|---|---|
-| Davlan/bert-base-multilingual-cased-ner-hrl | généré 50 | 82 % | 5 | 100 % | 99 % | 0 | 146 |
-| Davlan/bert-base-multilingual-cased-ner-hrl | manuel 62 | 52 % | 1 | 99 % | 99 % | 1 | 151 |
-| hananour/darija-ner | généré 50 | 76 % | 17 | 100 % | 82 % | 0 | 226 |
-| hananour/darija-ner | manuel 62 | 52 % | 17 | **100 %** | 85 % | 0 | 186 |
-| Oelbourki/ner-DarijaBERT-arabizi | généré 50 | 71 % | 3 | 100 % | 100 % | 0 | 142 |
-| Oelbourki/ner-DarijaBERT-arabizi | manuel 62 | **87 %** | 1 | 99 % | 100 % | 1 | 140 |
-| mohannad-tazi/NER_Darija_MAR_FSBM | les deux | 0 % | 0 | = v2.2 | | | — à diagnostiquer (0 sortie) |
-| AchrafSoltani/MoRoBERTa | les deux | 0 % | 0 | = v2.2 | | | — à diagnostiquer (0 sortie) |
-| Davlan/xlm-roberta-base-ner-hrl | — | | | | | | échec de chargement (sentencepiece) |
-| urchade/gliner_multi-v2.1 | — | | | | | | pas encore lancé |
+| Modèle | NER seul généré / manuel | FA généré / manuel | Bouclier + NER | Fuites | Précision | ms / msg |
+|---|---|---|---|---|---|---|
+| **Davlan/xlm-roberta-base-ner-hrl** | 82 % / 70 % | 3 / 1 | **100 % / 100 %** | **0 / 0** | 97 % / 99 % | 142–234 |
+| Oelbourki/ner-DarijaBERT-arabizi | 71 % / **87 %** | 3 / 1 | 100 % / 99 % | 0 / 1 | 100 % / 100 % | 132–136 |
+| Davlan/bert-base-multilingual-cased-ner-hrl | 82 % / 52 % | 5 / 1 | 100 % / 99 % | 0 / 1 | 99 % / 99 % | 133–135 |
+| urchade/gliner_multi-v2.1 (zéro-shot, « person ») | 82 % / 87 % | **26 / 25** | 100 % / 100 % | 0 / 0 | 85 % / 81 % | **337–352** |
+| hananour/darija-ner | 76 % / 52 % | 17 / 17 | 100 % / 100 % | 0 / 0 | 82 % / 85 % | 170–181 |
+| mohannad-tazi/NER_Darija_MAR_FSBM | 0 % | 0 | = v2.2 | | | étiquettes LABEL_0…LABEL_8 non nommées ; voir diagnostic |
+| AchrafSoltani/MoRoBERTa | 0 % | 0 | = v2.2 | | | pas de tête NER dans le dépôt (classifier MISSING) ; inutilisable |
 
-Lecture :
-- Le meilleur NER seul sur nos messages est `Oelbourki/ner-DarijaBERT-arabizi` : 87 % des noms, 1 fausse alerte, 140 ms.
-- `hananour/darija-ner` est le seul à attraper « Ettalbi Soufiane », mais il lève 15 à 17 fausses alertes : inutilisable tel quel.
-- Ajouté au bouclier v2.2, aucun modèle ne change le score global (99 %) : les listes et le contexte font déjà presque tout.
-  La valeur du NER est ailleurs : c'est le filet de sécurité quand un nom n'est ni dans les listes ni en contexte.
-- Tous les modèles tiennent l'objectif de temps (< 300 ms par message sur CPU).
-- Les jeux sont petits (23 noms dans le jeu manuel). Un écart de 1 ou 2 noms n'est pas significatif.
+Variante « le NER propose aussi des adresses » (mBERT) : 8 villes seules masquées à tort sur le jeu généré, 3 sur le manuel, « France » masqué, aucune adresse complète trouvée en entier. **Rejetée** : le NER reste limité aux noms, les adresses restent aux listes.
+
+Diagnostic (cellule 5 bis) :
+- mohannad-tazi : 9 étiquettes nommées LABEL_0 à LABEL_8. Sur l'arabe, « أمين » → LABEL_7 (0,99) et « الكتاني » → LABEL_8 (1,00), probablement B-PER / I-PER. Sur le latin et l'arabizi, il étiquette des bouts de phrase entiers (« merci de la débloquer », « lcarte dyali tsar9at f tram ») : inutilisable hors lettres arabes, ce qui confirme la fiche de MoRoBERTa (modèle arabe sur arabizi ≈ F1 0,02).
+- MoRoBERTa : 2 étiquettes, tête initialisée au hasard, toute la phrase en LABEL_0 à 0,57. Le dépôt ne contient pas le modèle NER annoncé.
+- Cause des échecs de chargement de XLM-R et GLiNER : versions incompatibles de `protobuf` (gencode 7.36 / runtime 6.33) sur Colab. Corrigé par `pip install -U protobuf`.
+
+### Décision (11 décembre 2026)
+
+**Couche 3 = `Davlan/xlm-roberta-base-ner-hrl`**, noms seulement, seuil 0,5.
+- Seul modèle propre sans fuite sur les deux jeux (il attrape « Ettalbi Soufiane », nom inconnu avant le prénom, sans contexte).
+- 1 fausse alerte sur le jeu manuel.
+- Sous l'objectif de 300 ms par message sur CPU.
+
+Réserves :
+- L'avantage sur DarijaBERT-arabizi tient à un seul nom. Avec 23 noms, ce n'est pas significatif.
+- DarijaBERT-arabizi est meilleur seul sur l'arabizi (87 % contre 70 %). Piste v3.1 : les deux modèles en union. À mesurer (temps doublé, fausses alertes additionnées).
+- GLiNER attrape tout mais masque 25 mots qui ne sont pas des noms, en 350 ms : rejeté.
+- Sur le Mac Intel de Khawla, `torch` n'est pas installable (Python 3.13) : le bouclier y tourne en v2.2. La v3 tourne sur Colab ou un serveur Linux.

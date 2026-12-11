@@ -46,7 +46,17 @@ python tests/eval_ner.py --modeles urchade/gliner_multi-v2.1 --backend gliner --
 
 Si un modèle ne se charge pas (nom changé, dépendance manquante), le script l'indique et passe au suivant.
 
-## Décision attendue
+## Résultat et décision (11 décembre 2026)
+
+Banc d'essai fait sur Colab, CPU. Tableau complet et diagnostic dans `journal_evaluation.md`.
+
+**Retenu : `Davlan/xlm-roberta-base-ner-hrl`** (XLM-R, 10 langues dont arabe et français). Zéro fuite sur les deux jeux, 1 fausse alerte, 142 à 234 ms.
+- Candidat 5 (MoRoBERTa) : le dépôt ne contient pas de tête NER, inutilisable.
+- Candidat 4 (mohannad-tazi) : étiquettes non nommées, correct en arabe, bruité en latin.
+- Candidat 7 (GLiNER) : attrape tout mais 25 fausses alertes et 350 ms.
+- Candidat 6 (DarijaBERT-arabizi) : meilleur seul sur l'arabizi (87 %). Piste v3.1 en union avec XLM-R.
+
+## Décision attendue (critère fixé avant le banc d'essai)
 
 - Un modèle atteint ≥ 90 % de rappel sur les noms avec peu de fausses alertes et < 300 ms : on le garde, pas d'entraînement.
 - Aucun n'y arrive : on fine-tune le meilleur sur nos données (générateur + DarNERcorp + jeu arabizi `AchrafSoltani/morisco-ner`), sur Colab.

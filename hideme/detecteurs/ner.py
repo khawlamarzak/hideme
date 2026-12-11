@@ -22,6 +22,10 @@ API :
 
 import time
 
+# Modèle retenu le 11 décembre 2026 après le banc d'essai (docs/journal_evaluation.md) :
+# seul modèle sans fuite sur les deux jeux, 1 fausse alerte, ~150-230 ms par message sur CPU.
+MODELE_PAR_DEFAUT = "Davlan/xlm-roberta-base-ner-hrl"
+
 
 def _libre(reserve, debut, fin):
     return all(fin <= d or debut >= f for d, f in reserve)
@@ -63,7 +67,7 @@ def _fusionner(texte, spans):
 
 
 class DetecteurNER:
-    def __init__(self, modele, backend="transformers", seuil=0.5, adresses=False, etiquettes=None):
+    def __init__(self, modele=MODELE_PAR_DEFAUT, backend="transformers", seuil=0.5, adresses=False, etiquettes=None):
         self.modele, self.backend, self.seuil, self.adresses = modele, backend, seuil, adresses
         self.temps_chargement = None
         t0 = time.time()
@@ -109,7 +113,7 @@ class DetecteurNER:
 
 if __name__ == "__main__":
     import sys
-    modele = sys.argv[1] if len(sys.argv) > 1 else "Davlan/bert-base-multilingual-cased-ner-hrl"
+    modele = sys.argv[1] if len(sys.argv) > 1 else MODELE_PAR_DEFAUT
     backend = "gliner" if "gliner" in modele.lower() else "transformers"
     print("Chargement de", modele, "...")
     ner = DetecteurNER(modele, backend=backend, adresses=True)
