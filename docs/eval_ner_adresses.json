@@ -1,0 +1,444 @@
+{
+  "Davlan/bert-base-multilingual-cased-ner-hrl": {
+    "temps_chargement_s": 12.823111057281494,
+    "jeu_test_v0_50.jsonl": {
+      "ner_seul": {
+        "messages": 50,
+        "attendu": 22,
+        "bon_type": 14,
+        "masque": 14,
+        "fuites": 4,
+        "predictions": 37,
+        "faux_positifs_piege": 8,
+        "faux_positifs_autre": 6,
+        "rappel_strict": 0.6363636363636364,
+        "rappel_masquage": 0.6363636363636364,
+        "precision": 0.3783783783783784,
+        "par_type": {
+          "NOM": {
+            "attendu": 17,
+            "rate": 3,
+            "bon_type": 14,
+            "masque": 14,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 5,
+            "partiel": 4,
+            "rate": 1,
+            "bon_type": 0,
+            "masque": 0
+          }
+        },
+        "fausses_alertes_pieges": {
+          "VILLE_SEULE": 8
+        },
+        "fausses_alertes_autres": {
+          "ADRESSE": 4,
+          "NOM": 2
+        },
+        "liste_fuites": [
+          [
+            5,
+            "NOM",
+            "amine berrada"
+          ],
+          [
+            8,
+            "NOM",
+            "7amid zerouali"
+          ],
+          [
+            14,
+            "NOM",
+            "salma naciri"
+          ],
+          [
+            43,
+            "ADRESSE",
+            "Hay Salam Rbat"
+          ]
+        ]
+      },
+      "bouclier_plus_ner": {
+        "messages": 50,
+        "attendu": 71,
+        "bon_type": 71,
+        "masque": 71,
+        "fuites": 0,
+        "predictions": 84,
+        "faux_positifs_piege": 8,
+        "faux_positifs_autre": 5,
+        "rappel_strict": 1.0,
+        "rappel_masquage": 1.0,
+        "precision": 0.8452380952380952,
+        "par_type": {
+          "NOM": {
+            "attendu": 17,
+            "bon_type": 17,
+            "masque": 17,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 6,
+            "bon_type": 6,
+            "masque": 6,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 16,
+            "bon_type": 16,
+            "masque": 16,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 8,
+            "bon_type": 8,
+            "masque": 8,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 4,
+            "bon_type": 4,
+            "masque": 4,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 6,
+            "bon_type": 6,
+            "masque": 6,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 4,
+            "bon_type": 4,
+            "masque": 4,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 5,
+            "bon_type": 5,
+            "masque": 5,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {
+          "VILLE_SEULE": 8
+        },
+        "fausses_alertes_autres": {
+          "ADRESSE": 4,
+          "NOM": 1
+        },
+        "liste_fuites": []
+      },
+      "ms_par_message": 148.92452716827393
+    },
+    "jeu_test_manuel.jsonl": {
+      "ner_seul": {
+        "messages": 62,
+        "attendu": 32,
+        "bon_type": 12,
+        "masque": 11,
+        "fuites": 15,
+        "predictions": 31,
+        "faux_positifs_piege": 3,
+        "faux_positifs_autre": 4,
+        "rappel_strict": 0.375,
+        "rappel_masquage": 0.34375,
+        "precision": 0.3870967741935484,
+        "par_type": {
+          "NOM": {
+            "attendu": 23,
+            "rate": 9,
+            "partiel": 3,
+            "bon_type": 12,
+            "masque": 11
+          },
+          "CIN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 9,
+            "rate": 6,
+            "partiel": 3,
+            "bon_type": 0,
+            "masque": 0
+          }
+        },
+        "fausses_alertes_pieges": {
+          "VILLE_SEULE": 3
+        },
+        "fausses_alertes_autres": {
+          "ADRESSE": 3,
+          "NOM": 1
+        },
+        "liste_fuites": [
+          [
+            1001,
+            "NOM",
+            "oussama boukhris"
+          ],
+          [
+            1002,
+            "NOM",
+            "7amza la7lou"
+          ],
+          [
+            1009,
+            "NOM",
+            "salma ait lahcen"
+          ],
+          [
+            1011,
+            "ADRESSE",
+            "derb ghallef casa"
+          ],
+          [
+            1013,
+            "NOM",
+            "imane fikri"
+          ],
+          [
+            1022,
+            "NOM",
+            "أمين الكتاني"
+          ],
+          [
+            1031,
+            "ADRESSE",
+            "45 avenue hassan 2 agadir"
+          ],
+          [
+            1035,
+            "NOM",
+            "nadia ouchen"
+          ],
+          [
+            1035,
+            "ADRESSE",
+            "lot nasr rqm 5 salé"
+          ],
+          [
+            1037,
+            "ADRESSE",
+            "résidence al amal imm 3 appt 7 hay riad rabat"
+          ],
+          [
+            1042,
+            "ADRESSE",
+            "12 rue oued sebou, agdal, rabat"
+          ],
+          [
+            1044,
+            "NOM",
+            "hind berkani"
+          ],
+          [
+            1047,
+            "ADRESSE",
+            "24 rue ibn sina hay riad rabat"
+          ],
+          [
+            1048,
+            "NOM",
+            "hind berkani"
+          ],
+          [
+            1050,
+            "NOM",
+            "sara el amrani"
+          ]
+        ]
+      },
+      "bouclier_plus_ner": {
+        "messages": 62,
+        "attendu": 86,
+        "bon_type": 85,
+        "masque": 85,
+        "fuites": 0,
+        "predictions": 92,
+        "faux_positifs_piege": 3,
+        "faux_positifs_autre": 2,
+        "rappel_strict": 0.9883720930232558,
+        "rappel_masquage": 0.9883720930232558,
+        "precision": 0.9239130434782609,
+        "par_type": {
+          "NOM": {
+            "attendu": 23,
+            "bon_type": 22,
+            "masque": 22,
+            "partiel": 1
+          },
+          "CIN": {
+            "attendu": 12,
+            "bon_type": 12,
+            "masque": 12,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 19,
+            "bon_type": 19,
+            "masque": 19,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 11,
+            "bon_type": 11,
+            "masque": 11,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 9,
+            "bon_type": 9,
+            "masque": 9,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {
+          "VILLE_SEULE": 3
+        },
+        "fausses_alertes_autres": {
+          "ADRESSE": 1,
+          "NOM": 1
+        },
+        "liste_fuites": []
+      },
+      "ms_par_message": 145.0442844821561
+    }
+  }
+}

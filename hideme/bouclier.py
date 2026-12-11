@@ -25,15 +25,19 @@ if __package__ in (None, ""):  # lancé comme script : python hideme/bouclier.py
 from hideme.detecteurs import regles, listes  # noqa: E402
 
 
-def detecter(texte):
+def detecter(texte, ner=None):
+    """ner : un objet DetecteurNER (couche 3), ou None pour s'en passer."""
     trouves = regles.detecter(texte)
     reserve = [(e["debut"], e["fin"]) for e in trouves]
     trouves += listes.detecter(texte, reserve)
+    if ner is not None:
+        reserve = [(e["debut"], e["fin"]) for e in trouves]
+        trouves += ner.detecter(texte, reserve)
     return sorted(trouves, key=lambda e: e["debut"])
 
 
-def masquer(texte):
-    return regles.masquer(texte, detecter(texte))
+def masquer(texte, ner=None):
+    return regles.masquer(texte, detecter(texte, ner))
 
 
 restaurer = regles.restaurer

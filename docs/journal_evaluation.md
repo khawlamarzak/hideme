@@ -29,3 +29,29 @@ Un message peut contenir plusieurs données. Les scores sont sur les données, p
 Les corrections ont été faites après avoir vu les messages. Les 100 % sur ces séries ne sont donc pas une mesure indépendante.
 La mesure honnête de v2.2 demande de nouveaux messages, écrits par d'autres personnes, non vus avant.
 Reste une fuite connue : nom inconnu placé avant le prénom, sans contexte (« Ettalbi Soufiane »). C'est le rôle de la couche 3 (NER).
+
+## Couche 3 : banc d'essai NER du 10 décembre 2026 (Colab, CPU)
+
+NER seul = rappel du modèle sur les NOM, sans règles ni listes. FA = fausses alertes du NER seul.
+Bouclier + NER = règles v2.2 + listes + ce modèle.
+
+| Modèle | Jeu | NER seul | FA | Bouclier + NER | Précision | Fuites | ms / msg |
+|---|---|---|---|---|---|---|---|
+| Davlan/bert-base-multilingual-cased-ner-hrl | généré 50 | 82 % | 5 | 100 % | 99 % | 0 | 146 |
+| Davlan/bert-base-multilingual-cased-ner-hrl | manuel 62 | 52 % | 1 | 99 % | 99 % | 1 | 151 |
+| hananour/darija-ner | généré 50 | 76 % | 17 | 100 % | 82 % | 0 | 226 |
+| hananour/darija-ner | manuel 62 | 52 % | 17 | **100 %** | 85 % | 0 | 186 |
+| Oelbourki/ner-DarijaBERT-arabizi | généré 50 | 71 % | 3 | 100 % | 100 % | 0 | 142 |
+| Oelbourki/ner-DarijaBERT-arabizi | manuel 62 | **87 %** | 1 | 99 % | 100 % | 1 | 140 |
+| mohannad-tazi/NER_Darija_MAR_FSBM | les deux | 0 % | 0 | = v2.2 | | | — à diagnostiquer (0 sortie) |
+| AchrafSoltani/MoRoBERTa | les deux | 0 % | 0 | = v2.2 | | | — à diagnostiquer (0 sortie) |
+| Davlan/xlm-roberta-base-ner-hrl | — | | | | | | échec de chargement (sentencepiece) |
+| urchade/gliner_multi-v2.1 | — | | | | | | pas encore lancé |
+
+Lecture :
+- Le meilleur NER seul sur nos messages est `Oelbourki/ner-DarijaBERT-arabizi` : 87 % des noms, 1 fausse alerte, 140 ms.
+- `hananour/darija-ner` est le seul à attraper « Ettalbi Soufiane », mais il lève 15 à 17 fausses alertes : inutilisable tel quel.
+- Ajouté au bouclier v2.2, aucun modèle ne change le score global (99 %) : les listes et le contexte font déjà presque tout.
+  La valeur du NER est ailleurs : c'est le filet de sécurité quand un nom n'est ni dans les listes ni en contexte.
+- Tous les modèles tiennent l'objectif de temps (< 300 ms par message sur CPU).
+- Les jeux sont petits (23 noms dans le jeu manuel). Un écart de 1 ou 2 noms n'est pas significatif.

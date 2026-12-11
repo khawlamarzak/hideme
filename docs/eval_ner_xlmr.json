@@ -1,0 +1,385 @@
+{
+  "Davlan/xlm-roberta-base-ner-hrl": {
+    "temps_chargement_s": 19.62515163421631,
+    "jeu_test_v0_50.jsonl": {
+      "ner_seul": {
+        "messages": 50,
+        "attendu": 17,
+        "bon_type": 14,
+        "masque": 14,
+        "fuites": 3,
+        "predictions": 17,
+        "faux_positifs_piege": 0,
+        "faux_positifs_autre": 3,
+        "rappel_strict": 0.8235294117647058,
+        "rappel_masquage": 0.8235294117647058,
+        "precision": 0.8235294117647058,
+        "par_type": {
+          "NOM": {
+            "attendu": 17,
+            "rate": 3,
+            "bon_type": 14,
+            "masque": 14,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {},
+        "fausses_alertes_autres": {
+          "NOM": 3
+        },
+        "liste_fuites": [
+          [
+            5,
+            "NOM",
+            "amine berrada"
+          ],
+          [
+            8,
+            "NOM",
+            "7amid zerouali"
+          ],
+          [
+            14,
+            "NOM",
+            "salma naciri"
+          ]
+        ]
+      },
+      "bouclier_plus_ner": {
+        "messages": 50,
+        "attendu": 71,
+        "bon_type": 71,
+        "masque": 71,
+        "fuites": 0,
+        "predictions": 73,
+        "faux_positifs_piege": 0,
+        "faux_positifs_autre": 2,
+        "rappel_strict": 1.0,
+        "rappel_masquage": 1.0,
+        "precision": 0.9726027397260274,
+        "par_type": {
+          "NOM": {
+            "attendu": 17,
+            "bon_type": 17,
+            "masque": 17,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 6,
+            "bon_type": 6,
+            "masque": 6,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 16,
+            "bon_type": 16,
+            "masque": 16,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 8,
+            "bon_type": 8,
+            "masque": 8,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 4,
+            "bon_type": 4,
+            "masque": 4,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 6,
+            "bon_type": 6,
+            "masque": 6,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 4,
+            "bon_type": 4,
+            "masque": 4,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 5,
+            "bon_type": 5,
+            "masque": 5,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {},
+        "fausses_alertes_autres": {
+          "NOM": 2
+        },
+        "liste_fuites": []
+      },
+      "ms_par_message": 234.0943479537964
+    },
+    "jeu_test_manuel.jsonl": {
+      "ner_seul": {
+        "messages": 62,
+        "attendu": 23,
+        "bon_type": 16,
+        "masque": 16,
+        "fuites": 7,
+        "predictions": 17,
+        "faux_positifs_piege": 0,
+        "faux_positifs_autre": 1,
+        "rappel_strict": 0.6956521739130435,
+        "rappel_masquage": 0.6956521739130435,
+        "precision": 0.9411764705882353,
+        "par_type": {
+          "NOM": {
+            "attendu": 23,
+            "rate": 7,
+            "bon_type": 16,
+            "masque": 16,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 0,
+            "bon_type": 0,
+            "masque": 0,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {},
+        "fausses_alertes_autres": {
+          "NOM": 1
+        },
+        "liste_fuites": [
+          [
+            1001,
+            "NOM",
+            "oussama boukhris"
+          ],
+          [
+            1002,
+            "NOM",
+            "7amza la7lou"
+          ],
+          [
+            1009,
+            "NOM",
+            "salma ait lahcen"
+          ],
+          [
+            1013,
+            "NOM",
+            "imane fikri"
+          ],
+          [
+            1035,
+            "NOM",
+            "nadia ouchen"
+          ],
+          [
+            1044,
+            "NOM",
+            "hind berkani"
+          ],
+          [
+            1048,
+            "NOM",
+            "hind berkani"
+          ]
+        ]
+      },
+      "bouclier_plus_ner": {
+        "messages": 62,
+        "attendu": 86,
+        "bon_type": 86,
+        "masque": 86,
+        "fuites": 0,
+        "predictions": 87,
+        "faux_positifs_piege": 0,
+        "faux_positifs_autre": 1,
+        "rappel_strict": 1.0,
+        "rappel_masquage": 1.0,
+        "precision": 0.9885057471264368,
+        "par_type": {
+          "NOM": {
+            "attendu": 23,
+            "bon_type": 23,
+            "masque": 23,
+            "partiel": 0
+          },
+          "CIN": {
+            "attendu": 12,
+            "bon_type": 12,
+            "masque": 12,
+            "partiel": 0
+          },
+          "TEL": {
+            "attendu": 19,
+            "bon_type": 19,
+            "masque": 19,
+            "partiel": 0
+          },
+          "RIB": {
+            "attendu": 11,
+            "bon_type": 11,
+            "masque": 11,
+            "partiel": 0
+          },
+          "IBAN": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "CARTE": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "CNSS": {
+            "attendu": 2,
+            "bon_type": 2,
+            "masque": 2,
+            "partiel": 0
+          },
+          "EMAIL": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "DATE": {
+            "attendu": 3,
+            "bon_type": 3,
+            "masque": 3,
+            "partiel": 0
+          },
+          "ADRESSE": {
+            "attendu": 9,
+            "bon_type": 9,
+            "masque": 9,
+            "partiel": 0
+          }
+        },
+        "fausses_alertes_pieges": {},
+        "fausses_alertes_autres": {
+          "NOM": 1
+        },
+        "liste_fuites": []
+      },
+      "ms_par_message": 142.4669642602244
+    }
+  }
+}

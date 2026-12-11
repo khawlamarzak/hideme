@@ -1,0 +1,10 @@
+# Couche 3 (modèle NER local).
+# ATTENTION : torch n'existe pas pour Mac Intel + Python 3.13. Sur le Mac de Khawla, ce fichier ne s'installe pas.
+# Le banc d'essai NER tourne sur Google Colab : voir notebooks/eval_ner_colab.ipynb.
+# Sur une machine compatible (Linux, Windows, Mac Apple Silicon, Colab) :
+#   pip install -r requirements-ner.txt
+torch
+transformers
+sentencepiece
+protobuf
+gliner
