@@ -75,13 +75,49 @@ C = nom sans aucun contexte (signature en fin de message, ou nom avant prénom).
 |---|---|---|---|---|---|---|
 | v2.2 règles + listes | 9 / 15 | 0 / 15 | 0 / 15 | **9 / 45 (20 %)** | 58 % | 0 |
 | v3 + XLM-R (seuil 0.5, Docker) | | | | **27 entiers + 4 partiels / 45 (69 %)**, 14 ratés | 80 % | 2 (hors pièges) |
-| v3.1 union XLM-R + DarijaBERT-arabizi | à mesurer | | | | | |
+| v3 + XLM-R, seuil 0.3 | | | | identique au seuil 0.5 | 80 % | 2 |
+| **v3.1 union XLM-R + DarijaBERT-arabizi, seuil 0.3** | | | | **40 entiers + 5 partiels / 45, 0 raté** | **96 %** (94 % couverts à 90 %) | 3 (hors pièges) |
 
 Résultat v3 mesuré le 11 décembre dans le conteneur Docker (`hideme-api`, Linux, CPU) : XLM-R fait passer les
 noms trouvés de 9 à 31 sur 45. Les formats fixes (CIN, TEL, RIB, carte, e-mail, date) restent à 100 %.
-Il reste 14 noms ratés et 2 fausses alertes. Le détail par famille et par langue est à relever avec `--details`.
+Il reste 14 noms ratés et 2 fausses alertes. Baisser le seuil à 0.3 ne change rien : les noms ratés ne sont pas
+des noms vus avec peu de confiance, ce sont des noms que XLM-R ne voit pas du tout.
+
+L'union avec DarijaBERT-arabizi (v3.1, même jour, même conteneur) ne laisse plus aucun nom passer en entier :
+40 noms masqués en entier, 5 en partie, 0 raté. Le prix : 3 fausses alertes au lieu de 2, et un second modèle
+à charger. Décision : **la v3.1 devient la version par défaut de l'API** (Dockerfile). Les 5 noms partiels et
+les 3 fausses alertes sont à relever avec `--details`.
 
 Lecture : sans NER, le bouclier ne tient que par les listes et le contexte. Dès que le nom est inconnu et que
 le prénom aussi (famille B), ou qu'il n'y a pas de mot de contexte (famille C), tout passe. C'est le cas réel
 d'une banque qui reçoit des clients aux noms rares. La couche 3 n'est pas un bonus : c'est elle qui tient la
 promesse « masquer les noms qu'on ne connaît pas ».
+
+### Lecture des détails (11 décembre, soir)
+
+Les 14 noms que XLM-R rate (`docs/details_v3_noms_inconnus.txt`) ont tous un point commun : **la casse**.
+Aucun nom en Initiales Majuscules n'est raté, aucun nom en arabe n'est raté. Les 14 sont écrits
+tout en minuscules (`jalila bouziane`, `hakima lahbabi`, 9 cas) ou tout en majuscules (`HAKIMA RAFIK`,
+`ZAKARIYA MOUTAOUAKKIL`, 5 cas). XLM-R a appris sur du texte soigné (presse, Wikipédia) où une majuscule
+initiale signale un nom. Nos clients écrivent comme sur WhatsApp. La langue (darija, français) compte moins
+que la casse. DarijaBERT-arabizi, entraîné sur des messages réels, n'a pas ce défaut : c'est pour cela que
+l'union rattrape tout.
+
+Les 3 fausses alertes de la v3.1 : `Smiya` (2 fois, « smiya dyal lcompte » = le nom du compte) et `ici`
+(« KHADIJA CHEKKOURI ici »). Les 5 noms partiels : un seul des deux mots trouvé (`Nouhaila Lahbabi`,
+`abdelhadi guerraoui`, `JALILA LAMKADEM`…), et en union, le span du second modèle était jeté dès qu'il
+chevauchait celui du premier.
+
+Corrections (`hideme/detecteurs/noms.py`, post-traitement sans modèle) :
+1. union réelle des spans des deux modèles (chevauchement = fusion, plus rejet) ;
+2. mots outils retirés en bord de span, span jeté s'il ne reste rien (`Smiya`, `ici`) ;
+3. nom à moitié trouvé complété d'un mot voisin s'il ressemble à un nom (même casse, mot connu des
+   listes, prénom connu suivi d'un mot, ou signature en fin de phrase) ; jamais à travers une
+   ponctuation ni une zone déjà masquée.
+Option `--casse` (XLM-R relancé sur une copie du texte en Initiales Majuscules) : à mesurer comme
+alternative à un second modèle. Les mesures se lancent avec `bash tests/mesurer_docker.sh`.
+
+| Version | à mesurer sur | attendu |
+|---|---|---|
+| v3.2 = v3.1 + post-traitement | noms inconnus, manuel, v0_50 | 0 raté, 0 partiel, FA ≤ 1, pas de régression sur les deux autres jeux |
+| v3 + casse (XLM-R seul) | idem | combien des 14 reviennent sans second modèle |

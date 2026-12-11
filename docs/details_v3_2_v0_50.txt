@@ -1,0 +1,286 @@
+Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 6.7 s, seuil 0.3)
+Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 1.7 s, seuil 0.3)
+--- 1 langue=darija domaine=banque : 'Ch7al lfrais dyal lcarte visa ? w wach kayn chi agence f Casa m7lola n'
+--- 2 langue=ar domaine=banque : 'من فضلكم أوقفوا بطاقتي البنكية 4056 4139 5376 7241، ضاعت مني اليوم في '
+  RATE CARTE    '4056 4139 5376 7241'                         vu comme -
+--- 3 langue=fr domaine=banque : "Quels sont les frais pour un virement vers l'étranger ? Je suis à Oujd"
+--- 4 langue=darija domaine=banque : '3afak sifto liya l iban dyali 3la lmail benjelloun96@example.org, khas'
+  RATE EMAIL    'benjelloun96@example.org'                    vu comme -
+--- 5 langue=darija domaine=telecom : 'Salam, smiti amine berrada, bghit nchouf l consommation dyal 077101226'
+  OK   NOM      'amine berrada'                               vu comme NOM
+  RATE TEL      '0771012269'                                  vu comme -
+  RATE EMAIL    'selkhattabi@example.org'                     vu comme -
+--- 6 langue=darija domaine=telecom : 'Salam, smiti Karim Tazi, bghit nchouf l consommation dyal 0584514627, '
+  OK   NOM      'Karim Tazi'                                  vu comme NOM
+  RATE TEL      '0584514627'                                  vu comme -
+  RATE EMAIL    'amine_hajji@example.org'                     vu comme -
+--- 7 langue=fr domaine=banque : "Je veux recevoir mon IBAN par mail à khadija_fassi@example.ma. C'est p"
+  RATE EMAIL    'khadija_fassi@example.ma'                    vu comme -
+--- 8 langue=darija domaine=banque : 'Smiya dyal lcompte 7amid zerouali, mzyoud f 25-09-1960, nsit lmot de p'
+  OK   NOM      '7amid zerouali'                              vu comme NOM
+  RATE DATE     '25-09-1960'                                  vu comme -
+--- 9 langue=fr domaine=banque : 'Pouvez-vous mettre à jour mon adresse ? Nouvelle adresse : 119 rue Al '
+  OK   ADRESSE  '119 rue Al Massira, Malabata, Kénitra'       vu comme ADRESSE
+--- 10 langue=fr domaine=banque : "Quels sont les frais pour un virement vers l'étranger ? Je suis à Raba"
+--- 11 langue=ar domaine=banque : 'عنواني الجديد هو 98 درب ابن سينا، أكدال، مكناس، رقم الزبون CL78248963.'
+  OK   ADRESSE  '98 درب ابن سينا، أكدال، مكناس'               vu comme ADRESSE
+--- 12 langue=darija domaine=telecom : 'Bghit nbdel l puce, CIN dyali U446578, numero 0631509839, sakna f Maar'
+  RATE CIN      'U446578'                                     vu comme -
+  RATE TEL      '0631509839'                                  vu comme -
+  OK   ADRESSE  'Maarif Rbat'                                 vu comme ADRESSE
+--- 13 langue=mixte domaine=banque : "J'habite à Marrakech mais mon agence est à Rabat, wach n9der nakhod le"
+--- 14 langue=darija domaine=banque : 'Salam, smiti salma naciri, CIN dyali w837631, bghit nbdel numéro dyal '
+  OK   NOM      'salma naciri'                                vu comme NOM
+  RATE CIN      'w837631'                                     vu comme -
+  RATE TEL      '+212756670106'                               vu comme -
+--- 15 langue=darija domaine=banque : 'Chi wa7ed 3yet liya mn 0633387262 gal liya rah mn lbanka w tlb mni lco'
+  RATE TEL      '0633387262'                                  vu comme -
+--- 16 langue=darija domaine=banque : 'Salam, bghit n7ayed l prelevement li kayn 3la rib 02117810801326773602'
+  RATE RIB      '021178108013267736026033'                    vu comme -
+--- 17 langue=darija domaine=telecom : 'Internet ma khddamch f dar, l adresse hiya 28 rue Ibn Sina, Hay Hassan'
+  OK   ADRESSE  '28 rue Ibn Sina, Hay Hassani, Tanja'         vu comme ADRESSE
+--- 18 langue=fr domaine=banque : "Je veux recevoir mon IBAN par mail à nadia.bennani@example.ma. C'est p"
+  RATE EMAIL    'nadia.bennani@example.ma'                    vu comme -
+--- 19 langue=fr domaine=banque : "Je n'arrive pas à me connecter à mon espace client. CIN AD236193, né l"
+  RATE CIN      'AD236193'                                    vu comme -
+  RATE DATE     '02-10-1965'                                  vu comme -
+--- 20 langue=mixte domaine=banque : 'Rdv le 19 octobre svp, pour la carte de Amine Chraibi, 3ayto liya 3la '
+  OK   NOM      'Amine Chraibi'                               vu comme NOM
+  RATE TEL      '+212 5 53 46 24 75'                          vu comme -
+--- 21 langue=ar domaine=telecom : 'من فضلكم، رقمي 06 07 99 11 83 معطل منذ أمس، بطاقتي الوطنية BH613542.'
+  RATE TEL      '06 07 99 11 83'                              vu comme -
+  RATE CIN      'BH613542'                                    vu comme -
+--- 22 langue=mixte domaine=banque : "Bonjour, ana Ayoub Fassi, j'ai un problème avec le virement 2026102680"
+  OK   NOM      'Ayoub Fassi'                                 vu comme NOM
+  RATE IBAN     'MA64011241182449353487401670'                vu comme -
+--- 23 langue=darija domaine=banque : 'Kayn chi mochkil f lcompte dyali, cnss dyali 152 427 868 ila bghito, m'
+  RATE CNSS     '152 427 868'                                 vu comme -
+--- 24 langue=mixte domaine=banque : "Bonjour, ana Fatima Zahra Berrada, j'ai un problème avec le virement 2"
+  OK   NOM      'Fatima Zahra Berrada'                        vu comme NOM
+  RATE IBAN     'MA64 1572 0450 5331 5869 2322 6016'          vu comme -
+--- 25 langue=darija domaine=banque : 'Ana Rachid Ouazzani, rib dyali 022216073375433036541482, lvirement 202'
+  OK   NOM      'Rachid Ouazzani'                             vu comme NOM
+  RATE RIB      '022216073375433036541482'                    vu comme -
+--- 26 langue=darija domaine=banque : 'Smiya dyal lcompte Amine Amrani, mzyoud f 19/05/1962, nsit lmot de pas'
+  OK   NOM      'Amine Amrani'                                vu comme NOM
+  RATE DATE     '19/05/1962'                                  vu comme -
+--- 27 langue=mixte domaine=banque : 'Salam, je veux ouvrir un compte pour mon fils, il est né le 14 juin 20'
+  RATE DATE     '14 juin 2006'                                vu comme -
+  RATE CIN      'm916934'                                     vu comme -
+--- 28 langue=mixte domaine=telecom : "Réclamation REC-608835 : le technicien n'est pas venu le 14 février. 3"
+  RATE TEL      '06 95 14 84 65'                              vu comme -
+--- 29 langue=darija domaine=telecom : 'Salam, bghit nrechargi 200 dh, numero dyali +212666299468, w lcontrat '
+  RATE TEL      '+212666299468'                               vu comme -
+--- 30 langue=fr domaine=banque : "Bonjour, je m'appelle Abdellah Chraibi, mon numéro client est CL872148"
+  OK   NOM      'Abdellah Chraibi'                            vu comme NOM
+  RATE CARTE    '4343 3200 3791 7697'                         vu comme -
+--- 31 langue=mixte domaine=banque : "J'habite à Salé mais mon agence est à Rabat, wach n9der nakhod le chéq"
+--- 32 langue=fr domaine=telecom : 'Je veux passer en prélèvement automatique, mon RIB : 01387083172788957'
+  RATE RIB      '013870831727889579868721'                    vu comme -
+--- 33 langue=darija domaine=banque : 'Lcheque 8143455 dyali trefuza, wach momkin t3rfo 3lach ? Ana f agence '
+--- 34 langue=fr domaine=telecom : 'Bonjour, ma facture du contrat CT236231665 est trop élevée ce mois-ci.'
+  RATE TEL      '+212 7 76 03 66 90'                          vu comme -
+  OK   NOM      'Anas Kettani'                                vu comme NOM
+--- 35 langue=ar domaine=banque : 'رقم حسابي 181054668893734670656235، التحويل رقم 202603208069 لم يصل بع'
+  RATE RIB      '181054668893734670656235'                    vu comme -
+--- 36 langue=mixte domaine=banque : 'Mon mail alaoui11@example.ma ne reçoit plus les relevés, cnss dyali 30'
+  RATE EMAIL    'alaoui11@example.ma'                         vu comme -
+  RATE CNSS     '304653755'                                   vu comme -
+--- 37 langue=mixte domaine=banque : "Bonjour, ana Youssef Lahlou, j'ai un problème avec le virement 2026042"
+  OK   NOM      'Youssef Lahlou'                              vu comme NOM
+  RATE IBAN     'MA64021092327193745299124160'                vu comme -
+--- 38 langue=ar domaine=banque : 'أريد موعدا يوم 10 octobre في الوكالة 663، هاتفي 0693149190.'
+  RATE TEL      '0693149190'                                  vu comme -
+--- 39 langue=darija domaine=banque : 'Salam, bghit n7ayed l prelevement li kayn 3la rib 15751850671657262849'
+  RATE RIB      '157518506716572628498780'                    vu comme -
+--- 40 langue=ar domaine=banque : 'أريد موعدا يوم 15 avril في الوكالة 996، هاتفي 0607527354.'
+  RATE TEL      '0607527354'                                  vu comme -
+--- 41 langue=fr domaine=banque : 'Mon chèque numéro 5808313 a été rejeté. Mon compte est le 157783777014'
+  RATE RIB      '157783777014363495788545'                    vu comme -
+--- 42 langue=fr domaine=banque : "J'ai rendez-vous le 23/08 à l'agence 431. Pouvez-vous confirmer ? Hami"
+  OK   NOM      'Hamid El Mansouri'                           vu comme NOM
+  RATE TEL      '06 82 33 74 98'                              vu comme -
+--- 43 langue=darija domaine=banque : 'Bghit nbdel l adresse dyali, daba sakna f Hay Salam Rbat. Numero clien'
+  OK   ADRESSE  'Hay Salam Rbat'                              vu comme ADRESSE
+--- 44 langue=fr domaine=banque : "Bonjour, je m'appelle Youssef Bennani, mon numéro client est CL8427109"
+  OK   NOM      'Youssef Bennani'                             vu comme NOM
+  RATE CARTE    '5775 2047 1167 1909'                         vu comme -
+--- 45 langue=ar domaine=banque : 'السلام عليكم، اسمي زينب الفاسي، رقم بطاقتي الوطنية AE418699، أريد تغيي'
+  OK   NOM      'زينب الفاسي'                                 vu comme NOM
+  RATE CIN      'AE418699'                                    vu comme -
+  RATE TEL      '06 86 77 49 64'                              vu comme -
+--- 46 langue=darija domaine=banque : 'Salam, 3afak bloqiw liya la carte 4913 3412 3281 2061, tsar9at liya f '
+  RATE CARTE    '4913 3412 3281 2061'                         vu comme -
+--- 47 langue=fr domaine=banque : 'Bonjour, Hajar Fassi ici. Mon RIB est 007344713493618324210295. Le vir'
+  OK   NOM      'Hajar Fassi'                                 vu comme NOM
+  RATE RIB      '007344713493618324210295'                    vu comme -
+--- 48 langue=ar domaine=banque : 'رقم حسابي 022648877190659401399007، التحويل رقم 202611274902 لم يصل بع'
+  RATE RIB      '022648877190659401399007'                    vu comme -
+--- 49 langue=fr domaine=telecom : 'Bonjour, ma facture du contrat CT787429671 est trop élevée ce mois-ci.'
+  RATE TEL      '07.56.55.12.56'                              vu comme -
+  OK   NOM      'Omar Kettani'                                vu comme NOM
+--- 50 langue=fr domaine=banque : 'Ma réclamation REC-807154 est toujours ouverte depuis deux semaines. R'
+  RATE TEL      '0616808760'                                  vu comme -
+
+===== Couche 2 seule (listes), 50 messages =====
+Type      Attendu  Bon type  Masqué  Partiel  Raté
+NOM            17        17      17        0     0
+CIN             6         0       0        0     6
+TEL            16         0       0        0    16
+RIB             8         0       0        0     8
+IBAN            3         0       0        0     3
+CARTE           4         0       0        0     4
+CNSS            2         0       0        0     2
+EMAIL           6         0       0        0     6
+DATE            4         0       0        0     4
+ADRESSE         5         5       5        0     0
+TOTAL          71        22      22        0    49
+
+Rappel strict (bon type)  : 31%
+Rappel masquage (couvert) : 31%
+Précision                 : 100%   (22 prédictions)
+Fausses alertes sur pièges : 0  {}
+Autres fausses alertes     : 0  {}
+--- 1 langue=darija domaine=banque : 'Ch7al lfrais dyal lcarte visa ? w wach kayn chi agence f Casa m7lola n'
+--- 2 langue=ar domaine=banque : 'من فضلكم أوقفوا بطاقتي البنكية 4056 4139 5376 7241، ضاعت مني اليوم في '
+  OK   CARTE    '4056 4139 5376 7241'                         vu comme CARTE
+--- 3 langue=fr domaine=banque : "Quels sont les frais pour un virement vers l'étranger ? Je suis à Oujd"
+--- 4 langue=darija domaine=banque : '3afak sifto liya l iban dyali 3la lmail benjelloun96@example.org, khas'
+  OK   EMAIL    'benjelloun96@example.org'                    vu comme EMAIL
+--- 5 langue=darija domaine=telecom : 'Salam, smiti amine berrada, bghit nchouf l consommation dyal 077101226'
+  OK   NOM      'amine berrada'                               vu comme NOM
+  OK   TEL      '0771012269'                                  vu comme TEL
+  OK   EMAIL    'selkhattabi@example.org'                     vu comme EMAIL
+--- 6 langue=darija domaine=telecom : 'Salam, smiti Karim Tazi, bghit nchouf l consommation dyal 0584514627, '
+  OK   NOM      'Karim Tazi'                                  vu comme NOM
+  OK   TEL      '0584514627'                                  vu comme TEL
+  OK   EMAIL    'amine_hajji@example.org'                     vu comme EMAIL
+--- 7 langue=fr domaine=banque : "Je veux recevoir mon IBAN par mail à khadija_fassi@example.ma. C'est p"
+  OK   EMAIL    'khadija_fassi@example.ma'                    vu comme EMAIL
+--- 8 langue=darija domaine=banque : 'Smiya dyal lcompte 7amid zerouali, mzyoud f 25-09-1960, nsit lmot de p'
+  OK   NOM      '7amid zerouali'                              vu comme NOM
+  OK   DATE     '25-09-1960'                                  vu comme DATE
+--- 9 langue=fr domaine=banque : 'Pouvez-vous mettre à jour mon adresse ? Nouvelle adresse : 119 rue Al '
+  OK   ADRESSE  '119 rue Al Massira, Malabata, Kénitra'       vu comme ADRESSE
+--- 10 langue=fr domaine=banque : "Quels sont les frais pour un virement vers l'étranger ? Je suis à Raba"
+--- 11 langue=ar domaine=banque : 'عنواني الجديد هو 98 درب ابن سينا، أكدال، مكناس، رقم الزبون CL78248963.'
+  OK   ADRESSE  '98 درب ابن سينا، أكدال، مكناس'               vu comme ADRESSE
+--- 12 langue=darija domaine=telecom : 'Bghit nbdel l puce, CIN dyali U446578, numero 0631509839, sakna f Maar'
+  OK   CIN      'U446578'                                     vu comme CIN
+  OK   TEL      '0631509839'                                  vu comme TEL
+  OK   ADRESSE  'Maarif Rbat'                                 vu comme ADRESSE
+--- 13 langue=mixte domaine=banque : "J'habite à Marrakech mais mon agence est à Rabat, wach n9der nakhod le"
+--- 14 langue=darija domaine=banque : 'Salam, smiti salma naciri, CIN dyali w837631, bghit nbdel numéro dyal '
+  OK   NOM      'salma naciri'                                vu comme NOM
+  OK   CIN      'w837631'                                     vu comme CIN
+  OK   TEL      '+212756670106'                               vu comme TEL
+--- 15 langue=darija domaine=banque : 'Chi wa7ed 3yet liya mn 0633387262 gal liya rah mn lbanka w tlb mni lco'
+  OK   TEL      '0633387262'                                  vu comme TEL
+--- 16 langue=darija domaine=banque : 'Salam, bghit n7ayed l prelevement li kayn 3la rib 02117810801326773602'
+  OK   RIB      '021178108013267736026033'                    vu comme RIB
+--- 17 langue=darija domaine=telecom : 'Internet ma khddamch f dar, l adresse hiya 28 rue Ibn Sina, Hay Hassan'
+  OK   ADRESSE  '28 rue Ibn Sina, Hay Hassani, Tanja'         vu comme ADRESSE
+--- 18 langue=fr domaine=banque : "Je veux recevoir mon IBAN par mail à nadia.bennani@example.ma. C'est p"
+  OK   EMAIL    'nadia.bennani@example.ma'                    vu comme EMAIL
+--- 19 langue=fr domaine=banque : "Je n'arrive pas à me connecter à mon espace client. CIN AD236193, né l"
+  OK   CIN      'AD236193'                                    vu comme CIN
+  OK   DATE     '02-10-1965'                                  vu comme DATE
+--- 20 langue=mixte domaine=banque : 'Rdv le 19 octobre svp, pour la carte de Amine Chraibi, 3ayto liya 3la '
+  OK   NOM      'Amine Chraibi'                               vu comme NOM
+  OK   TEL      '+212 5 53 46 24 75'                          vu comme TEL
+--- 21 langue=ar domaine=telecom : 'من فضلكم، رقمي 06 07 99 11 83 معطل منذ أمس، بطاقتي الوطنية BH613542.'
+  OK   TEL      '06 07 99 11 83'                              vu comme TEL
+  OK   CIN      'BH613542'                                    vu comme CIN
+--- 22 langue=mixte domaine=banque : "Bonjour, ana Ayoub Fassi, j'ai un problème avec le virement 2026102680"
+  OK   NOM      'Ayoub Fassi'                                 vu comme NOM
+  OK   IBAN     'MA64011241182449353487401670'                vu comme IBAN
+--- 23 langue=darija domaine=banque : 'Kayn chi mochkil f lcompte dyali, cnss dyali 152 427 868 ila bghito, m'
+  OK   CNSS     '152 427 868'                                 vu comme CNSS
+--- 24 langue=mixte domaine=banque : "Bonjour, ana Fatima Zahra Berrada, j'ai un problème avec le virement 2"
+  OK   NOM      'Fatima Zahra Berrada'                        vu comme NOM
+  OK   IBAN     'MA64 1572 0450 5331 5869 2322 6016'          vu comme IBAN
+--- 25 langue=darija domaine=banque : 'Ana Rachid Ouazzani, rib dyali 022216073375433036541482, lvirement 202'
+  OK   NOM      'Rachid Ouazzani'                             vu comme NOM
+  OK   RIB      '022216073375433036541482'                    vu comme RIB
+--- 26 langue=darija domaine=banque : 'Smiya dyal lcompte Amine Amrani, mzyoud f 19/05/1962, nsit lmot de pas'
+  OK   NOM      'Amine Amrani'                                vu comme NOM
+  OK   DATE     '19/05/1962'                                  vu comme DATE
+--- 27 langue=mixte domaine=banque : 'Salam, je veux ouvrir un compte pour mon fils, il est né le 14 juin 20'
+  OK   DATE     '14 juin 2006'                                vu comme DATE
+  OK   CIN      'm916934'                                     vu comme CIN
+--- 28 langue=mixte domaine=telecom : "Réclamation REC-608835 : le technicien n'est pas venu le 14 février. 3"
+  OK   TEL      '06 95 14 84 65'                              vu comme TEL
+--- 29 langue=darija domaine=telecom : 'Salam, bghit nrechargi 200 dh, numero dyali +212666299468, w lcontrat '
+  OK   TEL      '+212666299468'                               vu comme TEL
+--- 30 langue=fr domaine=banque : "Bonjour, je m'appelle Abdellah Chraibi, mon numéro client est CL872148"
+  OK   NOM      'Abdellah Chraibi'                            vu comme NOM
+  OK   CARTE    '4343 3200 3791 7697'                         vu comme CARTE
+--- 31 langue=mixte domaine=banque : "J'habite à Salé mais mon agence est à Rabat, wach n9der nakhod le chéq"
+--- 32 langue=fr domaine=telecom : 'Je veux passer en prélèvement automatique, mon RIB : 01387083172788957'
+  OK   RIB      '013870831727889579868721'                    vu comme RIB
+--- 33 langue=darija domaine=banque : 'Lcheque 8143455 dyali trefuza, wach momkin t3rfo 3lach ? Ana f agence '
+--- 34 langue=fr domaine=telecom : 'Bonjour, ma facture du contrat CT236231665 est trop élevée ce mois-ci.'
+  OK   TEL      '+212 7 76 03 66 90'                          vu comme TEL
+  OK   NOM      'Anas Kettani'                                vu comme NOM
+--- 35 langue=ar domaine=banque : 'رقم حسابي 181054668893734670656235، التحويل رقم 202603208069 لم يصل بع'
+  OK   RIB      '181054668893734670656235'                    vu comme RIB
+--- 36 langue=mixte domaine=banque : 'Mon mail alaoui11@example.ma ne reçoit plus les relevés, cnss dyali 30'
+  OK   EMAIL    'alaoui11@example.ma'                         vu comme EMAIL
+  OK   CNSS     '304653755'                                   vu comme CNSS
+--- 37 langue=mixte domaine=banque : "Bonjour, ana Youssef Lahlou, j'ai un problème avec le virement 2026042"
+  OK   NOM      'Youssef Lahlou'                              vu comme NOM
+  OK   IBAN     'MA64021092327193745299124160'                vu comme IBAN
+--- 38 langue=ar domaine=banque : 'أريد موعدا يوم 10 octobre في الوكالة 663، هاتفي 0693149190.'
+  OK   TEL      '0693149190'                                  vu comme TEL
+--- 39 langue=darija domaine=banque : 'Salam, bghit n7ayed l prelevement li kayn 3la rib 15751850671657262849'
+  OK   RIB      '157518506716572628498780'                    vu comme RIB
+--- 40 langue=ar domaine=banque : 'أريد موعدا يوم 15 avril في الوكالة 996، هاتفي 0607527354.'
+  OK   TEL      '0607527354'                                  vu comme TEL
+--- 41 langue=fr domaine=banque : 'Mon chèque numéro 5808313 a été rejeté. Mon compte est le 157783777014'
+  OK   RIB      '157783777014363495788545'                    vu comme RIB
+--- 42 langue=fr domaine=banque : "J'ai rendez-vous le 23/08 à l'agence 431. Pouvez-vous confirmer ? Hami"
+  OK   NOM      'Hamid El Mansouri'                           vu comme NOM
+  OK   TEL      '06 82 33 74 98'                              vu comme TEL
+--- 43 langue=darija domaine=banque : 'Bghit nbdel l adresse dyali, daba sakna f Hay Salam Rbat. Numero clien'
+  OK   ADRESSE  'Hay Salam Rbat'                              vu comme ADRESSE
+--- 44 langue=fr domaine=banque : "Bonjour, je m'appelle Youssef Bennani, mon numéro client est CL8427109"
+  OK   NOM      'Youssef Bennani'                             vu comme NOM
+  OK   CARTE    '5775 2047 1167 1909'                         vu comme CARTE
+--- 45 langue=ar domaine=banque : 'السلام عليكم، اسمي زينب الفاسي، رقم بطاقتي الوطنية AE418699، أريد تغيي'
+  OK   NOM      'زينب الفاسي'                                 vu comme NOM
+  OK   CIN      'AE418699'                                    vu comme CIN
+  OK   TEL      '06 86 77 49 64'                              vu comme TEL
+--- 46 langue=darija domaine=banque : 'Salam, 3afak bloqiw liya la carte 4913 3412 3281 2061, tsar9at liya f '
+  OK   CARTE    '4913 3412 3281 2061'                         vu comme CARTE
+--- 47 langue=fr domaine=banque : 'Bonjour, Hajar Fassi ici. Mon RIB est 007344713493618324210295. Le vir'
+  OK   NOM      'Hajar Fassi'                                 vu comme NOM
+  OK   RIB      '007344713493618324210295'                    vu comme RIB
+--- 48 langue=ar domaine=banque : 'رقم حسابي 022648877190659401399007، التحويل رقم 202611274902 لم يصل بع'
+  OK   RIB      '022648877190659401399007'                    vu comme RIB
+--- 49 langue=fr domaine=telecom : 'Bonjour, ma facture du contrat CT787429671 est trop élevée ce mois-ci.'
+  OK   TEL      '07.56.55.12.56'                              vu comme TEL
+  OK   NOM      'Omar Kettani'                                vu comme NOM
+--- 50 langue=fr domaine=banque : 'Ma réclamation REC-807154 est toujours ouverte depuis deux semaines. R'
+  OK   TEL      '0616808760'                                  vu comme TEL
+
+===== Bouclier v3.1 : règles + listes + NER en union, 50 messages =====
+Type      Attendu  Bon type  Masqué  Partiel  Raté
+NOM            17        17      17        0     0
+CIN             6         6       6        0     0
+TEL            16        16      16        0     0
+RIB             8         8       8        0     0
+IBAN            3         3       3        0     0
+CARTE           4         4       4        0     0
+CNSS            2         2       2        0     0
+EMAIL           6         6       6        0     0
+DATE            4         4       4        0     0
+ADRESSE         5         5       5        0     0
+TOTAL          71        71      71        0     0
+
+Rappel strict (bon type)  : 100%
+Rappel masquage (couvert) : 100%
+Précision                 : 100%   (71 prédictions)
+Fausses alertes sur pièges : 0  {}
+Autres fausses alertes     : 0  {}
+
+Résumé enregistré : docs/eval_v3_2_v0_50.json

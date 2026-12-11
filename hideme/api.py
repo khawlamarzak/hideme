@@ -17,6 +17,7 @@ Configuration par variables d'environnement :
     HIDEME_NER_MODELE           modèle Hugging Face (défaut : Davlan/xlm-roberta-base-ner-hrl)
     HIDEME_NER_MODELE2          second modèle, en union (optionnel, ex. Oelbourki/ner-DarijaBERT-arabizi)
     HIDEME_NER_SEUIL            seuil de confiance du NER (défaut 0.5 ; plus bas = plus de rappel)
+    HIDEME_NER_CASSE=1          relance aussi le NER sur une copie du texte à la casse normalisée
     HIDEME_RENVOYER_TABLE=1|0   renvoyer la table dans /masquer (défaut 1)
 
 Lancer en local (sans NER si torch manque) :
@@ -67,7 +68,7 @@ def _charger_ner():
         noms.append(os.environ["HIDEME_NER_MODELE2"])
     detecteurs = []
     for nom in noms:
-        d = DetecteurNER(nom, seuil=seuil)
+        d = DetecteurNER(nom, seuil=seuil, casse=os.environ.get("HIDEME_NER_CASSE", "0") == "1")
         print(f"[HIDEme] couche 3 chargée : {nom} en {d.temps_chargement:.1f} s", flush=True)
         detecteurs.append(d)
     NER = detecteurs if len(detecteurs) > 1 else detecteurs[0]
@@ -153,8 +154,8 @@ PAGE = """<!doctype html>
  <div class="box masque"><b>2. Ce que le modèle externe reçoit</b><pre id="masque" style="white-space:pre-wrap"></pre><div id="entites"></div></div>
  <div class="box"><b>3. Ce qui reste dans l'entreprise (table)</b><pre id="table" style="white-space:pre-wrap"></pre></div>
 </div>
-<p>4. Réponse de l'agent (texte masqué, à restaurer) :</p>
-<textarea id="reponse">Salam [NOM_1], lcarte dyalk mbloqia daba. Ghadi nsifto wahda jdida l [ADRESSE_1]. Ila kan chi mochkil 3ayto 3la [TEL_1].</textarea>
+<p>4. Réponse de l'agent, telle qu'elle sort du modèle externe (il n'a vu que les étiquettes) :</p>
+<textarea id="reponse">Salam [NOM_1], lcarte dyalk mbloqia daba. Ghadi nsifto wahda jdida l [ADRESSE_1], o ghadi n3aytou lik 3la [TEL_1] mli twsel. Ila kan chi mochkil, service client : 0800 00 00 00.</textarea>
 <p><button onclick="restaurer()">Restaurer</button></p>
 <div class="box"><b>5. Ce que le client voit</b><pre id="restaure" style="white-space:pre-wrap"></pre></div>
 <script>

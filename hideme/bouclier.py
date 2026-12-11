@@ -4,7 +4,7 @@ Bouclier HIDEme — point d'entrée.
 Enchaîne les couches :
     1. règles  (formats fixes : CIN, TEL, RIB, IBAN, CARTE, CNSS, EMAIL, DATE)
     2. listes  (NOM, ADRESSE)
-    3. NER local (à venir)
+    3. NER local (un ou deux modèles en union), puis post-traitement des noms (detecteurs/noms.py)
 
 Chaque couche reçoit les zones déjà prises par la précédente et ne les touche pas.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 if __package__ in (None, ""):  # lancé comme script : python hideme/bouclier.py
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hideme.detecteurs import regles, listes  # noqa: E402
+from hideme.detecteurs import regles, listes, noms  # noqa: E402
 
 
 def detecter(texte, ner=None):
@@ -31,9 +31,11 @@ def detecter(texte, ner=None):
     reserve = [(e["debut"], e["fin"]) for e in trouves]
     trouves += listes.detecter(texte, reserve)
     if ner is not None:
+        reserve = [(e["debut"], e["fin"]) for e in trouves]
+        spans = []
         for modele in (ner if isinstance(ner, (list, tuple)) else [ner]):
-            reserve = [(e["debut"], e["fin"]) for e in trouves]
-            trouves += modele.detecter(texte, reserve)
+            spans += modele.detecter(texte, reserve)  # chaque modèle voit la même réserve : leurs spans peuvent se chevaucher
+        trouves += noms.post_traiter(texte, spans, reserve)  # union, mots outils retirés, noms à moitié trouvés complétés
     return sorted(trouves, key=lambda e: e["debut"])
 
 

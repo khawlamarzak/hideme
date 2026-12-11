@@ -1,0 +1,412 @@
+{
+  "listes_seules": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 22,
+    "masque": 22,
+    "fuites": 49,
+    "predictions": 22,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 0.30985915492957744,
+    "rappel_masquage": 0.30985915492957744,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "bon_type": 17,
+        "masque": 17,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 6,
+        "rate": 6,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "rate": 16,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "rate": 8,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "rate": 3,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "rate": 4,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "rate": 6,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "rate": 4,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "bon_type": 5,
+        "masque": 5,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": [
+      [
+        2,
+        "CARTE",
+        "4056 4139 5376 7241"
+      ],
+      [
+        4,
+        "EMAIL",
+        "benjelloun96@example.org"
+      ],
+      [
+        5,
+        "TEL",
+        "0771012269"
+      ],
+      [
+        5,
+        "EMAIL",
+        "selkhattabi@example.org"
+      ],
+      [
+        6,
+        "TEL",
+        "0584514627"
+      ],
+      [
+        6,
+        "EMAIL",
+        "amine_hajji@example.org"
+      ],
+      [
+        7,
+        "EMAIL",
+        "khadija_fassi@example.ma"
+      ],
+      [
+        8,
+        "DATE",
+        "25-09-1960"
+      ],
+      [
+        12,
+        "CIN",
+        "U446578"
+      ],
+      [
+        12,
+        "TEL",
+        "0631509839"
+      ],
+      [
+        14,
+        "CIN",
+        "w837631"
+      ],
+      [
+        14,
+        "TEL",
+        "+212756670106"
+      ],
+      [
+        15,
+        "TEL",
+        "0633387262"
+      ],
+      [
+        16,
+        "RIB",
+        "021178108013267736026033"
+      ],
+      [
+        18,
+        "EMAIL",
+        "nadia.bennani@example.ma"
+      ],
+      [
+        19,
+        "CIN",
+        "AD236193"
+      ],
+      [
+        19,
+        "DATE",
+        "02-10-1965"
+      ],
+      [
+        20,
+        "TEL",
+        "+212 5 53 46 24 75"
+      ],
+      [
+        21,
+        "TEL",
+        "06 07 99 11 83"
+      ],
+      [
+        21,
+        "CIN",
+        "BH613542"
+      ],
+      [
+        22,
+        "IBAN",
+        "MA64011241182449353487401670"
+      ],
+      [
+        23,
+        "CNSS",
+        "152 427 868"
+      ],
+      [
+        24,
+        "IBAN",
+        "MA64 1572 0450 5331 5869 2322 6016"
+      ],
+      [
+        25,
+        "RIB",
+        "022216073375433036541482"
+      ],
+      [
+        26,
+        "DATE",
+        "19/05/1962"
+      ],
+      [
+        27,
+        "DATE",
+        "14 juin 2006"
+      ],
+      [
+        27,
+        "CIN",
+        "m916934"
+      ],
+      [
+        28,
+        "TEL",
+        "06 95 14 84 65"
+      ],
+      [
+        29,
+        "TEL",
+        "+212666299468"
+      ],
+      [
+        30,
+        "CARTE",
+        "4343 3200 3791 7697"
+      ],
+      [
+        32,
+        "RIB",
+        "013870831727889579868721"
+      ],
+      [
+        34,
+        "TEL",
+        "+212 7 76 03 66 90"
+      ],
+      [
+        35,
+        "RIB",
+        "181054668893734670656235"
+      ],
+      [
+        36,
+        "EMAIL",
+        "alaoui11@example.ma"
+      ],
+      [
+        36,
+        "CNSS",
+        "304653755"
+      ],
+      [
+        37,
+        "IBAN",
+        "MA64021092327193745299124160"
+      ],
+      [
+        38,
+        "TEL",
+        "0693149190"
+      ],
+      [
+        39,
+        "RIB",
+        "157518506716572628498780"
+      ],
+      [
+        40,
+        "TEL",
+        "0607527354"
+      ],
+      [
+        41,
+        "RIB",
+        "157783777014363495788545"
+      ],
+      [
+        42,
+        "TEL",
+        "06 82 33 74 98"
+      ],
+      [
+        44,
+        "CARTE",
+        "5775 2047 1167 1909"
+      ],
+      [
+        45,
+        "CIN",
+        "AE418699"
+      ],
+      [
+        45,
+        "TEL",
+        "06 86 77 49 64"
+      ],
+      [
+        46,
+        "CARTE",
+        "4913 3412 3281 2061"
+      ],
+      [
+        47,
+        "RIB",
+        "007344713493618324210295"
+      ],
+      [
+        48,
+        "RIB",
+        "022648877190659401399007"
+      ],
+      [
+        49,
+        "TEL",
+        "07.56.55.12.56"
+      ],
+      [
+        50,
+        "TEL",
+        "0616808760"
+      ]
+    ]
+  },
+  "bouclier": {
+    "messages": 50,
+    "attendu": 71,
+    "bon_type": 71,
+    "masque": 71,
+    "fuites": 0,
+    "predictions": 71,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 1.0,
+    "rappel_masquage": 1.0,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 17,
+        "bon_type": 17,
+        "masque": 17,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 16,
+        "bon_type": 16,
+        "masque": 16,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 8,
+        "bon_type": 8,
+        "masque": 8,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 4,
+        "bon_type": 4,
+        "masque": 4,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 5,
+        "bon_type": 5,
+        "masque": 5,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": []
+  }
+}

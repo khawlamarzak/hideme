@@ -1,0 +1,299 @@
+Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 13.7 s, seuil 0.3)
+Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 2.2 s, seuil 0.3)
+--- 2001 langue=fr famille=B domaine=telecom : 'Bonjour, ma facture du contrat CT601895559 est trop élevée ce mois-ci.'
+  RATE TEL      '+212797114710'                               vu comme -
+  RATE NOM      'zakariya daifi'                              vu comme -
+--- 2002 langue=darija famille=C domaine=telecom : 'rqm dyali t9ta3 mn lbare7, 3afakom chofo liya chno kayn. HAKIMA ZERHOU'
+  RATE NOM      'HAKIMA ZERHOUNI'                             vu comme -
+--- 2003 langue=darija famille=A domaine=banque : 'Smiya dyal lcompte SALMA MAHBOUB, mzyoud f 13/07/1991, nsit lmot de pa'
+  OK   NOM      'SALMA MAHBOUB'                               vu comme NOM
+  RATE DATE     '13/07/1991'                                  vu comme -
+--- 2004 langue=fr famille=B domaine=banque : "Bonjour, je m'appelle nouhaila zerhouni, mon numéro client est CL26846"
+  RATE NOM      'nouhaila zerhouni'                           vu comme -
+  RATE CARTE    '4122-3307-9244-0261'                         vu comme -
+--- 2005 langue=mixte famille=C domaine=banque : "Bonjour, HAKIMA RAFIK ici, j'ai un problème avec l'appli, kat3tini err"
+  RATE NOM      'HAKIMA RAFIK'                                vu comme -
+--- 2006 langue=fr famille=C domaine=banque : "Bonjour, ma carte a été avalée par le guichet de l'agence 617 hier soi"
+  RATE NOM      'Rachida Moutaouakkil'                        vu comme -
+--- 2007 langue=darija famille=B domaine=telecom : 'Salam, smiti Nouhaila Lahbabi, bghit nchouf l consommation dyal 002126'
+  RATE NOM      'Nouhaila Lahbabi'                            vu comme -
+  RATE TEL      '00212690109281'                              vu comme -
+  RATE EMAIL    'siham_alaoui@example.org'                    vu comme -
+--- 2008 langue=darija famille=A domaine=banque : 'Smiya dyal lcompte 3OMAR KHOUDRI, mzyoud f 20/06/1990, nsit lmot de pa'
+  OK   NOM      '3OMAR KHOUDRI'                               vu comme NOM
+  RATE DATE     '20/06/1990'                                  vu comme -
+--- 2009 langue=fr famille=A domaine=banque : "J'ai rendez-vous le 28 août à l'agence 777. Pouvez-vous confirmer ? Fa"
+  RATE NOM      'Fatima Zahra Daifi'                          vu comme -
+  RATE TEL      '0554728038'                                  vu comme -
+--- 2010 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي زكريا التومي، رقم بطاقتي الوطنية AA941485، أريد تغي'
+  RATE NOM      'زكريا التومي'                                vu comme -
+  RATE CIN      'AA941485'                                    vu comme -
+  RATE TEL      '+212638885393'                               vu comme -
+--- 2011 langue=darija famille=C domaine=banque : 'ZAKARIYA MOUTAOUAKKIL, bghit n3ref ch7al lfrais dyal lcarte visa had l'
+  RATE NOM      'ZAKARIYA MOUTAOUAKKIL'                       vu comme -
+--- 2012 langue=darija famille=B domaine=telecom : 'Salam, smiti yassir khlifi, bghit nchouf l consommation dyal 05 00 47 '
+  RATE NOM      'yassir khlifi'                               vu comme -
+  RATE TEL      '05 00 47 43 95'                              vu comme -
+  RATE EMAIL    'imane_lahlou@example.ma'                     vu comme -
+--- 2013 langue=fr famille=B domaine=banque : "Bonjour, je m'appelle Nouhaila Nafii, mon numéro client est CL37990751"
+  RATE NOM      'Nouhaila Nafii'                              vu comme -
+  RATE CARTE    '4637 2651 6761 2227'                         vu comme -
+--- 2014 langue=fr famille=B domaine=banque : 'Bonjour, jalila bouziane ici. Mon RIB est 350975288200182633043427. Le'
+  RATE NOM      'jalila bouziane'                             vu comme -
+  RATE RIB      '350975288200182633043427'                    vu comme -
+--- 2015 langue=darija famille=C domaine=banque : 'salam, lvirement 202612127986 mazal ma wsel, 3afakom chofo liya. abdel'
+  RATE NOM      'abdelhadi guerraoui'                         vu comme -
+--- 2016 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي ياسر وحمان، رقم بطاقتي الوطنية aa829022، أريد تغيير'
+  RATE NOM      'ياسر وحمان'                                  vu comme -
+  RATE CIN      'aa829022'                                    vu comme -
+  RATE TEL      '+212718058887'                               vu comme -
+--- 2017 langue=ar famille=C domaine=banque : 'رشيدة الرحالي. أريد معرفة رصيد حسابي، رقم الزبون CL80334018'
+  RATE NOM      'رشيدة الرحالي'                               vu comme -
+--- 2018 langue=ar famille=A domaine=banque : 'السلام عليكم، اسمي أنس الزوكاري، رقم بطاقتي الوطنية AA275989، أريد تغي'
+  OK   NOM      'أنس الزوكاري'                                vu comme NOM
+  RATE CIN      'AA275989'                                    vu comme -
+  RATE TEL      '+212 5 47 88 78 38'                          vu comme -
+--- 2019 langue=mixte famille=B domaine=banque : 'Rdv le 9 septembre svp, pour la carte de jalila khlifi, 3ayto liya 3la'
+  RATE NOM      'jalila khlifi'                               vu comme -
+  RATE TEL      '0716751361'                                  vu comme -
+--- 2020 langue=fr famille=A domaine=banque : 'Bonjour, KHADIJA CHEKKOURI ici. Mon RIB est 013524273167232686563510. '
+  RATE NOM      'KHADIJA CHEKKOURI'                           vu comme -
+  RATE RIB      '013524273167232686563510'                    vu comme -
+--- 2021 langue=fr famille=A domaine=banque : 'Bonjour, Soukaina Oubella ici. Mon RIB est 350481131144024264628827. L'
+  RATE NOM      'Soukaina Oubella'                            vu comme -
+  RATE RIB      '350481131144024264628827'                    vu comme -
+--- 2022 langue=fr famille=A domaine=telecom : 'Bonjour, ma facture du contrat CT140141931 est trop élevée ce mois-ci.'
+  RATE TEL      '0617058649'                                  vu comme -
+  OK   NOM      'MOHAMED JELLOUL'                             vu comme NOM
+--- 2023 langue=fr famille=C domaine=banque : 'Je conteste le prélèvement de 200 DH du 09/01. Cordialement, Zakariya '
+  RATE NOM      'Zakariya Daifi'                              vu comme -
+--- 2024 langue=darija famille=B domaine=banque : 'Salam, smiti hakima lahbabi, CIN dyali bl550400, bghit nbdel numéro dy'
+  RATE NOM      'hakima lahbabi'                              vu comme -
+  RATE CIN      'bl550400'                                    vu comme -
+  RATE TEL      '07.83.87.37.16'                              vu comme -
+--- 2025 langue=darija famille=B domaine=banque : 'Salam, smiti JALILA LAMKADEM, CIN dyali S533532, bghit nbdel numéro dy'
+  RATE NOM      'JALILA LAMKADEM'                             vu comme -
+  RATE CIN      'S533532'                                     vu comme -
+  RATE TEL      '0602014620'                                  vu comme -
+--- 2026 langue=fr famille=A domaine=banque : 'Bonjour, meryem khoudri ici. Mon RIB est 022934072247045585304302. Le '
+  RATE NOM      'meryem khoudri'                              vu comme -
+  RATE RIB      '022934072247045585304302'                    vu comme -
+--- 2027 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle MERYEM RHANEM, mon numéro client est CL14126906."
+  OK   NOM      'MERYEM RHANEM'                               vu comme NOM
+  RATE CARTE    '4443198296572497'                            vu comme -
+--- 2028 langue=fr famille=B domaine=banque : 'Bonjour, zakariya hammani ici. Mon RIB est 230288909310025167800840. L'
+  RATE NOM      'zakariya hammani'                            vu comme -
+  RATE RIB      '230288909310025167800840'                    vu comme -
+--- 2029 langue=darija famille=C domaine=telecom : 'rqm dyali t9ta3 mn lbare7, 3afakom chofo liya chno kayn. RACHIDA JELLO'
+  RATE NOM      'RACHIDA JELLOUL'                             vu comme -
+--- 2030 langue=fr famille=B domaine=banque : 'Bonjour, rachida khoudri ici. Mon RIB est 022093192544992070741315. Le'
+  RATE NOM      'rachida khoudri'                             vu comme -
+  RATE RIB      '022093192544992070741315'                    vu comme -
+--- 2031 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي جليلة السباعي، رقم بطاقتي الوطنية V441704، أريد تغي'
+  RATE NOM      'جليلة السباعي'                               vu comme -
+  RATE CIN      'V441704'                                     vu comme -
+  RATE TEL      '0774633191'                                  vu comme -
+--- 2032 langue=ar famille=C domaine=banque : 'ياسر أجدير. أريد معرفة رصيد حسابي، رقم الزبون CL52984153'
+  RATE NOM      'ياسر أجدير'                                  vu comme -
+--- 2033 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle Hajar Fadili, mon numéro client est CL20776426. "
+  OK   NOM      'Hajar Fadili'                                vu comme NOM
+  RATE CARTE    '5651 5055 6130 4451'                         vu comme -
+--- 2034 langue=darija famille=A domaine=telecom : 'Salam, smiti 3ABDELLAH AFKIR, bghit nchouf l consommation dyal 06 41 0'
+  OK   NOM      '3ABDELLAH AFKIR'                             vu comme NOM
+  RATE TEL      '06 41 04 23 46'                              vu comme -
+  RATE EMAIL    'hamid.lahlou@example.org'                    vu comme -
+--- 2035 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle ayoub moutaouakkil, mon numéro client est CL1067"
+  OK   NOM      'ayoub moutaouakkil'                          vu comme NOM
+  RATE CARTE    '4822-7654-4446-3471'                         vu comme -
+--- 2036 langue=mixte famille=C domaine=banque : "Bonjour, abdelhadi boulahya ici, j'ai un problème avec l'appli, kat3ti"
+  RATE NOM      'abdelhadi boulahya'                          vu comme -
+--- 2037 langue=ar famille=C domaine=banque : 'من فضلكم، التحويل رقم 202608142833 لم يصل بعد. رشيدة المتوكل'
+  RATE NOM      'رشيدة المتوكل'                               vu comme -
+--- 2038 langue=fr famille=B domaine=telecom : 'Bonjour, ma facture du contrat CT581535493 est trop élevée ce mois-ci.'
+  RATE TEL      '+212666683645'                               vu comme -
+  RATE NOM      'hakima fadili'                               vu comme -
+--- 2039 langue=darija famille=A domaine=banque : 'Salam, smiti ayoub jarmouni, CIN dyali CD243667, bghit nbdel numéro dy'
+  OK   NOM      'ayoub jarmouni'                              vu comme NOM
+  RATE CIN      'CD243667'                                    vu comme -
+  RATE TEL      '0602067970'                                  vu comme -
+--- 2040 langue=ar famille=C domaine=banque : 'من فضلكم، التحويل رقم 202609287731 لم يصل بعد. عبد الهادي أفقير'
+  RATE NOM      'عبد الهادي أفقير'                            vu comme -
+--- 2041 langue=darija famille=C domaine=banque : 'salam, lvirement 202603171718 mazal ma wsel, 3afakom chofo liya. RACHI'
+  RATE NOM      'RACHIDA NAHIL'                               vu comme -
+--- 2042 langue=mixte famille=A domaine=banque : 'Rdv le 8 octobre svp, pour la carte de salma chekkouri, 3ayto liya 3la'
+  RATE NOM      'salma chekkouri'                             vu comme -
+  RATE TEL      '0761114893'                                  vu comme -
+--- 2043 langue=mixte famille=A domaine=banque : 'Rdv le 08/10 svp, pour la carte de OMAR KARROUM, 3ayto liya 3la 002126'
+  RATE NOM      'OMAR KARROUM'                                vu comme -
+  RATE TEL      '00212653783830'                              vu comme -
+--- 2044 langue=ar famille=C domaine=banque : 'زكريا ضايفي. أريد معرفة رصيد حسابي، رقم الزبون CL40037614'
+  RATE NOM      'زكريا ضايفي'                                 vu comme -
+--- 2045 langue=fr famille=C domaine=banque : "Bonjour, ma carte a été avalée par le guichet de l'agence 365 hier soi"
+  RATE NOM      'Nouhaila Nafii'                              vu comme -
+
+===== Couche 2 seule (listes), 45 messages =====
+Type      Attendu  Bon type  Masqué  Partiel  Raté
+NOM            45         9       9        0    36
+CIN             7         0       0        0     7
+TEL            17         0       0        0    17
+RIB             6         0       0        0     6
+CARTE           5         0       0        0     5
+EMAIL           3         0       0        0     3
+DATE            2         0       0        0     2
+TOTAL          85         9       9        0    76
+
+Rappel strict (bon type)  : 11%
+Rappel masquage (couvert) : 11%
+Précision                 : 100%   (9 prédictions)
+Fausses alertes sur pièges : 0  {}
+Autres fausses alertes     : 0  {}
+--- 2001 langue=fr famille=B domaine=telecom : 'Bonjour, ma facture du contrat CT601895559 est trop élevée ce mois-ci.'
+  OK   TEL      '+212797114710'                               vu comme TEL
+  OK   NOM      'zakariya daifi'                              vu comme NOM
+--- 2002 langue=darija famille=C domaine=telecom : 'rqm dyali t9ta3 mn lbare7, 3afakom chofo liya chno kayn. HAKIMA ZERHOU'
+  OK   NOM      'HAKIMA ZERHOUNI'                             vu comme NOM
+--- 2003 langue=darija famille=A domaine=banque : 'Smiya dyal lcompte SALMA MAHBOUB, mzyoud f 13/07/1991, nsit lmot de pa'
+  OK   NOM      'SALMA MAHBOUB'                               vu comme NOM
+  OK   DATE     '13/07/1991'                                  vu comme DATE
+  FAUX  NOM             'Smiya'
+--- 2004 langue=fr famille=B domaine=banque : "Bonjour, je m'appelle nouhaila zerhouni, mon numéro client est CL26846"
+  OK   NOM      'nouhaila zerhouni'                           vu comme NOM
+  OK   CARTE    '4122-3307-9244-0261'                         vu comme CARTE
+--- 2005 langue=mixte famille=C domaine=banque : "Bonjour, HAKIMA RAFIK ici, j'ai un problème avec l'appli, kat3tini err"
+  OK   NOM      'HAKIMA RAFIK'                                vu comme NOM
+--- 2006 langue=fr famille=C domaine=banque : "Bonjour, ma carte a été avalée par le guichet de l'agence 617 hier soi"
+  OK   NOM      'Rachida Moutaouakkil'                        vu comme NOM
+--- 2007 langue=darija famille=B domaine=telecom : 'Salam, smiti Nouhaila Lahbabi, bghit nchouf l consommation dyal 002126'
+  PART NOM      'Nouhaila Lahbabi'                            vu comme NOM
+  OK   TEL      '00212690109281'                              vu comme TEL
+  OK   EMAIL    'siham_alaoui@example.org'                    vu comme EMAIL
+--- 2008 langue=darija famille=A domaine=banque : 'Smiya dyal lcompte 3OMAR KHOUDRI, mzyoud f 20/06/1990, nsit lmot de pa'
+  OK   NOM      '3OMAR KHOUDRI'                               vu comme NOM
+  OK   DATE     '20/06/1990'                                  vu comme DATE
+  FAUX  NOM             'Smiya'
+--- 2009 langue=fr famille=A domaine=banque : "J'ai rendez-vous le 28 août à l'agence 777. Pouvez-vous confirmer ? Fa"
+  OK   NOM      'Fatima Zahra Daifi'                          vu comme NOM
+  OK   TEL      '0554728038'                                  vu comme TEL
+--- 2010 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي زكريا التومي، رقم بطاقتي الوطنية AA941485، أريد تغي'
+  OK   NOM      'زكريا التومي'                                vu comme NOM
+  OK   CIN      'AA941485'                                    vu comme CIN
+  OK   TEL      '+212638885393'                               vu comme TEL
+--- 2011 langue=darija famille=C domaine=banque : 'ZAKARIYA MOUTAOUAKKIL, bghit n3ref ch7al lfrais dyal lcarte visa had l'
+  OK   NOM      'ZAKARIYA MOUTAOUAKKIL'                       vu comme NOM
+--- 2012 langue=darija famille=B domaine=telecom : 'Salam, smiti yassir khlifi, bghit nchouf l consommation dyal 05 00 47 '
+  OK   NOM      'yassir khlifi'                               vu comme NOM
+  OK   TEL      '05 00 47 43 95'                              vu comme TEL
+  OK   EMAIL    'imane_lahlou@example.ma'                     vu comme EMAIL
+--- 2013 langue=fr famille=B domaine=banque : "Bonjour, je m'appelle Nouhaila Nafii, mon numéro client est CL37990751"
+  OK   NOM      'Nouhaila Nafii'                              vu comme NOM
+  OK   CARTE    '4637 2651 6761 2227'                         vu comme CARTE
+--- 2014 langue=fr famille=B domaine=banque : 'Bonjour, jalila bouziane ici. Mon RIB est 350975288200182633043427. Le'
+  OK   NOM      'jalila bouziane'                             vu comme NOM
+  OK   RIB      '350975288200182633043427'                    vu comme RIB
+--- 2015 langue=darija famille=C domaine=banque : 'salam, lvirement 202612127986 mazal ma wsel, 3afakom chofo liya. abdel'
+  PART NOM      'abdelhadi guerraoui'                         vu comme NOM
+--- 2016 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي ياسر وحمان، رقم بطاقتي الوطنية aa829022، أريد تغيير'
+  OK   NOM      'ياسر وحمان'                                  vu comme NOM
+  OK   CIN      'aa829022'                                    vu comme CIN
+  OK   TEL      '+212718058887'                               vu comme TEL
+--- 2017 langue=ar famille=C domaine=banque : 'رشيدة الرحالي. أريد معرفة رصيد حسابي، رقم الزبون CL80334018'
+  OK   NOM      'رشيدة الرحالي'                               vu comme NOM
+--- 2018 langue=ar famille=A domaine=banque : 'السلام عليكم، اسمي أنس الزوكاري، رقم بطاقتي الوطنية AA275989، أريد تغي'
+  OK   NOM      'أنس الزوكاري'                                vu comme NOM
+  OK   CIN      'AA275989'                                    vu comme CIN
+  OK   TEL      '+212 5 47 88 78 38'                          vu comme TEL
+--- 2019 langue=mixte famille=B domaine=banque : 'Rdv le 9 septembre svp, pour la carte de jalila khlifi, 3ayto liya 3la'
+  OK   NOM      'jalila khlifi'                               vu comme NOM
+  OK   TEL      '0716751361'                                  vu comme TEL
+--- 2020 langue=fr famille=A domaine=banque : 'Bonjour, KHADIJA CHEKKOURI ici. Mon RIB est 013524273167232686563510. '
+  OK   NOM      'KHADIJA CHEKKOURI'                           vu comme NOM
+  OK   RIB      '013524273167232686563510'                    vu comme RIB
+  FAUX  NOM             'ici'
+--- 2021 langue=fr famille=A domaine=banque : 'Bonjour, Soukaina Oubella ici. Mon RIB est 350481131144024264628827. L'
+  OK   NOM      'Soukaina Oubella'                            vu comme NOM
+  OK   RIB      '350481131144024264628827'                    vu comme RIB
+--- 2022 langue=fr famille=A domaine=telecom : 'Bonjour, ma facture du contrat CT140141931 est trop élevée ce mois-ci.'
+  OK   TEL      '0617058649'                                  vu comme TEL
+  OK   NOM      'MOHAMED JELLOUL'                             vu comme NOM
+--- 2023 langue=fr famille=C domaine=banque : 'Je conteste le prélèvement de 200 DH du 09/01. Cordialement, Zakariya '
+  OK   NOM      'Zakariya Daifi'                              vu comme NOM
+--- 2024 langue=darija famille=B domaine=banque : 'Salam, smiti hakima lahbabi, CIN dyali bl550400, bghit nbdel numéro dy'
+  OK   NOM      'hakima lahbabi'                              vu comme NOM
+  OK   CIN      'bl550400'                                    vu comme CIN
+  OK   TEL      '07.83.87.37.16'                              vu comme TEL
+--- 2025 langue=darija famille=B domaine=banque : 'Salam, smiti JALILA LAMKADEM, CIN dyali S533532, bghit nbdel numéro dy'
+  PART NOM      'JALILA LAMKADEM'                             vu comme NOM
+  OK   CIN      'S533532'                                     vu comme CIN
+  OK   TEL      '0602014620'                                  vu comme TEL
+--- 2026 langue=fr famille=A domaine=banque : 'Bonjour, meryem khoudri ici. Mon RIB est 022934072247045585304302. Le '
+  OK   NOM      'meryem khoudri'                              vu comme NOM
+  OK   RIB      '022934072247045585304302'                    vu comme RIB
+--- 2027 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle MERYEM RHANEM, mon numéro client est CL14126906."
+  OK   NOM      'MERYEM RHANEM'                               vu comme NOM
+  OK   CARTE    '4443198296572497'                            vu comme CARTE
+--- 2028 langue=fr famille=B domaine=banque : 'Bonjour, zakariya hammani ici. Mon RIB est 230288909310025167800840. L'
+  OK   NOM      'zakariya hammani'                            vu comme NOM
+  OK   RIB      '230288909310025167800840'                    vu comme RIB
+--- 2029 langue=darija famille=C domaine=telecom : 'rqm dyali t9ta3 mn lbare7, 3afakom chofo liya chno kayn. RACHIDA JELLO'
+  OK   NOM      'RACHIDA JELLOUL'                             vu comme NOM
+--- 2030 langue=fr famille=B domaine=banque : 'Bonjour, rachida khoudri ici. Mon RIB est 022093192544992070741315. Le'
+  OK   NOM      'rachida khoudri'                             vu comme NOM
+  OK   RIB      '022093192544992070741315'                    vu comme RIB
+--- 2031 langue=ar famille=B domaine=banque : 'السلام عليكم، اسمي جليلة السباعي، رقم بطاقتي الوطنية V441704، أريد تغي'
+  OK   NOM      'جليلة السباعي'                               vu comme NOM
+  OK   CIN      'V441704'                                     vu comme CIN
+  OK   TEL      '0774633191'                                  vu comme TEL
+--- 2032 langue=ar famille=C domaine=banque : 'ياسر أجدير. أريد معرفة رصيد حسابي، رقم الزبون CL52984153'
+  OK   NOM      'ياسر أجدير'                                  vu comme NOM
+--- 2033 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle Hajar Fadili, mon numéro client est CL20776426. "
+  OK   NOM      'Hajar Fadili'                                vu comme NOM
+  OK   CARTE    '5651 5055 6130 4451'                         vu comme CARTE
+--- 2034 langue=darija famille=A domaine=telecom : 'Salam, smiti 3ABDELLAH AFKIR, bghit nchouf l consommation dyal 06 41 0'
+  OK   NOM      '3ABDELLAH AFKIR'                             vu comme NOM
+  OK   TEL      '06 41 04 23 46'                              vu comme TEL
+  OK   EMAIL    'hamid.lahlou@example.org'                    vu comme EMAIL
+--- 2035 langue=fr famille=A domaine=banque : "Bonjour, je m'appelle ayoub moutaouakkil, mon numéro client est CL1067"
+  OK   NOM      'ayoub moutaouakkil'                          vu comme NOM
+  OK   CARTE    '4822-7654-4446-3471'                         vu comme CARTE
+--- 2036 langue=mixte famille=C domaine=banque : "Bonjour, abdelhadi boulahya ici, j'ai un problème avec l'appli, kat3ti"
+  OK   NOM      'abdelhadi boulahya'                          vu comme NOM
+--- 2037 langue=ar famille=C domaine=banque : 'من فضلكم، التحويل رقم 202608142833 لم يصل بعد. رشيدة المتوكل'
+  OK   NOM      'رشيدة المتوكل'                               vu comme NOM
+--- 2038 langue=fr famille=B domaine=telecom : 'Bonjour, ma facture du contrat CT581535493 est trop élevée ce mois-ci.'
+  OK   TEL      '+212666683645'                               vu comme TEL
+  OK   NOM      'hakima fadili'                               vu comme NOM
+--- 2039 langue=darija famille=A domaine=banque : 'Salam, smiti ayoub jarmouni, CIN dyali CD243667, bghit nbdel numéro dy'
+  OK   NOM      'ayoub jarmouni'                              vu comme NOM
+  OK   CIN      'CD243667'                                    vu comme CIN
+  OK   TEL      '0602067970'                                  vu comme TEL
+--- 2040 langue=ar famille=C domaine=banque : 'من فضلكم، التحويل رقم 202609287731 لم يصل بعد. عبد الهادي أفقير'
+  OK   NOM      'عبد الهادي أفقير'                            vu comme NOM
+--- 2041 langue=darija famille=C domaine=banque : 'salam, lvirement 202603171718 mazal ma wsel, 3afakom chofo liya. RACHI'
+  OK   NOM      'RACHIDA NAHIL'                               vu comme NOM
+--- 2042 langue=mixte famille=A domaine=banque : 'Rdv le 8 octobre svp, pour la carte de salma chekkouri, 3ayto liya 3la'
+  OK   NOM      'salma chekkouri'                             vu comme NOM
+  OK   TEL      '0761114893'                                  vu comme TEL
+--- 2043 langue=mixte famille=A domaine=banque : 'Rdv le 08/10 svp, pour la carte de OMAR KARROUM, 3ayto liya 3la 002126'
+  OK   NOM      'OMAR KARROUM'                                vu comme NOM
+  OK   TEL      '00212653783830'                              vu comme TEL
+--- 2044 langue=ar famille=C domaine=banque : 'زكريا ضايفي. أريد معرفة رصيد حسابي، رقم الزبون CL40037614'
+  OK   NOM      'زكريا ضايفي'                                 vu comme NOM
+--- 2045 langue=fr famille=C domaine=banque : "Bonjour, ma carte a été avalée par le guichet de l'agence 365 hier soi"
+  OK   NOM      'Nouhaila Nafii'                              vu comme NOM
+
+===== Bouclier v3.1 : règles + listes + NER en union, 45 messages =====
+Type      Attendu  Bon type  Masqué  Partiel  Raté
+NOM            45        42      40        5     0
+CIN             7         7       7        0     0
+TEL            17        17      17        0     0
+RIB             6         6       6        0     0
+CARTE           5         5       5        0     0
+EMAIL           3         3       3        0     0
+DATE            2         2       2        0     0
+TOTAL          85        82      80        5     0
+
+Rappel strict (bon type)  : 96%
+Rappel masquage (couvert) : 94%
+Précision                 : 92%   (89 prédictions)
+Fausses alertes sur pièges : 0  {}
+Autres fausses alertes     : 3  {'NOM': 3}

@@ -67,8 +67,11 @@ def _fusionner(texte, spans):
 
 
 class DetecteurNER:
-    def __init__(self, modele=MODELE_PAR_DEFAUT, backend="transformers", seuil=0.5, adresses=False, etiquettes=None):
-        self.modele, self.backend, self.seuil, self.adresses = modele, backend, seuil, adresses
+    def __init__(self, modele=MODELE_PAR_DEFAUT, backend="transformers", seuil=0.5, adresses=False, etiquettes=None,
+                 casse=False):
+        """casse=True : le modèle est aussi lancé sur une copie du texte à la casse normalisée (Initiales
+        Majuscules), car les modèles entraînés sur du texte soigné ratent « jalila bouziane » et « HAKIMA RAFIK »."""
+        self.modele, self.backend, self.seuil, self.adresses, self.casse = modele, backend, seuil, adresses, casse
         self.temps_chargement = None
         t0 = time.time()
         if backend == "transformers":
@@ -91,8 +94,14 @@ class DetecteurNER:
 
     def detecter(self, texte, reserve=None):
         reserve = list(reserve) if reserve else []
+        bruts = list(self._brut(texte))
+        if self.casse:
+            from hideme.detecteurs.noms import normaliser_casse
+            copie = normaliser_casse(texte)
+            if copie != texte:
+                bruts += list(self._brut(copie))  # même longueur : les positions valent pour le texte d'origine
         spans = []
-        for debut, fin, etiquette, score in self._brut(texte):
+        for debut, fin, etiquette, score in bruts:
             if score < self.seuil:
                 continue
             type_ = _type_hideme(etiquette, self.adresses)

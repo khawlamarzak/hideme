@@ -8,6 +8,7 @@ Usage :
     python tests/eval_bouclier.py --ner                         # v3 : + modèle NER par défaut (XLM-R), demande torch
     python tests/eval_bouclier.py --ner Oelbourki/ner-DarijaBERT-arabizi
     python tests/eval_bouclier.py --ner Davlan/xlm-roberta-base-ner-hrl Oelbourki/ner-DarijaBERT-arabizi --seuil 0.3   # v3.1 union
+    python tests/eval_bouclier.py --ner --casse                 # XLM-R seul, texte d'origine + copie à la casse normalisée
 """
 
 import argparse
@@ -41,6 +42,7 @@ if __name__ == "__main__":
     ap.add_argument("--ner", nargs="*", default=None,
                     help="ajoute la couche 3 ; sans valeur = modèle par défaut ; un nom = ce modèle ; deux noms = union")
     ap.add_argument("--seuil", type=float, default=0.5, help="seuil de confiance du NER")
+    ap.add_argument("--casse", action="store_true", help="relance aussi le NER sur le texte à la casse normalisée")
     args = ap.parse_args()
 
     if args.ner is not None:
@@ -48,8 +50,8 @@ if __name__ == "__main__":
         noms = args.ner or [MODELE_PAR_DEFAUT]
         modeles = []
         for nom in noms:
-            d = DetecteurNER(nom, seuil=args.seuil)
-            print(f"Couche 3 : {nom} (chargé en {d.temps_chargement:.1f} s, seuil {args.seuil})")
+            d = DetecteurNER(nom, seuil=args.seuil, casse=args.casse)
+            print(f"Couche 3 : {nom} (chargé en {d.temps_chargement:.1f} s, seuil {args.seuil}{', casse normalisée' if args.casse else ''})")
             modeles.append(d)
         NER = modeles if len(modeles) > 1 else modeles[0]
     version = ("v3.1 : règles + listes + NER en union" if args.ner and len(args.ner) > 1

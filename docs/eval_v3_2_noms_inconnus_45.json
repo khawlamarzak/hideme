@@ -1,0 +1,546 @@
+{
+  "listes_seules": {
+    "messages": 45,
+    "attendu": 85,
+    "bon_type": 9,
+    "masque": 9,
+    "fuites": 76,
+    "predictions": 9,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 0.10588235294117647,
+    "rappel_masquage": 0.10588235294117647,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 45,
+        "rate": 36,
+        "bon_type": 9,
+        "masque": 9,
+        "partiel": 0
+      },
+      "CIN": {
+        "attendu": 7,
+        "rate": 7,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 17,
+        "rate": 17,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 6,
+        "rate": 6,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 5,
+        "rate": 5,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 3,
+        "rate": 3,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 2,
+        "rate": 2,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": [
+      [
+        2001,
+        "TEL",
+        "+212797114710"
+      ],
+      [
+        2001,
+        "NOM",
+        "zakariya daifi"
+      ],
+      [
+        2002,
+        "NOM",
+        "HAKIMA ZERHOUNI"
+      ],
+      [
+        2003,
+        "DATE",
+        "13/07/1991"
+      ],
+      [
+        2004,
+        "NOM",
+        "nouhaila zerhouni"
+      ],
+      [
+        2004,
+        "CARTE",
+        "4122-3307-9244-0261"
+      ],
+      [
+        2005,
+        "NOM",
+        "HAKIMA RAFIK"
+      ],
+      [
+        2006,
+        "NOM",
+        "Rachida Moutaouakkil"
+      ],
+      [
+        2007,
+        "NOM",
+        "Nouhaila Lahbabi"
+      ],
+      [
+        2007,
+        "TEL",
+        "00212690109281"
+      ],
+      [
+        2007,
+        "EMAIL",
+        "siham_alaoui@example.org"
+      ],
+      [
+        2008,
+        "DATE",
+        "20/06/1990"
+      ],
+      [
+        2009,
+        "NOM",
+        "Fatima Zahra Daifi"
+      ],
+      [
+        2009,
+        "TEL",
+        "0554728038"
+      ],
+      [
+        2010,
+        "NOM",
+        "زكريا التومي"
+      ],
+      [
+        2010,
+        "CIN",
+        "AA941485"
+      ],
+      [
+        2010,
+        "TEL",
+        "+212638885393"
+      ],
+      [
+        2011,
+        "NOM",
+        "ZAKARIYA MOUTAOUAKKIL"
+      ],
+      [
+        2012,
+        "NOM",
+        "yassir khlifi"
+      ],
+      [
+        2012,
+        "TEL",
+        "05 00 47 43 95"
+      ],
+      [
+        2012,
+        "EMAIL",
+        "imane_lahlou@example.ma"
+      ],
+      [
+        2013,
+        "NOM",
+        "Nouhaila Nafii"
+      ],
+      [
+        2013,
+        "CARTE",
+        "4637 2651 6761 2227"
+      ],
+      [
+        2014,
+        "NOM",
+        "jalila bouziane"
+      ],
+      [
+        2014,
+        "RIB",
+        "350975288200182633043427"
+      ],
+      [
+        2015,
+        "NOM",
+        "abdelhadi guerraoui"
+      ],
+      [
+        2016,
+        "NOM",
+        "ياسر وحمان"
+      ],
+      [
+        2016,
+        "CIN",
+        "aa829022"
+      ],
+      [
+        2016,
+        "TEL",
+        "+212718058887"
+      ],
+      [
+        2017,
+        "NOM",
+        "رشيدة الرحالي"
+      ],
+      [
+        2018,
+        "CIN",
+        "AA275989"
+      ],
+      [
+        2018,
+        "TEL",
+        "+212 5 47 88 78 38"
+      ],
+      [
+        2019,
+        "NOM",
+        "jalila khlifi"
+      ],
+      [
+        2019,
+        "TEL",
+        "0716751361"
+      ],
+      [
+        2020,
+        "NOM",
+        "KHADIJA CHEKKOURI"
+      ],
+      [
+        2020,
+        "RIB",
+        "013524273167232686563510"
+      ],
+      [
+        2021,
+        "NOM",
+        "Soukaina Oubella"
+      ],
+      [
+        2021,
+        "RIB",
+        "350481131144024264628827"
+      ],
+      [
+        2022,
+        "TEL",
+        "0617058649"
+      ],
+      [
+        2023,
+        "NOM",
+        "Zakariya Daifi"
+      ],
+      [
+        2024,
+        "NOM",
+        "hakima lahbabi"
+      ],
+      [
+        2024,
+        "CIN",
+        "bl550400"
+      ],
+      [
+        2024,
+        "TEL",
+        "07.83.87.37.16"
+      ],
+      [
+        2025,
+        "NOM",
+        "JALILA LAMKADEM"
+      ],
+      [
+        2025,
+        "CIN",
+        "S533532"
+      ],
+      [
+        2025,
+        "TEL",
+        "0602014620"
+      ],
+      [
+        2026,
+        "NOM",
+        "meryem khoudri"
+      ],
+      [
+        2026,
+        "RIB",
+        "022934072247045585304302"
+      ],
+      [
+        2027,
+        "CARTE",
+        "4443198296572497"
+      ],
+      [
+        2028,
+        "NOM",
+        "zakariya hammani"
+      ],
+      [
+        2028,
+        "RIB",
+        "230288909310025167800840"
+      ],
+      [
+        2029,
+        "NOM",
+        "RACHIDA JELLOUL"
+      ],
+      [
+        2030,
+        "NOM",
+        "rachida khoudri"
+      ],
+      [
+        2030,
+        "RIB",
+        "022093192544992070741315"
+      ],
+      [
+        2031,
+        "NOM",
+        "جليلة السباعي"
+      ],
+      [
+        2031,
+        "CIN",
+        "V441704"
+      ],
+      [
+        2031,
+        "TEL",
+        "0774633191"
+      ],
+      [
+        2032,
+        "NOM",
+        "ياسر أجدير"
+      ],
+      [
+        2033,
+        "CARTE",
+        "5651 5055 6130 4451"
+      ],
+      [
+        2034,
+        "TEL",
+        "06 41 04 23 46"
+      ],
+      [
+        2034,
+        "EMAIL",
+        "hamid.lahlou@example.org"
+      ],
+      [
+        2035,
+        "CARTE",
+        "4822-7654-4446-3471"
+      ],
+      [
+        2036,
+        "NOM",
+        "abdelhadi boulahya"
+      ],
+      [
+        2037,
+        "NOM",
+        "رشيدة المتوكل"
+      ],
+      [
+        2038,
+        "TEL",
+        "+212666683645"
+      ],
+      [
+        2038,
+        "NOM",
+        "hakima fadili"
+      ],
+      [
+        2039,
+        "CIN",
+        "CD243667"
+      ],
+      [
+        2039,
+        "TEL",
+        "0602067970"
+      ],
+      [
+        2040,
+        "NOM",
+        "عبد الهادي أفقير"
+      ],
+      [
+        2041,
+        "NOM",
+        "RACHIDA NAHIL"
+      ],
+      [
+        2042,
+        "NOM",
+        "salma chekkouri"
+      ],
+      [
+        2042,
+        "TEL",
+        "0761114893"
+      ],
+      [
+        2043,
+        "NOM",
+        "OMAR KARROUM"
+      ],
+      [
+        2043,
+        "TEL",
+        "00212653783830"
+      ],
+      [
+        2044,
+        "NOM",
+        "زكريا ضايفي"
+      ],
+      [
+        2045,
+        "NOM",
+        "Nouhaila Nafii"
+      ]
+    ]
+  },
+  "bouclier": {
+    "messages": 45,
+    "attendu": 85,
+    "bon_type": 85,
+    "masque": 84,
+    "fuites": 0,
+    "predictions": 85,
+    "faux_positifs_piege": 0,
+    "faux_positifs_autre": 0,
+    "rappel_strict": 1.0,
+    "rappel_masquage": 0.9882352941176471,
+    "precision": 1.0,
+    "par_type": {
+      "NOM": {
+        "attendu": 45,
+        "bon_type": 45,
+        "masque": 44,
+        "partiel": 1
+      },
+      "CIN": {
+        "attendu": 7,
+        "bon_type": 7,
+        "masque": 7,
+        "partiel": 0
+      },
+      "TEL": {
+        "attendu": 17,
+        "bon_type": 17,
+        "masque": 17,
+        "partiel": 0
+      },
+      "RIB": {
+        "attendu": 6,
+        "bon_type": 6,
+        "masque": 6,
+        "partiel": 0
+      },
+      "IBAN": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "CARTE": {
+        "attendu": 5,
+        "bon_type": 5,
+        "masque": 5,
+        "partiel": 0
+      },
+      "CNSS": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      },
+      "EMAIL": {
+        "attendu": 3,
+        "bon_type": 3,
+        "masque": 3,
+        "partiel": 0
+      },
+      "DATE": {
+        "attendu": 2,
+        "bon_type": 2,
+        "masque": 2,
+        "partiel": 0
+      },
+      "ADRESSE": {
+        "attendu": 0,
+        "bon_type": 0,
+        "masque": 0,
+        "partiel": 0
+      }
+    },
+    "fausses_alertes_pieges": {},
+    "fausses_alertes_autres": {},
+    "liste_fuites": []
+  }
+}

@@ -5,8 +5,11 @@
 #   docker run --rm -p 8000:8000 hideme-api
 #   -> http://localhost:8000  (page de démo)   http://localhost:8000/docs  (API)
 #
-# Mesurer la v3 dans le conteneur :
-#   docker run --rm hideme-api python tests/eval_bouclier.py --ner --fichier data/jeu_test_noms_inconnus_45.jsonl
+# Mesurer dans le conteneur, avec le dossier courant monté (pas besoin de reconstruire après un changement de code) :
+#   docker run --rm -v "$PWD":/app hideme-api python tests/eval_bouclier.py --ner Davlan/xlm-roberta-base-ner-hrl Oelbourki/ner-DarijaBERT-arabizi --seuil 0.3 --fichier data/jeu_test_noms_inconnus_45.jsonl
+#
+# Résultats du 11 décembre 2026 sur le jeu « noms inconnus » (45 messages, 85 données) :
+#   v2.2 sans NER : 20 % des noms      v3 XLM-R : 69 %      v3.1 union, seuil 0.3 : 100 % couverts (5 en partie), 3 fausses alertes
 
 FROM python:3.12-slim
 
@@ -14,7 +17,9 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     HF_HOME=/models \
     HIDEME_NER=1 \
-    HIDEME_NER_MODELE=Davlan/xlm-roberta-base-ner-hrl
+    HIDEME_NER_MODELE=Davlan/xlm-roberta-base-ner-hrl \
+    HIDEME_NER_MODELE2=Oelbourki/ner-DarijaBERT-arabizi \
+    HIDEME_NER_SEUIL=0.3
 
 # torch en version CPU (environ 200 Mo), puis le reste
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
@@ -22,6 +27,9 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 
 # Le modèle est téléchargé à la construction : le conteneur n'a plus besoin d'internet ensuite.
 RUN python -c "from transformers import pipeline; pipeline('token-classification', model='Davlan/xlm-roberta-base-ner-hrl')"
+# Second modèle, en union avec le premier (v3.1) : il rattrape les noms en darija / arabizi.
+# Couche séparée : à la reconstruction, XLM-R reste en cache, seul celui-ci se télécharge.
+RUN python -c "from transformers import pipeline; pipeline('token-classification', model='Oelbourki/ner-DarijaBERT-arabizi')"
 
 COPY hideme/ hideme/
 COPY tests/ tests/
