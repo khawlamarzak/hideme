@@ -1,5 +1,5 @@
-Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 6.7 s, seuil 0.3)
-Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 1.7 s, seuil 0.3)
+Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 9.0 s, seuil 0.3)
+Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 2.1 s, seuil 0.3)
 --- 1 langue=darija domaine=banque : 'Ch7al lfrais dyal lcarte visa ? w wach kayn chi agence f Casa m7lola n'
 --- 2 langue=ar domaine=banque : 'من فضلكم أوقفوا بطاقتي البنكية 4056 4139 5376 7241، ضاعت مني اليوم في '
   RATE CARTE    '4056 4139 5376 7241'                         vu comme -

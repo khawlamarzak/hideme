@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIDEme — le bouclier seul</title>
+<style>
+  :root { --papier: #EEF1F4; --encre: #142033; --gris: #5B667A; --trait: #C9D1DC; --banque: #1D5BA6; --banque-fond: #DCE8F7; --modele: #9A6B1E; --modele-fond: #F6ECD9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--papier); color: var(--encre); font: 15px/1.5 "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  a { color: var(--banque); }
+  .page { max-width: 1040px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  h1 small { display: block; font-size: 15px; font-weight: 400; color: var(--gris); margin-top: 2px; }
+  #etat { color: var(--gris); font-size: 14px; margin: 8px 0 28px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+  textarea { width: 100%; min-height: 90px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 8px; background: #fff; resize: vertical; }
+  textarea:focus { outline: 3px solid #9CC0EE; border-color: var(--banque); }
+  .btn { margin-top: 10px; padding: 10px 20px; border: 0; border-radius: 8px; background: var(--banque); color: #fff; font-weight: 600; cursor: pointer; }
+  .btn:focus-visible { outline: 3px solid #9CC0EE; outline-offset: 2px; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .bloc { background: #fff; border-left: 4px solid var(--banque); border-radius: 0 6px 6px 0; padding: 12px 14px; min-height: 80px; }
+  .bloc.ext { border-left-color: var(--modele); }
+  .bloc h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--banque); }
+  .bloc.ext h3 { color: var(--modele); }
+  .bloc p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .pill { display: inline-block; background: var(--encre); color: #fff; border-radius: 4px; padding: 0 6px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+  .pill.ext { background: var(--modele); }
+  mark.reel { background: var(--banque-fond); color: var(--encre); border-radius: 3px; padding: 0 3px; }
+  .table-corr { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+  .ms { color: var(--gris); font-size: 13px; margin-left: 12px; }
+  @media (max-width: 700px) { .deux { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Le bouclier seul<small>Masquer un message, puis restaurer une réponse. <a href="/">Voir l'agent complet</a></small></h1>
+  <div id="etat">Connexion…</div>
+
+  <h2>Le client écrit</h2>
+  <textarea id="texte">Salam, smiti Karim Alaoui, CIN dyali BK123456, sakna f 12 zanqat Atlas, Maarif, Casa. 3ayto liya 3la 0612345678, lcarte dyali tsar9at.</textarea>
+  <button class="btn" id="masquer">Masquer</button><span class="ms" id="ms"></span>
+
+  <div class="deux" style="margin-top:20px">
+    <div class="bloc ext"><h3>Ce qui sort vers le modèle externe</h3><p id="masque">…</p></div>
+    <div class="bloc"><h3>Ce qui reste chez la banque</h3><div class="table-corr" id="table"></div></div>
+  </div>
+
+  <h2>Le modèle externe répond, avec les étiquettes</h2>
+  <textarea id="reponse">Salam [NOM_1], lcarte dyalk mbloqia daba. Ghadi nsifto wahda jdida l [ADRESSE_1], o ghadi n3aytou lik 3la [TEL_1] mli twsel. Ila kan chi mochkil, service client : 0800 00 00 00.</textarea>
+  <button class="btn" id="restaurer">Restaurer</button>
+
+  <div class="bloc" style="margin-top:20px"><h3>Le client voit</h3><p id="restaure">…</p></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = x => String(x ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TYPES = {NOM:"nom", CIN:"CIN", TEL:"téléphone", RIB:"RIB", IBAN:"IBAN", CARTE:"carte", EMAIL:"e-mail", DATE:"date", ADRESSE:"adresse", CNSS:"CNSS"};
+const pills = (t, ext) => esc(t).replace(/\[([A-Z]+)_(\d+)\]/g, (m, a, n) => `<span class="pill${ext ? " ext" : ""}" title="${m}">${TYPES[a] || a.toLowerCase()} ${n}</span>`);
+let dernierId = null, table = {};
+async function masquer() {
+  const r = await fetch("/masquer", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({texte: $("texte").value})});
+  const d = await r.json(); dernierId = d.id; table = d.table || {};
+  $("masque").innerHTML = pills(d.texte_masque, true);
+  $("table").innerHTML = Object.entries(table).map(([k, v]) => `<span>${pills(k)}</span><span>${esc(v)}</span>`).join("") || "<span>rien à masquer</span>";
+  $("ms").textContent = d.ms + " ms";
+}
+async function restaurer() {
+  const r = await fetch("/restaurer", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({texte: $("reponse").value, id: dernierId})});
+  const d = await r.json();
+  let h = esc(d.texte || JSON.stringify(d));
+  Object.values(table).sort((a, b) => b.length - a.length).forEach(v => { if (v.length > 2) h = h.split(esc(v)).join(`<mark class="reel">${esc(v)}</mark>`); });
+  $("restaure").innerHTML = h;
+}
+$("masquer").onclick = masquer; $("restaurer").onclick = restaurer;
+fetch("/sante").then(r => r.json()).then(s => {
+  $("etat").textContent = `Bouclier v${s.version_bouclier}` + (s.ner ? `, couche 3 : ${s.modeles_ner.map(m => m.split("/")[1]).join(" + ")}` : ", sans couche 3") + ".";
+});
+</script>
+</body>
+</html>

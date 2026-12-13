@@ -8,3 +8,4 @@ transformers
 sentencepiece
 protobuf
 gliner
+sentence-transformers   # RAG : embeddings locaux (intfloat/multilingual-e5-small)

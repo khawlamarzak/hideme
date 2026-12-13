@@ -117,7 +117,25 @@ Corrections (`hideme/detecteurs/noms.py`, post-traitement sans modèle) :
 Option `--casse` (XLM-R relancé sur une copie du texte en Initiales Majuscules) : à mesurer comme
 alternative à un second modèle. Les mesures se lancent avec `bash tests/mesurer_docker.sh`.
 
-| Version | à mesurer sur | attendu |
-|---|---|---|
-| v3.2 = v3.1 + post-traitement | noms inconnus, manuel, v0_50 | 0 raté, 0 partiel, FA ≤ 1, pas de régression sur les deux autres jeux |
-| v3 + casse (XLM-R seul) | idem | combien des 14 reviennent sans second modèle |
+### Résultats (11 décembre, 19 h 30, conteneur Docker, `bash tests/mesurer_docker.sh`)
+
+| Version | Jeu | Rappel strict | Couvert ≥ 90 % | Partiels | Ratés | Fausses alertes |
+|---|---|---|---|---|---|---|
+| **v3.2** union + post-traitement, seuil 0.3 | noms inconnus (45 msg, 85 données) | **100 %** | 99 % | 1 | **0** | **0** |
+| v3.2 | manuel (62 msg, 86 données) | **100 %** | 100 % | 0 | **0** | 1 (`lche`, morceau de « lcheque ») |
+| v3.2 | généré v0 (50 msg, 71 données) | **100 %** | 100 % | 0 | **0** | 0 |
+| v3 + casse (XLM-R seul) | noms inconnus | 99 % | 98 % | 2 | 0 | 3 (`chofo liya` ×2, `chofo`) |
+| v3 + casse | manuel | 100 % | 100 % | 0 | 0 | 4 (`momkin`, `mom`, `ghalet`, `wah`) |
+| v3 + casse | généré v0 | 100 % | 100 % | 0 | 0 | 5 (`nakhod le chéquier` ×2, `chofo liya`, `momkin`, `ftou`) |
+
+Lecture :
+- La v3.2 ne laisse plus rien passer sur 157 messages et 242 données. Une seule fausse alerte, sur un morceau
+  de mot (`lche`) : corrigée ensuite en alignant les spans sur les mots entiers (`noms.py`, `_aligner`).
+- La normalisation de casse confirme le diagnostic : XLM-R seul retrouve les 14 noms dès que les mots ont une
+  initiale majuscule. Mais elle crée 12 fausses alertes sur des verbes darija mis en majuscule (`Chofo Liya`,
+  `Momkin`, `Nakhod`). Un modèle qui a appris l'arabizi (DarijaBERT) vaut mieux qu'une astuce de casse.
+- **Décision : v3.2 = version de la soutenance.** Deux modèles en union, seuil 0.3, post-traitement lexical.
+  L'option `--casse` reste dans le code comme expérience documentée, désactivée par défaut.
+
+Ce qui reste vrai : « ne rate rien » est mesuré sur nos jeux, pas prouvé en général. Les jeux ont été écrits ou
+générés par nous. La prochaine marche est un jeu écrit par des personnes extérieures (voir consignes_messages_manuels.md).

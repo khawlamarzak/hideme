@@ -1,0 +1,20 @@
+{"id": 1, "langue": "darija", "texte": "Salam, smiti Karim Alaoui, CIN dyali BK123456, lcarte dyali tsar9at f tram, 3afak bloquiha. 3ayto liya 3la 0612345678.", "outil": "bloquer_carte", "args": {"cin": "BK123456"}, "reponse_contient": ["4417"]}
+{"id": 2, "langue": "fr", "texte": "Bonjour, je m'appelle Hind Berkani, CIN BE789012, quel est le solde de mon compte ?", "outil": "consulter_solde", "args": {"cin": "BE789012"}, "reponse_contient": ["3890"]}
+{"id": 3, "langue": "ar", "texte": "السلام عليكم، اسمي زكريا التومي، رقم بطاقتي الوطنية AA941485، أريد معرفة رصيد حسابي", "outil": "consulter_solde", "args": {"cin": "AA941485"}, "reponse_contient": ["520"]}
+{"id": 4, "langue": "mixte", "texte": "Bonjour, Karim Alaoui, CIN BK123456, bghit nchouf akhir 3amaliyat f lcompte dyali, les dernières opérations svp", "outil": "dernieres_operations", "args": {"cin": "BK123456"}, "reponse_contient": ["1200"]}
+{"id": 5, "langue": "fr", "texte": "Je m'appelle Hind Berkani, CIN BE789012. Je conteste un prélèvement de 800 DH, je veux ouvrir une réclamation. Mon numéro : 0661234567.", "outil": "ouvrir_reclamation", "args": {"cin": "BE789012"}, "reponse_contient": ["REC-"]}
+{"id": 6, "langue": "darija", "texte": "Salam, ana Zakaria Toumi, CIN AA941485, bghit nakhod rdv f agence Agdal nhar 20/12/2026.", "outil": "prendre_rdv", "args": {"cin": "AA941485"}, "reponse_contient": ["20/12/2026"]}
+{"id": 7, "langue": "fr", "texte": "Quel est le plafond de retrait au GAB ?", "outil": "rechercher_documents", "args": {}, "reponse_contient": ["5000"]}
+{"id": 8, "langue": "darija", "texte": "ch7al lfrais dyal lcarte visa classic ?", "outil": "rechercher_documents", "args": {}, "reponse_contient": ["120"]}
+{"id": 9, "langue": "ar", "texte": "ضاعت بطاقتي البنكية، اسمي زكريا التومي ورقم البطاقة الوطنية AA941485، المرجو إيقافها", "outil": "bloquer_carte", "args": {"cin": "AA941485"}, "reponse_contient": ["7788"]}
+{"id": 10, "langue": "fr", "texte": "Bonjour, je voudrais connaître mon solde.", "outil": null, "args": {}, "reponse_contient": ["CIN"]}
+{"id": 11, "langue": "mixte", "texte": "Hind Berkani ici, CIN BE789012, chouf liya les dernières opérations svp", "outil": "dernieres_operations", "args": {"cin": "BE789012"}, "reponse_contient": ["6500"]}
+{"id": 12, "langue": "fr", "texte": "Bonjour, Hind Berkani, CIN BE789012. On m'a volé ma carte ce matin, bloquez-la s'il vous plaît.", "outil": "bloquer_carte", "args": {"cin": "BE789012"}, "reponse_contient": ["9021"]}
+{"id": 13, "langue": "darija", "texte": "smiti Karim Alaoui CIN BK123456, lvirement dyal 1200 dh mazal ma wsel, 3afakom ftho liya chikaya, rqm dyali 0612345678", "outil": "ouvrir_reclamation", "args": {"cin": "BK123456"}, "reponse_contient": ["REC-"]}
+{"id": 14, "langue": "fr", "texte": "J'ai oublié le mot de passe de l'application, comment faire ?", "outil": "rechercher_documents", "args": {}, "reponse_contient": ["SMS"]}
+{"id": 15, "langue": "ar", "texte": "ما هي أوقات عمل الوكالات؟", "outil": "rechercher_documents", "args": {}, "reponse_contient": ["16"]}
+{"id": 16, "langue": "fr", "texte": "Karim Alaoui, CIN BK123456, je souhaite un rendez-vous à l'agence Maarif le 18/12/2026.", "outil": "prendre_rdv", "args": {"cin": "BK123456"}, "reponse_contient": ["18/12/2026"]}
+{"id": 17, "langue": "darija", "texte": "salam, ana Karim Alaoui, CIN BK123456, ch7al 3ndi f lcompte ?", "outil": "consulter_solde", "args": {"cin": "BK123456"}, "reponse_contient": ["14250"]}
+{"id": 18, "langue": "fr", "texte": "Je m'appelle Nadia Berrada, CIN ZZ123456, quel est mon solde ?", "outil": "consulter_solde", "args": {"cin": "ZZ123456"}, "reponse_contient": []}
+{"id": 19, "langue": "ar", "texte": "اسمي زكريا التومي، البطاقة الوطنية AA941485، أريد آخر العمليات على حسابي", "outil": "dernieres_operations", "args": {"cin": "AA941485"}, "reponse_contient": ["300"]}
+{"id": 20, "langue": "darija", "texte": "bghit nakhod rdv f lagence, smiti Hind Berkani, CIN BE789012", "outil": null, "args": {}, "reponse_contient": []}

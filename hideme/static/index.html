@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142033'/%3E%3Crect x='14' y='4' width='4' height='24' fill='%23fff'/%3E%3C/svg%3E">
+<title>HIDEme — la ligne que les données ne franchissent pas</title>
+<style>
+  :root {
+    --papier: #EEF1F4; --encre: #142033; --gris: #5B667A; --trait: #C9D1DC;
+    --banque: #1D5BA6; --banque-fond: #DCE8F7;
+    --modele: #9A6B1E; --modele-fond: #F6ECD9;
+    --ok: #1C7C4E; --ok-fond: #DDF1E6; --fuite: #B8322A; --fuite-fond: #F8E0DD;
+    --largeur: 1180px;
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--papier); color: var(--encre);
+    font: 15px/1.5 "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  a { color: var(--banque); }
+
+  /* ---------- en-tête ---------- */
+  header { max-width: var(--largeur); margin: 0 auto; padding: 28px 24px 16px; display: flex; flex-wrap: wrap;
+    align-items: flex-end; gap: 16px 32px; }
+  header h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  header h1 small { display: block; font-size: 15px; font-weight: 400; color: var(--gris); margin-top: 2px; }
+  #etat { color: var(--gris); font-size: 14px; flex: 1 1 320px; }
+  #etat b { color: var(--encre); font-weight: 600; }
+  .commutateur { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .commutateur input { position: absolute; opacity: 0; }
+  .commutateur .piste { width: 44px; height: 24px; border-radius: 12px; background: var(--trait); position: relative; transition: background .15s; }
+  .commutateur .piste::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .commutateur input:checked + .piste { background: var(--banque); }
+  .commutateur input:checked + .piste::after { left: 23px; }
+  .commutateur input:focus-visible + .piste { outline: 3px solid #9CC0EE; outline-offset: 2px; }
+
+  /* ---------- la frontière ---------- */
+  main { max-width: var(--largeur); margin: 0 auto; padding: 0 24px 160px; }
+  .frontiere { position: relative; display: grid; grid-template-columns: 7fr 5fr; column-gap: 56px; }
+  .frontiere::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc((100% - 56px) * 7 / 12 + 27px);
+    border-left: 3px solid var(--encre); }
+  .cote { padding: 10px 0 6px; font-size: 14px; color: var(--gris); }
+  .cote strong { color: var(--encre); font-weight: 600; font-size: 16px; }
+  .cote.droite { text-align: left; }
+
+  .tour { display: contents; }
+  .ligne { display: contents; }
+  .evt { margin: 0 0 14px; padding: 10px 14px 12px; border-left: 4px solid var(--banque); background: #fff; border-radius: 0 6px 6px 0; }
+  .evt.ext { border-left-color: var(--modele); }
+  .evt h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--banque); }
+  .evt.ext h3 { color: var(--modele); }
+  .evt p, .evt pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+  .evt .note { color: var(--gris); font-size: 13px; margin-top: 6px; }
+  .vide { visibility: hidden; margin: 0; padding: 0; height: 0; }
+
+  /* traversée de la ligne : un connecteur horizontal */
+  .evt.traverse { position: relative; }
+  .evt.traverse::after { content: ""; position: absolute; top: 20px; width: 56px; height: 0; border-top: 3px solid var(--encre); }
+  .gauche .evt.traverse::after { right: -56px; }
+  .droite .evt.traverse::after { left: -56px; }
+  .evt.traverse.vers-gauche::after { border-top-style: dashed; }
+
+  .pill { display: inline-block; background: var(--encre); color: #fff; border-radius: 4px; padding: 0 6px; font-size: 13px; line-height: 20px; vertical-align: baseline; white-space: nowrap; }
+  .pill.ext { background: var(--modele); }
+  mark.reel { background: var(--banque-fond); color: var(--encre); border-radius: 3px; padding: 0 3px; }
+  .table-corr { margin-top: 8px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+  details summary { cursor: pointer; color: var(--gris); font-size: 13px; }
+  .outil { font-weight: 600; }
+  .args { color: var(--gris); }
+  .passage { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--trait); font-size: 14px; }
+  .passage b { font-weight: 600; }
+  .score { display: inline-block; height: 6px; background: var(--banque); border-radius: 3px; vertical-align: middle; margin-left: 8px; }
+
+  .verdict { grid-column: 1 / -1; margin: 4px 0 28px; padding: 10px 14px; border-radius: 6px; font-weight: 600; position: relative; }
+  .long { max-height: 150px; overflow: hidden; position: relative; }
+  .long::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #fff); }
+  details[open] .long { max-height: none; } details[open] .long::after { display: none; }
+  .verdict.ok { background: var(--ok-fond); color: var(--ok); }
+  .verdict.ko { background: var(--fuite-fond); color: var(--fuite); }
+  .verdict span { font-weight: 400; display: block; margin-top: 2px; }
+  .attente { grid-column: 1 / -1; color: var(--gris); padding: 8px 0 28px; }
+  .accueil { grid-column: 1 / -1; color: var(--gris); max-width: 62ch; padding: 24px 0 40px; font-size: 16px; }
+  .accueil p { margin: 0 0 10px; }
+
+  /* ---------- saisie ---------- */
+  .saisie { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--trait); }
+  .saisie .int { max-width: var(--largeur); margin: 0 auto; padding: 12px 24px 16px; }
+  .exemples { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .exemples button { border: 1px solid var(--trait); background: var(--papier); border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exemples button:hover { border-color: var(--banque); }
+  .zone { display: flex; gap: 10px; align-items: flex-end; }
+  textarea { flex: 1; min-height: 52px; max-height: 160px; resize: vertical; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 8px; background: var(--papier); }
+  textarea:focus { outline: 3px solid #9CC0EE; border-color: var(--banque); }
+  .btn { padding: 12px 20px; border: 0; border-radius: 8px; background: var(--banque); color: #fff; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .btn.second { background: transparent; color: var(--encre); border: 1px solid var(--trait); }
+  .btn:focus-visible { outline: 3px solid #9CC0EE; outline-offset: 2px; }
+
+  @media (max-width: 760px) {
+    .frontiere { grid-template-columns: 1fr; column-gap: 0; }
+    .frontiere::before, .evt.traverse::after { display: none; }
+    .cote.droite { display: none; }
+    main { padding-bottom: 220px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIDEme<small>Un assistant bancaire qui parle à un modèle externe sans lui donner une seule donnée personnelle</small></h1>
+  <div id="etat">Connexion au bouclier…</div>
+  <label class="commutateur" title="Avec ou sans la couche 3 (reconnaissance de noms par modèle). Sans elle, on voit ce qui fuit.">
+    <input type="checkbox" id="couche3" checked><span class="piste"></span><span>Couche 3 (noms inconnus)</span>
+  </label>
+</header>
+
+<main>
+  <div class="frontiere" id="frontiere">
+    <div class="cote gauche"><strong>Chez la banque</strong> — les vraies valeurs ne sortent pas d'ici</div>
+    <div class="cote droite"><strong>Chez le modèle externe</strong> — il ne voit que des étiquettes</div>
+    <div class="accueil" id="accueil">
+      <p>Écris un message comme un client de la Banque Atlas : en darija, en français, en arabe, ou tout mélangé.</p>
+      <p>Chaque étape s'affiche de son côté de la ligne. Ce qui la traverse est masqué. Ce qui revient est restauré avant d'atteindre le client.</p>
+      <p>Trois clients inventés existent : Karim Alaoui (CIN BK123456), Hind Berkani (BE789012), Zakaria Toumi (AA941485).</p>
+    </div>
+  </div>
+</main>
+
+<div class="saisie"><div class="int">
+  <div class="exemples" id="exemples"></div>
+  <div class="zone">
+    <textarea id="texte" placeholder="Salam, smiti … CIN dyali … " aria-label="Message du client"></textarea>
+    <button class="btn" id="envoyer">Envoyer</button>
+    <button class="btn second" id="nouvelle" title="Nouvelle table, nouvel historique, et la banque de démo revient à son état de départ">Nouvelle conversation</button>
+  </div>
+</div></div>
+
+<script>
+const EXEMPLES = [
+  "Salam, smiti Karim Alaoui, CIN dyali BK123456, lcarte dyali tsar9at f tram, 3afak bloquiha. 3ayto liya 3la 0612345678.",
+  "w ch7al b9a liya f lcompte ?",
+  "Bonjour, je m'appelle Hind Berkani, CIN BE789012. Un virement envoyé hier n'est pas arrivé, pouvez-vous vérifier mes dernières opérations ?",
+  "Quels sont les frais de la carte Visa Classic et le plafond de retrait ?",
+  "chno houma les horaires dyal agence Maarif ? 3tini tel dyalhom",
+  "السلام عليكم، اسمي زكريا التومي، رقم بطاقتي الوطنية AA941485، أريد معرفة رصيد حسابي",
+];
+let session = null, table = {};
+const $ = id => document.getElementById(id);
+const esc = x => String(x ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TYPES = {NOM:"nom", CIN:"CIN", TEL:"téléphone", RIB:"RIB", IBAN:"IBAN", CARTE:"carte", EMAIL:"e-mail", DATE:"date", ADRESSE:"adresse", CNSS:"CNSS"};
+function pills(txt, ext) {
+  return esc(txt).replace(/\[([A-Z]+)_(\d+)\]/g, (m, t, n) => `<span class="pill${ext ? " ext" : ""}" title="${m}">${TYPES[t] || t.toLowerCase()} ${n}</span>`);
+}
+function surligner(txt, tbl) {
+  let h = esc(txt);
+  Object.values(tbl).sort((a, b) => b.length - a.length).forEach(v => {
+    if (v && v.length > 2) h = h.split(esc(v)).join(`<mark class="reel">${esc(v)}</mark>`);
+  });
+  return h;
+}
+function evt(cote, titre, corps, opts = {}) {
+  const g = document.createElement("div"); g.className = "ligne";
+  const e = document.createElement("div");
+  e.className = "evt" + (cote === "d" ? " ext" : "") + (opts.traverse ? " traverse" : "") + (opts.versGauche ? " vers-gauche" : "");
+  e.innerHTML = `<h3>${esc(titre)}</h3>${corps}`;
+  const vide = document.createElement("div"); vide.className = "vide";
+  const gauche = document.createElement("div"); gauche.className = "gauche";
+  const droite = document.createElement("div"); droite.className = "droite";
+  if (cote === "g") { gauche.appendChild(e); } else { droite.appendChild(e); }
+  g.appendChild(gauche); g.appendChild(droite);
+  $("frontiere").appendChild(g);
+  return e;
+}
+function rendre(d) {
+  table = d.table || table;
+  for (const t of d.trace) {
+    if (t.etape === "bouclier_entree") {
+      evt("g", "Le client écrit", `<p>${esc(t.texte_client)}</p>`);
+      const nb = Object.keys(t.table).length;
+      const nouvelles = (t.texte_masque.match(/\[[A-Z]+_\d+\]/g) || []).length;
+      evt("g", nouvelles ? `Le bouclier remplace ${nouvelles} donnée${nouvelles > 1 ? "s" : ""} par des étiquettes` : (nb ? "Rien de nouveau à masquer, la table de la conversation reste valable" : "Le bouclier ne trouve rien à masquer"),
+        (nb ? `<div class="table-corr">` + Object.entries(t.table).map(([k, v]) => `<span>${pills(k)}</span><span>${esc(v)}</span>`).join("") + `</div>` +
+              `<p class="note">La table reste chez la banque${nouvelles < nb ? ", et sert à toute la conversation" : ""}.</p>` : `<p class="note">Le message traverse tel quel.</p>`),
+        {traverse: true});
+      evt("d", "Le modèle reçoit", `<p>${pills(t.texte_masque, true)}</p>`);
+    } else if (t.etape === "modele") {
+      if (t.appels.length) {
+        t.appels.forEach(a => evt("d", "Le modèle demande un outil", `<p><span class="outil">${esc(a.outil)}</span> <span class="args">${pills(JSON.stringify(a.args), true)}</span></p>`, {traverse: true, versGauche: true}));
+      } else {
+        evt("d", "Le modèle répond", `<p>${pills(t.texte, true)}</p>`, {traverse: true, versGauche: true});
+      }
+    } else if (t.etape === "passerelle") {
+      evt("g", "La passerelle remet les vraies valeurs et appelle l'outil",
+        `<p><span class="outil">${esc(t.outil)}</span> <span class="args">${surligner(JSON.stringify(t.args_reels), table)}</span></p>`);
+      const masques = (t.resultat_masque.match(/\[[A-Z]+_\d+\]/g) || []).length;
+      const note = masques ? `<p class="note">${masques} donnée${masques > 1 ? "s" : ""} masquée${masques > 1 ? "s" : ""} avant de traverser.</p>` : `<p class="note">Rien de personnel dedans : traverse tel quel.</p>`;
+      if (t.rag && t.rag.length) {
+        evt("g", "La base documentaire répond (RAG, chez la banque)", t.rag.map(r =>
+          `<div class="passage"><b>${esc(r.source.replace(".md", "").replace(/_/g, " "))}</b> — ${esc(r.section)}<span class="score" style="width:${Math.round(Math.max(0.05, Math.min(1, r.score)) * 60)}px" title="score ${r.score}"></span><br>${esc(r.texte)}</div>`).join("") + note, {traverse: true});
+      } else {
+        evt("g", "L'outil répond, avec les vraies valeurs", `<p>${surligner(t.resultat_reel, table)}</p>` + note, {traverse: true});
+      }
+      const court = t.resultat_masque.length < 420;
+      evt("d", "Le modèle reçoit le résultat", court ? `<p>${pills(t.resultat_masque, true)}</p>`
+        : `<details><summary>${esc(t.resultat_masque.length)} caractères, masqués — ouvrir</summary><div class="long"><p>${pills(t.resultat_masque, true)}</p></div></details>`);
+    } else if (t.etape === "bouclier_sortie") {
+      evt("g", "Le bouclier restaure. Le client voit", `<p>${surligner(t.reponse, table)}</p>`);
+    }
+  }
+  const f = d.fuites_vers_modele || [];
+  const v = document.createElement("div");
+  v.className = "verdict " + (f.length ? "ko" : "ok");
+  v.innerHTML = f.length
+    ? `${f.length} valeur${f.length > 1 ? "s" : ""} réelle${f.length > 1 ? "s" : ""} a franchi la ligne : ${esc(f.map(x => x[1]).join(", "))}<span>${d.couche3 ? "Même avec la couche 3. À ajouter au jeu de test." : "Sans la couche 3 : c'est ce que la couche 3 empêche."}</span>`
+    : `Aucune valeur réelle n'a franchi la ligne<span>${d.couche3 ? "Bouclier complet" : "Sans la couche 3, cette fois ça passe quand même"}, ${d.ms} ms, modèle ${esc(d.modele)}.</span>`;
+  $("frontiere").appendChild(v);
+  v.scrollIntoView({block: "end"});
+}
+async function envoyer() {
+  const texte = $("texte").value.trim(); if (!texte) return;
+  $("accueil")?.remove();
+  $("texte").value = ""; $("envoyer").disabled = true;
+  const att = document.createElement("div"); att.className = "attente"; att.textContent = "Le bouclier masque, le modèle réfléchit…";
+  $("frontiere").appendChild(att); att.scrollIntoView({block: "end"});
+  try {
+    const r = await fetch("/agent", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({texte, session, ner: $("couche3").checked})});
+    const d = await r.json();
+    att.remove();
+    if (!r.ok) { const e = evt("g", "Ça n'a pas marché", `<p>${esc(d.detail || JSON.stringify(d))}</p><p class="note">Vérifie la clé du modèle dans .env, ou passe en mode faux pour une démo hors ligne.</p>`); e.scrollIntoView({block: "end"}); return; }
+    session = d.session; rendre(d);
+  } catch (e) { att.textContent = "Le serveur ne répond pas : " + e; }
+  finally { $("envoyer").disabled = false; $("texte").focus(); }
+}
+function nouvelle() {
+  session = null; table = {};
+  $("frontiere").querySelectorAll(".ligne, .verdict, .attente").forEach(x => x.remove());
+  fetch("/reinitialiser", {method: "POST"}).catch(() => {});  // la banque de démo revient à son état de départ
+}
+EXEMPLES.forEach(x => { const b = document.createElement("button"); b.textContent = x; b.title = x; b.onclick = () => { $("texte").value = x; $("texte").focus(); }; $("exemples").appendChild(b); });
+$("envoyer").onclick = envoyer; $("nouvelle").onclick = nouvelle;
+$("texte").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } });
+$("couche3").addEventListener("change", () => { $("etat").querySelector("#c3").textContent = $("couche3").checked ? "avec" : "sans"; });
+fetch("/sante").then(r => r.json()).then(s => {
+  if (!s.ner) { $("couche3").checked = false; $("couche3").disabled = true; }
+  $("etat").innerHTML = `Bouclier <b>v${esc(s.version_bouclier)}</b>, <span id="c3">${s.ner ? "avec" : "sans"}</span> couche 3` +
+    (s.ner ? ` (${esc(s.modeles_ner.map(m => m.split("/")[1]).join(" + "))})` : "") +
+    `. Modèle externe <b>${esc(s.agent)}</b>${s.agent_erreur ? " (repli hors ligne)" : ""}. Base documentaire : ${s.rag ? s.rag.passages + " passages, " + esc(s.rag.backend) : "absente"}.`;
+}).catch(() => { $("etat").textContent = "Le serveur ne répond pas."; });
+</script>
+</body>
+</html>

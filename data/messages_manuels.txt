@@ -99,3 +99,14 @@ Svp chnahoma les horaires dyalkom? Bghit nji nhar tnin m3a {HEURE:9} pour un ren
 ## telecom mixte
 La facture dyal téléphone had chhar tal3a bzaf, numéro dyali [TEL:0612345678], bghit nefhem 3lach zado liya les frais.
 Salam, internet ma kaykhdemch f dar, smiti [NOM:Fatima Zahra Alaoui], adresse dyali [ADRESSE:Hay Salam, immeuble 8, appartement 3, Casablanca], 3afakom choufo liya l problème.
+## auteur khawla
+## banque darija
+# 13 décembre 2026, trouvé sur la page de démo : le quartier avant le numéro restait en clair (numéro de téléphone remplacé par un faux)
+hello tblokat li la carte dyali bghit explication nmrti [TEL:0612345678] saken f [ADRESSE:casa jamila 5 rue 189 n 43]
+Salam, ana sakna f [ADRESSE:derb ghallef casa], bghit nbdel l adresse dyal lcompte, numero client {NUM_CLIENT:CL45120077}
+J'habite à {VILLE_SEULE:Fès} mais je veux ouvrir un compte à Casablanca, c'est possible ?
+Salam, smiti [NOM:Karim Alaoui], CIN dyali [CIN:BK123456], sakna f [ADRESSE:12 Casa zn9at atlas rue 189 n 43] . 3ayto liya f hed nmra [TEL:0612345678], lcarte dyali tsar9at.
+Salam, smiti [NOM:Karim Alaoui], CIN dyali [CIN:BK123456], sakna f [ADRESSE:derb ghalaf] . 3ayto liya f hed nmra [TEL:0612345678], lcarte dyali tsar9at.
+bghit n3ref wach kayn chi agence f {VILLE_SEULE:derb sultan} m7lola nhar sebt ?
+# 13 décembre, soir : trouvé sur la page de démo (nom réel remplacé par un nom inventé, numéro remplacé)
+salut tblokat li la carte ana sakna f [ADRESSE:hay shrifa] smiti [NOM:berkani hind] nmra [TEL:0612345678]

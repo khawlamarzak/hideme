@@ -5,6 +5,9 @@ Routes :
     GET  /            page de démo : un message -> texte masqué + table -> restauration
     GET  /sante       état du service, version du bouclier, modèles NER chargés
     POST /masquer     {"texte": "..."}                  -> {"id", "texte_masque", "table", "entites", "version"}
+    POST /agent       {"texte", "session", "ner": true|false} -> réponse de l'agent + trace complète (page : GET /)
+    GET  /bouclier    page du bouclier seul (masquer / restaurer)
+    POST /reinitialiser  banque de démo remise à zéro, sessions oubliées
     POST /restaurer   {"texte": "...", "id": "..."}      -> {"texte"}     (ou {"texte", "table"})
 
 La table de correspondance ({"[NOM_1]": "Karim Alaoui", ...}) est gardée en mémoire côté serveur,
@@ -48,6 +51,9 @@ NER = None
 MODELES_NER = []
 TABLES = {}          # id -> {"table": {...}, "t": heure de création}
 DUREE_TABLE_S = 3600
+AGENT = None         # orchestrateur LangGraph (chargé au démarrage ; modèle externe choisi par .env)
+AGENT_ERREUR = None
+SESSIONS = {}        # id -> {"etat": {...}, "t": ...}  conversations de l'agent (historique masqué + table)
 
 
 def _charger_ner():
@@ -73,12 +79,35 @@ def _charger_ner():
         detecteurs.append(d)
     NER = detecteurs if len(detecteurs) > 1 else detecteurs[0]
     MODELES_NER = noms
-    VERSION_BOUCLIER = "3.1 (union)" if len(noms) > 1 else "3"
+    VERSION_BOUCLIER = "3.2 (union + post-traitement)" if len(noms) > 1 else "3.2 (un modèle + post-traitement)"
+
+
+AGENT_SANS_NER = None   # même modèle, même outils, bouclier sans couche 3 : pour montrer la différence en direct
+RAG = None
+
+
+def _charger_agent():
+    global AGENT, AGENT_SANS_NER, AGENT_ERREUR, RAG
+    from hideme.agent.orchestrateur import Agent
+    from hideme.agent.llm import charger_llm, LLMFaux, decrire_llm
+    from hideme.agent import rag
+    try:
+        llm = charger_llm()
+    except Exception as e:  # clé absente, bibliothèque manquante, etc. : on garde une démo qui tourne
+        AGENT_ERREUR = str(e)
+        llm = LLMFaux()
+    AGENT = Agent(llm=llm, ner=NER)
+    AGENT_SANS_NER = Agent(llm=llm, ner=None) if NER is not None else AGENT
+    RAG = rag.base()
+    print(f"[HIDEme] base documentaire : {len(RAG.passages)} passages, {RAG.backend}", flush=True)
+    print(f"[HIDEme] agent prêt, modèle externe : {decrire_llm(llm)}"
+          + (f"  (repli hors ligne : {AGENT_ERREUR})" if AGENT_ERREUR else ""), flush=True)
 
 
 @app.on_event("startup")
 def demarrage():
     _charger_ner()
+    _charger_agent()
 
 
 class Message(BaseModel):
@@ -91,6 +120,12 @@ class Restauration(BaseModel):
     table: dict[str, str] | None = None
 
 
+class MessageAgent(BaseModel):
+    texte: str
+    session: str | None = None
+    ner: bool | None = None   # False = bouclier sans couche 3 (pour la comparaison en direct) ; None = avec
+
+
 def _nettoyer_tables():
     limite = time.time() - DUREE_TABLE_S
     for k in [k for k, v in TABLES.items() if v["t"] < limite]:
@@ -99,8 +134,42 @@ def _nettoyer_tables():
 
 @app.get("/sante")
 def sante():
+    from hideme.agent.llm import decrire_llm
     return {"ok": True, "version_bouclier": VERSION_BOUCLIER, "ner": NER is not None,
-            "modeles_ner": MODELES_NER, "tables_en_memoire": len(TABLES)}
+            "modeles_ner": MODELES_NER, "tables_en_memoire": len(TABLES),
+            "agent": decrire_llm(AGENT.llm) if AGENT else None, "agent_erreur": AGENT_ERREUR,
+            "rag": {"passages": len(RAG.passages), "backend": RAG.backend} if RAG else None,
+            "sessions_en_memoire": len(SESSIONS)}
+
+
+@app.post("/agent")
+def agent(m: MessageAgent):
+    """Un tour de conversation avec l'agent : bouclier -> modèle externe -> passerelle d'outils -> bouclier.
+    `session` permet de continuer la même conversation (même table, même historique masqué)."""
+    if not m.texte.strip():
+        raise HTTPException(400, "texte vide")
+    if AGENT is None:
+        raise HTTPException(503, "agent non chargé")
+    limite = time.time() - DUREE_TABLE_S
+    for k in [k for k, v in SESSIONS.items() if v["t"] < limite]:
+        del SESSIONS[k]
+    etat = SESSIONS[m.session]["etat"] if m.session and m.session in SESSIONS else None
+    ident = m.session if etat is not None else uuid.uuid4().hex[:12]
+    agent_choisi = AGENT_SANS_NER if m.ner is False else AGENT
+    t0 = time.time()
+    try:
+        r = agent_choisi.repondre(m.texte, etat=etat)
+    except Exception as e:
+        raise HTTPException(502, f"le modèle externe a échoué : {e}")
+    SESSIONS[ident] = {"etat": r["etat"], "t": time.time()}
+    fuites = agent_choisi.fuites_vers_modele(r)
+    reponse = {"session": ident, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
+               "reponse_masquee": r["reponse_masquee"], "trace": r["trace"], "modele": r["modele"],
+               "couche3": agent_choisi is AGENT and NER is not None,
+               "fuites_vers_modele": fuites, "ms": round((time.time() - t0) * 1000)}
+    if os.environ.get("HIDEME_RENVOYER_TABLE", "1") == "1":
+        reponse["table"] = r["table"]
+    return reponse
 
 
 @app.post("/masquer")
@@ -136,47 +205,28 @@ def restaurer(r: Restauration):
     return {"texte": bouclier.restaurer(r.texte, table)}
 
 
-PAGE = """<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><title>HIDEme — démo du bouclier</title>
-<style>
- body{font-family:system-ui,sans-serif;max-width:980px;margin:2rem auto;padding:0 1rem;color:#222}
- h1{font-size:1.5rem} textarea{width:100%;height:110px;font-size:1rem;padding:.5rem;box-sizing:border-box}
- .col{display:grid;grid-template-columns:1fr 1fr;gap:1rem} .box{border:1px solid #ddd;border-radius:8px;padding:1rem;background:#fafafa}
- .masque{background:#fff8e1} button{font-size:1rem;padding:.5rem 1rem;margin-right:.5rem} code{background:#eee;padding:.1rem .3rem}
- .tag{display:inline-block;background:#1565c0;color:#fff;border-radius:4px;padding:0 .4rem;margin:.1rem} small{color:#666}
-</style></head><body>
-<h1>HIDEme — bouclier de données personnelles</h1>
-<p><small id="sante">…</small></p>
-<p>1. Le client écrit (darija, arabizi, français, arabe) :</p>
-<textarea id="texte">Salam, smiti Karim Alaoui, CIN dyali BK123456, sakna f 12 zanqat Atlas, Maarif, Casa. 3ayto liya 3la 0612345678, lcarte dyali tsar9at.</textarea>
-<p><button onclick="masquer()">Masquer</button> <span id="ms"></span></p>
-<div class="col">
- <div class="box masque"><b>2. Ce que le modèle externe reçoit</b><pre id="masque" style="white-space:pre-wrap"></pre><div id="entites"></div></div>
- <div class="box"><b>3. Ce qui reste dans l'entreprise (table)</b><pre id="table" style="white-space:pre-wrap"></pre></div>
-</div>
-<p>4. Réponse de l'agent, telle qu'elle sort du modèle externe (il n'a vu que les étiquettes) :</p>
-<textarea id="reponse">Salam [NOM_1], lcarte dyalk mbloqia daba. Ghadi nsifto wahda jdida l [ADRESSE_1], o ghadi n3aytou lik 3la [TEL_1] mli twsel. Ila kan chi mochkil, service client : 0800 00 00 00.</textarea>
-<p><button onclick="restaurer()">Restaurer</button></p>
-<div class="box"><b>5. Ce que le client voit</b><pre id="restaure" style="white-space:pre-wrap"></pre></div>
-<script>
-let dernierId=null;
-fetch('/sante').then(r=>r.json()).then(s=>{document.getElementById('sante').textContent=
- 'Bouclier v'+s.version_bouclier+(s.ner?' — couche 3 : '+s.modeles_ner.join(' + '):' — sans couche 3 (NER)');});
-async function masquer(){
- const r=await fetch('/masquer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texte:document.getElementById('texte').value})});
- const d=await r.json(); dernierId=d.id;
- document.getElementById('masque').textContent=d.texte_masque;
- document.getElementById('table').textContent=JSON.stringify(d.table,null,2);
- document.getElementById('ms').textContent=d.ms+' ms';
- document.getElementById('entites').innerHTML=d.entites.map(e=>'<span class="tag">'+e.type+'</span>').join(' ');
-}
-async function restaurer(){
- const r=await fetch('/restaurer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texte:document.getElementById('reponse').value,id:dernierId})});
- const d=await r.json(); document.getElementById('restaure').textContent=d.texte||JSON.stringify(d);
-}
-</script></body></html>"""
+@app.post("/reinitialiser")
+def reinitialiser():
+    """Remet la banque de démonstration à son état de départ (cartes actives, aucun ticket) et oublie les sessions."""
+    from hideme.agent import outils
+    outils.reinitialiser()
+    SESSIONS.clear()
+    return {"ok": True}
+
+
+STATIQUE = Path(__file__).resolve().parent / "static"
 
 
 @app.get("/", response_class=HTMLResponse)
 def accueil():
-    return PAGE
+    return (STATIQUE / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/agent", response_class=HTMLResponse)
+def page_agent():
+    return (STATIQUE / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/bouclier", response_class=HTMLResponse)
+def page_bouclier():
+    return (STATIQUE / "bouclier.html").read_text(encoding="utf-8")

@@ -22,9 +22,18 @@ from hideme.detecteurs import listes
 
 MOTS_EXCLUS = set(listes.MOTS_OUTILS) | listes.TITRES_SET | set("""
 ici smiya smiyti smiti smit smitek smito smitha smiyt cordialement merci bonjour bonsoir salam salut
-slm svp stp ana rah daba bghit bghina kat ka ga ghadi ghad dyal dyali lcarte carte compte rib cin tel
+slm svp stp ana rah daba bghit bghina kat ka ga ghadi ghad dyal dyali carte compte rib cin tel
 monsieur madame mme mlle mr m client cliente agence banque bank visa mastercard rdv
+cheque chèque cheques chéquier chequier virement solde facture contrat recharge abonnement consommation
+mot code pin appli application service reclamation réclamation frais prelevement prélèvement
+mobile telephone téléphone portable wifi internet fibre forfait pass ligne puce sim
+chofo chof liya lik lina momkin mumkin wach wah ghalet ftou nakhod n9der bghit 3afak 3afakom
 """.split())
+
+
+def _exclu(n):
+    """Mot outil, ou nom commun avec le préfixe darija « l » (lcarte, lcheque, lcompte)."""
+    return n in MOTS_EXCLUS or (len(n) > 3 and n[0] == "l" and n[1:] in MOTS_EXCLUS)
 
 _MOT = r"[^\s,.;:!?()\[\]\"'«»<>/|\\،؛]+"
 _RE_APRES = re.compile(r"[ \t]+(" + _MOT + ")")
@@ -70,20 +79,31 @@ def fusionner(texte, spans):
     return out
 
 
+def _aligner(texte, debut, fin):
+    """Élargit le span aux mots entiers : un modèle découpe parfois un mot (« lche » dans « lcheque »,
+    « Lahbab » dans « Lahbabi »). Un nom n'est jamais un morceau de mot."""
+    while debut > 0 and (texte[debut - 1].isalnum() or texte[debut - 1] in "'’"):
+        debut -= 1
+    while fin < len(texte) and (texte[fin].isalnum() or texte[fin] in "'’"):
+        fin += 1
+    return debut, fin
+
+
 def rogner(texte, span):
-    """Retire les mots outils en bord de span. Renvoie le span corrigé, ou None s'il ne reste rien."""
-    debut, fin = span["debut"], span["fin"]
+    """Aligne sur les mots entiers, puis retire les mots outils en bord de span.
+    Renvoie le span corrigé, ou None s'il ne reste rien."""
+    debut, fin = _aligner(texte, span["debut"], span["fin"])
     while True:
         valeur = texte[debut:fin]
         mots = _mots(valeur)
         if not mots:
             return None
-        if _normal(mots[0]) in MOTS_EXCLUS:
+        if _exclu(_normal(mots[0])):
             debut = texte.index(mots[0], debut) + len(mots[0])
             while debut < fin and texte[debut].isspace():
                 debut += 1
             continue
-        if _normal(mots[-1]) in MOTS_EXCLUS:
+        if _exclu(_normal(mots[-1])):
             fin = texte.rindex(mots[-1], debut, fin)
             while fin > debut and texte[fin - 1].isspace():
                 fin -= 1
@@ -99,7 +119,7 @@ def rogner(texte, span):
 def _plausible(mot, span_valeur, loin, apres_prenom=False):
     """Le mot voisin peut-il faire partie du nom ?  loin = caractère au-delà du mot, côté opposé au span."""
     n = _normal(mot)
-    if n in MOTS_EXCLUS or "@" in mot or len(n) < 2:
+    if _exclu(n) or "@" in mot or len(n) < 2:
         return False
     lettres = len(_RE_LETTRE.findall(mot))
     chiffres = sum(c.isdigit() for c in mot)
@@ -120,22 +140,40 @@ def _plausible(mot, span_valeur, loin, apres_prenom=False):
     return False
 
 
+def _mot_avant(texte, pos):
+    """Le mot juste avant la position pos (séparé par des blancs seulement), normalisé, ou ''."""
+    m = _RE_AVANT.search(texte, 0, pos)
+    return _normal(m.group(1)) if m else ""
+
+
+def _acceptable(mot):
+    n = _normal(mot)
+    lettres = len(_RE_LETTRE.findall(mot))
+    return not _exclu(n) and "@" not in mot and lettres >= 3 and sum(c.isdigit() for c in mot) <= lettres
+
+
 def etendre(texte, span, occupe):
-    """Ajoute au plus un mot plausible de chaque côté, sans entrer dans une zone occupée."""
+    """Ajoute au plus un mot plausible de chaque côté, sans entrer dans une zone occupée.
+    Un indice de nom (« smiti », « je m'appelle », « ana ») juste avant rattache les deux mots qui suivent :
+    « smiti marzak khawla » -> si le modèle n'a vu que « khawla », « marzak » est repris."""
     debut, fin = span["debut"], span["fin"]
+    cue_avant_span = _mot_avant(texte, debut) in listes.CUES_NOM
     m = _RE_APRES.match(texte, fin)
     if m:
         mot, f2 = m.group(1), m.end(1)
         loin = texte[f2:].lstrip(" \t")[:1]
         dernier = _normal(_mots(texte[debut:fin])[-1])
-        if _plausible(mot, texte[debut:fin], loin, apres_prenom=dernier in listes.PRENOMS_SET) \
+        if (_plausible(mot, texte[debut:fin], loin, apres_prenom=dernier in listes.PRENOMS_SET)
+                or (cue_avant_span and len(_mots(texte[debut:fin])) == 1 and _acceptable(mot))) \
                 and all(f2 <= d or fin >= f for d, f in occupe):
             fin = f2
     m = _RE_AVANT.search(texte, 0, debut)
     if m:
         mot, d2 = m.group(1), m.start(1)
         loin = texte[:d2].rstrip(" \t")[-1:]
-        if _plausible(mot, texte[debut:fin], loin) and all(d2 >= f or debut <= d for d, f in occupe):
+        cue_avant_mot = _mot_avant(texte, d2) in listes.CUES_NOM
+        if (_plausible(mot, texte[debut:fin], loin) or (cue_avant_mot and _acceptable(mot))) \
+                and all(d2 >= f or debut <= d for d, f in occupe):
             debut = d2
     if (debut, fin) == (span["debut"], span["fin"]):
         return span
@@ -168,7 +206,7 @@ def normaliser_casse(texte):
     (XLM-R rate « jalila bouziane » et « HAKIMA RAFIK », mais trouve « Jalila Bouziane »)."""
     def _titre(m):
         mot = m.group(0)
-        if _normal(mot) in MOTS_EXCLUS or len(mot) < 2:
+        if _exclu(_normal(mot)) or len(mot) < 2:
             return mot
         t = mot[0].upper() + mot[1:].lower()
         return t if len(t) == len(mot) else mot

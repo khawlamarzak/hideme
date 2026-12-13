@@ -30,12 +30,16 @@ def detecter(texte, ner=None):
     trouves = regles.detecter(texte)
     reserve = [(e["debut"], e["fin"]) for e in trouves]
     trouves += listes.detecter(texte, reserve)
+    # Les noms des listes et ceux du NER sont fusionnés, pas mis en concurrence : si les listes ont vu « khawla »
+    # (prénom seul avec contexte) et le modèle « khawla » aussi, l'union puis l'extension donnent « marzak khawla ».
+    autres = [e for e in trouves if e["type"] != "NOM"]
+    spans_noms = [e for e in trouves if e["type"] == "NOM"]
+    reserve = [(e["debut"], e["fin"]) for e in autres]
     if ner is not None:
-        reserve = [(e["debut"], e["fin"]) for e in trouves]
-        spans = []
         for modele in (ner if isinstance(ner, (list, tuple)) else [ner]):
-            spans += modele.detecter(texte, reserve)  # chaque modèle voit la même réserve : leurs spans peuvent se chevaucher
-        trouves += noms.post_traiter(texte, spans, reserve)  # union, mots outils retirés, noms à moitié trouvés complétés
+            spans_noms += modele.detecter(texte, reserve)  # chaque modèle voit la même réserve : leurs spans peuvent se chevaucher
+    if spans_noms:
+        trouves = autres + noms.post_traiter(texte, spans_noms, reserve)  # union, mots outils retirés, noms à moitié trouvés complétés
     return sorted(trouves, key=lambda e: e["debut"])
 
 
@@ -46,6 +50,41 @@ def masquer(texte, ner=None):
 def masquer_avec(texte, detections):
     """Masque avec des détections déjà calculées (évite de détecter deux fois)."""
     return regles.masquer(texte, detections)
+
+
+def masquer_cumule(texte, table, ner=None, detections=None):
+    """Comme masquer(), mais continue une table existante : une valeur déjà vue garde son étiquette,
+    une valeur nouvelle reçoit le numéro suivant de son type. Sert à la conversation (plusieurs messages,
+    une seule table) et à la passerelle d'outils (résultats d'outils masqués avec la même table).
+    Modifie `table` en place et renvoie le texte masqué."""
+    if detections is None:
+        detections = detecter(texte, ner)
+    # Règle « table d'abord » : une valeur déjà connue est masquée même si aucun détecteur ne la revoit
+    # (ex. le nom du client qui revient dans le résultat d'un outil). Les plus longues d'abord.
+    for etiquette, valeur in sorted(table.items(), key=lambda kv: -len(kv[1])):
+        if len(valeur) < 3:
+            continue
+        pos = texte.find(valeur)
+        while pos != -1:
+            fin = pos + len(valeur)
+            if all(fin <= e["debut"] or pos >= e["fin"] for e in detections):
+                detections.append({"debut": pos, "fin": fin, "type": etiquette[1:etiquette.rindex("_")], "valeur": valeur})
+            pos = texte.find(valeur, fin)
+    detections = sorted(detections, key=lambda e: e["debut"])
+    valeur_vers_etiquette = {v: k for k, v in table.items()}
+    morceaux, pos = [], 0
+    for e in detections:
+        valeur = texte[e["debut"]:e["fin"]]
+        etiquette = valeur_vers_etiquette.get(valeur)
+        if etiquette is None or not etiquette.startswith(f"[{e['type']}_"):
+            n = 1 + max([int(k[len(e["type"]) + 2:-1]) for k in table if k.startswith(f"[{e['type']}_")] or [0])
+            etiquette = f"[{e['type']}_{n}]"
+            table[etiquette] = valeur
+            valeur_vers_etiquette[valeur] = etiquette
+        morceaux += [texte[pos:e["debut"]], etiquette]
+        pos = e["fin"]
+    morceaux.append(texte[pos:])
+    return "".join(morceaux)
 
 
 restaurer = regles.restaurer

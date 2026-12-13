@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIDEme — graphe de connaissances du projet</title>
+<meta name="claude:search" content="Graphe de connaissances du projet HIDEme : chaque fichier du dépôt et chaque technologie utilisée, rangés par bandes (données de test, bouclier, agent, API, déploiement, évaluation, documentation), reliés par des flèches « utilise ». On clique une boîte pour lire ce qu'elle fait, le problème qu'elle résout, ce qu'elle utilise et qui l'utilise. Carte d'architecture logicielle, interactive, en français.">
+<style>
+  :root { --papier:#EEF1F4; --encre:#142033; --gris:#5B667A; --trait:#C9D1DC;
+    --donnees:#6B7A2B; --bouclier:#1D5BA6; --eval:#8A3B8F; --agent:#9A6B1E; --api:#1C7C4E; --deploi:#4C5B70; --docs:#B8322A; --tech:#7A8699; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--papier); color:var(--encre); font:14px/1.45 "Avenir Next","Segoe UI","Helvetica Neue",Arial,sans-serif; }
+  header { padding:22px 28px 10px; display:flex; flex-wrap:wrap; gap:10px 28px; align-items:flex-end; }
+  h1 { margin:0; font-size:26px; font-weight:600; letter-spacing:-.01em; }
+  h1 small { display:block; font-size:14px; font-weight:400; color:var(--gris); }
+  .legende { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:var(--gris); }
+  .legende span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; background:var(--c); }
+  .outils { display:flex; gap:10px; align-items:center; }
+  input[type=search] { font:inherit; padding:7px 10px; border:1px solid var(--trait); border-radius:6px; background:#fff; width:260px; }
+  .corps { display:grid; grid-template-columns: 1fr 380px; gap:0; height:calc(100vh - 92px); }
+  .scene { overflow:auto; padding:8px 0 24px 16px; }
+  svg { display:block; }
+  .lane-titre { font-size:13px; font-weight:600; fill:var(--gris); }
+  .lane-sous { font-size:12px; fill:var(--gris); }
+  .lane-fond { fill:#fff; stroke:var(--trait); }
+  .noeud { cursor:pointer; }
+  .noeud rect { fill:#fff; stroke-width:1.5; rx:5; }
+  .noeud text { font-size:12.5px; fill:var(--encre); pointer-events:none; }
+  .noeud .sous { font-size:11px; fill:var(--gris); }
+  .noeud.tech rect { fill:#F6F7F9; stroke-dasharray:3 2; }
+  .noeud.actif rect { stroke-width:3; }
+  .noeud.efface { opacity:.18; }
+  .lien { fill:none; stroke:#9AA6B8; stroke-width:1.3; }
+  .lien.actif { stroke:var(--encre); stroke-width:2.2; }
+  .lien.efface { opacity:.08; }
+  .panneau { border-left:1px solid var(--trait); background:#fff; padding:18px 20px; overflow:auto; }
+  .panneau h2 { margin:0 0 2px; font-size:18px; font-weight:600; }
+  .panneau .chemin { color:var(--gris); font-size:13px; margin-bottom:12px; word-break:break-all; }
+  .panneau h3 { font-size:12.5px; font-weight:600; color:var(--gris); margin:14px 0 4px; }
+  .panneau p { margin:0; }
+  .panneau ul { margin:0; padding-left:18px; }
+  .panneau li { margin:2px 0; }
+  .panneau li a { color:var(--bouclier); cursor:pointer; text-decoration:none; }
+  .panneau li a:hover { text-decoration:underline; }
+  .intro p { margin:0 0 10px; color:var(--gris); }
+  .pastille { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; color:#fff; margin-bottom:8px; }
+  @media print { .corps { height:auto; grid-template-columns:1fr; } .panneau { display:none; } header { padding:10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIDEme, le projet en un graphe<small>Chaque boîte est un fichier ou une technologie. Les flèches disent « utilise ». Clique une boîte : ce qu'elle fait, le problème qu'elle résout, avec quoi.</small></h1>
+  <div class="outils"><input type="search" id="q" placeholder="Chercher un fichier, un mot…" aria-label="Chercher"></div>
+  <div class="legende" id="legende"></div>
+</header>
+<div class="corps">
+  <div class="scene"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <aside class="panneau" id="panneau">
+    <div class="intro">
+      <h2>Comment lire</h2>
+      <p>De haut en bas, c'est le chemin d'un message : les données de test servent à construire et mesurer le bouclier ; le bouclier protège l'agent ; l'agent est servi par l'API et son interface ; Docker emballe le tout.</p>
+      <p>Deux bandes de côté : l'évaluation, qui mesure chaque brique, et la documentation, qui garde les décisions et les chiffres.</p>
+      <p>Les boîtes en pointillé sont les technologies extérieures : modèles, bibliothèques, services.</p>
+      <p>Survole une boîte pour voir ses liens. Clique pour les détails.</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+const LANES = [
+  {id:"donnees", titre:"Données de test", sous:"ce qu'on protège, et de quoi on se sert pour le prouver", c:"--donnees"},
+  {id:"bouclier", titre:"Le bouclier", sous:"trois couches de détection, un masquage réversible", c:"--bouclier"},
+  {id:"agent", titre:"L'agent", sous:"orchestrateur, passerelle d'outils, Banque Atlas, RAG", c:"--agent"},
+  {id:"api", titre:"API et interface", sous:"ce que le client et le jury voient", c:"--api"},
+  {id:"deploi", titre:"Déploiement", sous:"une image Docker autonome, les secrets hors du code", c:"--deploi"},
+  {id:"eval", titre:"Évaluation", sous:"chaque brique a son banc d'essai et ses chiffres", c:"--eval"},
+  {id:"docs", titre:"Documentation", sous:"décisions, mesures, consignes", c:"--docs"},
+];
+// id, lane, nom (fichier), role, probleme, tech (technos externes utilisées), liens (ids utilisés), ext (technologie extérieure)
+const N = [
+  // --- technologies extérieures (boîtes en pointillé) ---
+  {id:"t_regex", lane:"bouclier", nom:"re (regex Python)", ext:true, role:"Expressions régulières de la bibliothèque standard.", probleme:"Reconnaître des formats fixes (CIN, téléphone, RIB, carte, e-mail) sans aucun modèle.", liens:[]},
+  {id:"t_xlmr", lane:"bouclier", nom:"XLM-R NER (Davlan)", ext:true, role:"Modèle de reconnaissance d'entités nommées, 100 langues, 278 M de paramètres, sur CPU.", probleme:"Trouver les noms de personnes qui ne sont dans aucune liste, en français et en arabe.", liens:[]},
+  {id:"t_darija", lane:"bouclier", nom:"DarijaBERT-arabizi NER", ext:true, role:"Modèle NER entraîné sur des messages en darija écrite en lettres latines.", probleme:"XLM-R rate les noms en minuscules ou en majuscules et l'arabizi ; ce modèle les rattrape (union = v3.2).", liens:[]},
+  {id:"t_torch", lane:"deploi", nom:"PyTorch CPU + transformers", ext:true, role:"Exécution des modèles NER et d'embedding.", probleme:"Pas de torch pour Mac Intel + Python 3.13 : d'où Colab pour le banc NER, puis Docker pour tout.", liens:[]},
+  {id:"t_langgraph", lane:"agent", nom:"LangGraph", ext:true, role:"Graphe d'états pour agents : nœuds, arêtes conditionnelles, messages.", probleme:"Rendre explicite et contrôlable la boucle modèle → outil → modèle, avec le bouclier à chaque frontière.", liens:[]},
+  {id:"t_groq", lane:"agent", nom:"Groq, gpt-oss-120b", ext:true, role:"Modèle externe gratuit, appels d'outils, 30 req/min, 8 000 tokens/min.", probleme:"Un « cerveau » puissant sans budget. Il ne voit que des étiquettes : c'est tout le projet.", liens:[]},
+  {id:"t_e5", lane:"agent", nom:"multilingual-e5-small", ext:true, role:"Modèle d'embedding, 118 M de paramètres, français et arabe, local.", probleme:"Retrouver les bons passages des documents de la banque sans envoyer les documents à l'extérieur.", liens:[]},
+  {id:"t_fastapi", lane:"api", nom:"FastAPI + uvicorn", ext:true, role:"Serveur HTTP et documentation automatique de l'API.", probleme:"Exposer le bouclier et l'agent à une appli, une extension, un partenaire.", liens:[]},
+  {id:"t_docker", lane:"deploi", nom:"Docker", ext:true, role:"Conteneur Linux avec torch, les 3 modèles pré-téléchargés et l'API.", probleme:"Faire tourner la couche 3 sur un Mac Intel, et livrer la même chose partout.", liens:[]},
+  {id:"t_presidio", lane:"eval", nom:"Microsoft Presidio", ext:true, role:"Outil open source de détection de données personnelles, référence du marché.", probleme:"Mesurer d'où on part : 16/22 en anglais, 13/22 en français, 0 format marocain.", liens:[]},
+  {id:"t_colab", lane:"eval", nom:"Google Colab", ext:true, role:"Machine Linux gratuite avec torch.", probleme:"Comparer 7 modèles NER quand le Mac ne peut pas les charger.", liens:[]},
+
+  // --- données ---
+  {id:"donnees_md", lane:"docs", nom:"docs/donnees_a_proteger.md", role:"Le catalogue : quoi protéger, dans quel format, avec quels exemples et quels pièges.", probleme:"S'accorder sur la cible avant d'écrire une seule règle : CIN, CNSS, RIB, IBAN, carte, téléphone, e-mail, date de naissance, nom, adresse.", liens:[]},
+  {id:"gen50", lane:"donnees", nom:"data/generer_jeu_test.py", role:"Génère 50 messages annotés : 16 gabarits, 4 langues, données inventées à formats valides (clé RIB, Luhn).", probleme:"Avoir un premier jeu reproductible sans aucune vraie donnée.", liens:["donnees_md"]},
+  {id:"jeu50", lane:"donnees", nom:"data/jeu_test_v0_50.jsonl", role:"50 messages, 71 données, 20 pièges (ville seule, numéro de client, montant).", probleme:"Jeu de régression : chaque version du bouclier doit y rester à 100 %.", liens:["gen50"]},
+  {id:"consignes", lane:"docs", nom:"docs/consignes_messages_manuels.md", role:"Comment écrire et annoter un message à la main, balises [NOM:…] et {PIEGE:…}.", probleme:"Des messages réels, écrits par des humains, avec une annotation sans ambiguïté.", liens:[]},
+  {id:"manuels_txt", lane:"donnees", nom:"data/messages_manuels.txt", role:"69 messages écrits à la main (43 par Claude, 26 par Khawla), dont 4 trouvés en cassant la démo.", probleme:"Les messages générés se ressemblent ; les vrais clients écrivent autrement.", liens:["consignes"]},
+  {id:"annoter", lane:"donnees", nom:"data/annoter.py", role:"Transforme les balises du .txt en positions exactes dans un .jsonl.", probleme:"Annoter sans compter les caractères à la main.", liens:["manuels_txt"]},
+  {id:"jeu_manuel", lane:"donnees", nom:"data/jeu_test_manuel.jsonl", role:"69 messages, 100 données, pièges compris.", probleme:"Le vrai juge du bouclier : 99 sur 100 en v2.2, 100 % en v3.2.", liens:["annoter"]},
+  {id:"gen_inconnus", lane:"donnees", nom:"data/generer_jeu_noms_inconnus.py", role:"45 messages dont aucun nom de famille n'est dans les listes ; 3 familles : avec contexte, sans prénom connu, sans contexte.", probleme:"Prouver que les listes ne suffisent pas et mesurer ce que la couche 3 apporte.", liens:["gen50"]},
+  {id:"jeu_inconnus", lane:"donnees", nom:"data/jeu_test_noms_inconnus_45.jsonl", role:"45 messages, 85 données.", probleme:"Sans NER : 20 % des noms. XLM-R : 69 %. Union v3.2 : 100 %.", liens:["gen_inconnus"]},
+  {id:"scenarios", lane:"donnees", nom:"data/scenarios_agent.jsonl", role:"20 scénarios client pour l'agent : outil attendu, arguments, ce que la réponse doit contenir.", probleme:"Évaluer la plateforme entière, pas seulement le bouclier.", liens:[]},
+  {id:"docs_banque", lane:"donnees", nom:"data/docs_banque/ (8 fichiers .md)", role:"Documents inventés de la Banque Atlas : cartes, opposition, virements, application, agences, compte, réclamations, chéquier.", probleme:"Donner au RAG une base documentaire réaliste qui reste chez la banque.", liens:[]},
+
+  // --- bouclier ---
+  {id:"regles", lane:"bouclier", nom:"hideme/detecteurs/regles.py", role:"Couche 1 : regex + contrôles (clé RIB mod 97, IBAN, Luhn), chiffres arabes, mots de contexte, ordre de priorité et zones réservées.", probleme:"Les formats fixes marocains, à 100 % et sans faux positif. Masquage et restauration réversibles.", tech:["t_regex"], liens:["donnees_md","t_regex"]},
+  {id:"listes", lane:"bouclier", nom:"hideme/detecteurs/listes.py", role:"Couche 2 : 300 prénoms, 200 noms, villes et quartiers en latin, arabizi et arabe ; grammaire des noms (prénom+nom, titre, contexte) et des adresses (résidence, désignateur, voie numérotée).", probleme:"Les noms et adresses courants, sans modèle ; les adresses écrites comme les gens parlent (« sakna f hay shrifa »).", liens:["regles","donnees_md"]},
+  {id:"ner", lane:"bouclier", nom:"hideme/detecteurs/ner.py", role:"Couche 3 : un ou deux modèles NER (transformers ou GLiNER), seuil, fusion des sous-mots, option casse normalisée.", probleme:"Les noms inconnus des listes. Deux modèles en union parce qu'aucun seul ne couvre français + darija + casse.", tech:["t_xlmr","t_darija"], liens:["t_xlmr","t_darija","t_torch"]},
+  {id:"noms", lane:"bouclier", nom:"hideme/detecteurs/noms.py", role:"Post-traitement des noms : union des spans, alignement sur les mots entiers, mots outils retirés, nom à moitié trouvé complété (casse, listes, indice « smiti »).", probleme:"Les partiels et les fausses alertes du NER (« Smiya », « ici », « lche », « marzak » oublié).", liens:["listes"]},
+  {id:"bouclier_py", lane:"bouclier", nom:"hideme/bouclier.py", role:"Assemble les couches : détecter → masquer → restaurer ; masquage cumulé avec une table partagée ; règle « table d'abord ».", probleme:"Une seule porte d'entrée pour l'API et l'agent, et une table cohérente sur toute une conversation.", liens:["regles","listes","ner","noms"]},
+
+  // --- évaluation ---
+  {id:"evaluation_py", lane:"eval", nom:"hideme/evaluation.py", role:"Compare prédictions et annotations : bon type, masqué, partiel, raté ; fausses alertes sur pièges ; rappel strict, rappel masquage, précision ; détails message par message.", probleme:"Des chiffres honnêtes et comparables d'une version à l'autre.", liens:[]},
+  {id:"eval_regles", lane:"eval", nom:"tests/eval_regles.py", role:"Banc de la couche 1 seule.", probleme:"Vérifier chaque format avant d'ajouter les couches suivantes.", liens:["regles","jeu50","evaluation_py"]},
+  {id:"eval_bouclier", lane:"eval", nom:"tests/eval_bouclier.py", role:"Banc du bouclier complet : v2 ou v3, un ou deux modèles NER, seuil, casse, détails, export JSON.", probleme:"Mesurer chaque jeu avec chaque configuration par une seule commande.", liens:["bouclier_py","jeu50","jeu_manuel","jeu_inconnus","evaluation_py"]},
+  {id:"presidio", lane:"eval", nom:"tests/test_presidio_baseline.py, baseline_presidio_jsonl.py", role:"Presidio sur nos exemples et sur le jeu de 50.", probleme:"Une référence extérieure : montrer ce que l'état de l'art rate sur le Maroc.", tech:["t_presidio"], liens:["t_presidio","jeu50"]},
+  {id:"eval_ner", lane:"eval", nom:"tests/eval_ner.py, diag_ner.py", role:"Banc de 7 modèles NER candidats : rappel, fausses alertes, temps.", probleme:"Choisir la couche 3 sur des mesures, pas sur la réputation.", liens:["ner","jeu50","jeu_manuel"]},
+  {id:"colab", lane:"eval", nom:"notebooks/eval_ner_colab.ipynb", role:"Le banc NER exécuté sur Colab (protobuf, sentencepiece, téléchargement des JSON).", probleme:"Contourner l'absence de torch sur le Mac avant Docker.", tech:["t_colab"], liens:["eval_ner","t_colab"]},
+  {id:"mesurer", lane:"eval", nom:"tests/mesurer_docker.sh, resume_evals.py", role:"Lance les mesures dans le conteneur avec le dossier monté et résume les JSON en tableau.", probleme:"Rejouer toutes les mesures en une commande, sans reconstruire l'image.", liens:["eval_bouclier","t_docker"]},
+  {id:"test_agent", lane:"eval", nom:"tests/test_agent.py", role:"Tests hors ligne de l'agent avec le modèle scripté.", probleme:"Garantir sans clé ni réseau que le modèle ne voit jamais une valeur de la table.", liens:["orchestrateur"]},
+  {id:"demo_agent", lane:"eval", nom:"tests/demo_agent.py", role:"Scénario de 4 messages, trace complète, vérification des fuites.", probleme:"Voir l'agent travailler dans le terminal, avec le vrai modèle.", liens:["orchestrateur"]},
+  {id:"eval_agent", lane:"eval", nom:"tests/eval_agent.py", role:"Les 20 scénarios : bon outil, arguments, réponse, fuites, latence ; avec ou sans couche 3.", probleme:"Le résultat central : 7 fuites sans couche 3, 0 avec, et 20/20 au choix de l'outil dans les deux cas.", liens:["orchestrateur","scenarios"]},
+
+  // --- agent ---
+  {id:"llm", lane:"agent", nom:"hideme/agent/llm.py", role:"Charge le modèle externe selon .env (Groq, Mistral, OpenAI, Anthropic, Gemini) ; modèle « faux » scripté hors ligne.", probleme:"Changer de fournisseur sans toucher au code ; tester et démontrer sans réseau.", tech:["t_groq"], liens:["t_groq"]},
+  {id:"outils", lane:"agent", nom:"hideme/agent/outils.py", role:"La Banque Atlas : 3 clients inventés, solde, opérations, blocage de carte, réclamation, rendez-vous, recherche documentaire ; valeurs sensibles de référence.", probleme:"Un système d'information bancaire crédible, et une vérité terrain pour compter les fuites.", liens:["rag"]},
+  {id:"rag", lane:"agent", nom:"hideme/agent/rag.py", role:"Base documentaire : 25 passages, embeddings locaux + mots-clés pondérés (darija), repli sans torch.", probleme:"Répondre avec les règles de la banque, sans que les documents sortent.", tech:["t_e5"], liens:["docs_banque","t_e5"]},
+  {id:"passerelle", lane:"agent", nom:"hideme/agent/passerelle.py", role:"Entre le modèle et les outils : restaure les étiquettes dans les arguments, appelle l'outil, masque le résultat avec la même table.", probleme:"Les fuites viennent aussi du système de la banque (nom d'un bénéficiaire). Les passerelles du marché ne couvrent pas ce sens.", liens:["bouclier_py","outils"]},
+  {id:"orchestrateur", lane:"agent", nom:"hideme/agent/orchestrateur.py", role:"Graphe LangGraph à 4 nœuds : bouclier_entree → modele ⇄ passerelle → bouclier_sortie ; consigne ; mémoire de conversation ; détecteur de fuites.", probleme:"Un agent qui agit (outils) en ne voyant jamais une donnée réelle, en français, darija et arabe.", tech:["t_langgraph"], liens:["bouclier_py","llm","passerelle","t_langgraph"]},
+
+  // --- api ---
+  {id:"api", lane:"api", nom:"hideme/api.py", role:"FastAPI : /masquer, /restaurer, /agent (sessions), /sante, /reinitialiser ; deux agents (avec et sans couche 3) ; charge NER, RAG et modèle au démarrage.", probleme:"Rendre le bouclier et l'agent utilisables par n'importe quel client HTTP, et montrer la différence couche 3 en direct.", tech:["t_fastapi"], liens:["bouclier_py","orchestrateur","t_fastapi"]},
+  {id:"index", lane:"api", nom:"hideme/static/index.html", role:"L'interface de la soutenance : une ligne verticale, la banque à gauche, le modèle externe à droite, verdict de fuite à chaque tour, interrupteur couche 3.", probleme:"Faire comprendre en un regard ce qui franchit la ligne et ce qui reste.", liens:["api"]},
+  {id:"bouclier_html", lane:"api", nom:"hideme/static/bouclier.html", role:"Page du bouclier seul : masquer un message, restaurer une réponse.", probleme:"Tester le bouclier sans l'agent, casser des adresses, trouver des cas.", liens:["api"]},
+
+  // --- déploiement ---
+  {id:"dockerfile", lane:"deploi", nom:"Dockerfile, .dockerignore", role:"python:3.12-slim + torch CPU + transformers + XLM-R + DarijaBERT + e5 + LangGraph + API ; couches ordonnées pour le cache.", probleme:"Une image autonome : la couche 3 sur Mac Intel, la même chose en démo et chez un client.", tech:["t_docker","t_torch"], liens:["api","t_docker","t_torch"]},
+  {id:"env", lane:"deploi", nom:".env (jamais dans git) + requirements-*.txt", role:"Clé du modèle externe et choix du fournisseur ; dépendances API et NER séparées.", probleme:"Aucune clé dans le code ni dans l'image : passée au lancement avec --env-file.", liens:["llm"]},
+
+  // --- docs ---
+  {id:"journal", lane:"docs", nom:"docs/journal_evaluation.md", role:"Toutes les mesures datées : Presidio, v1, v2.1, v2.2, banc NER, noms inconnus, casse, v3.2, agent.", probleme:"Retrouver chaque chiffre et la décision qu'il a entraînée.", liens:["eval_bouclier","eval_ner","eval_agent"]},
+  {id:"agent_md", lane:"docs", nom:"docs/agent.md", role:"Architecture de l'agent, choix du modèle externe, RAG, interface, résultats de bout en bout.", probleme:"Expliquer l'agent et ses résultats à quelqu'un qui n'a pas suivi.", liens:["orchestrateur"]},
+  {id:"candidats", lane:"docs", nom:"docs/couche3_ner_candidats.md", role:"Les 7 modèles NER étudiés et pourquoi.", probleme:"Justifier le choix d'XLM-R puis de l'union.", liens:["eval_ner"]},
+  {id:"eval_json", lane:"docs", nom:"docs/eval_*.json, details_*.txt", role:"Résultats bruts de chaque mesure, et le détail message par message.", probleme:"Preuves rejouables ; les détails ont révélé la casse, « Smiya », « lche ».", liens:["eval_bouclier","eval_agent"]},
+];
+
+// ---- mise en page : une bande par lane, boîtes rangées de gauche à droite ----
+const W_BOITE = 196, H_BOITE = 46, GAP = 12, MARGE = 170, Y0 = 16, H_RANGEE = H_BOITE + 12;
+const scene = document.querySelector(".scene");
+const PAR_RANGEE = Math.max(3, Math.floor((scene.clientWidth - MARGE - 40) / (W_BOITE + GAP)));
+const couleur = l => getComputedStyle(document.documentElement).getPropertyValue(LANES.find(x => x.id === l).c).trim();
+const parId = Object.fromEntries(N.map(n => [n.id, n]));
+const parLane = {}; LANES.forEach(l => parLane[l.id] = N.filter(n => n.lane === l.id));
+const lanesY = {}, lanesH = {};
+let y = Y0, largeurMax = 0;
+LANES.forEach(l => {
+  const ns = parLane[l.id];
+  ns.sort((a, b) => (a.ext ? 1 : 0) - (b.ext ? 1 : 0));  // technologies à la fin de la bande
+  const rangees = Math.max(1, Math.ceil(ns.length / PAR_RANGEE));
+  lanesY[l.id] = y; lanesH[l.id] = Math.max(108, 30 + rangees * H_RANGEE + 10);
+  ns.forEach((n, i) => { n.x = MARGE + (i % PAR_RANGEE) * (W_BOITE + GAP); n.y = y + 30 + Math.floor(i / PAR_RANGEE) * H_RANGEE; });
+  largeurMax = Math.max(largeurMax, MARGE + Math.min(ns.length, PAR_RANGEE) * (W_BOITE + GAP));
+  y += lanesH[l.id] + 8;
+});
+const svg = document.getElementById("svg");
+svg.setAttribute("width", largeurMax + 20); svg.setAttribute("height", y + 10);
+const mk = (t, a = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+// bandes
+LANES.forEach(l => {
+  const g = mk("g");
+  g.appendChild(mk("rect", {class: "lane-fond", x: 8, y: lanesY[l.id], width: largeurMax + 4, height: lanesH[l.id], rx: 8}));
+  g.appendChild(mk("rect", {x: 8, y: lanesY[l.id], width: 6, height: lanesH[l.id], rx: 3, fill: couleur(l.id)}));
+  const t1 = mk("text", {class: "lane-titre", x: 24, y: lanesY[l.id] + 22}); t1.textContent = l.titre; g.appendChild(t1);
+  const t2 = mk("text", {class: "lane-sous", x: 24, y: lanesY[l.id] + 40}); t2.textContent = ""; g.appendChild(t2);
+  // sous-titre sur deux lignes
+  const mots = l.sous.split(" "); let ligne = "", lignes = [];
+  mots.forEach(m => { if ((ligne + " " + m).length > 21) { lignes.push(ligne); ligne = m; } else ligne = ligne ? ligne + " " + m : m; }); lignes.push(ligne);
+  lignes.slice(0, 3).forEach((li, i) => { const t = mk("text", {class: "lane-sous", x: 24, y: lanesY[l.id] + 40 + i * 15}); t.textContent = li; g.appendChild(t); });
+  svg.appendChild(g);
+});
+// liens
+const gl = mk("g"); svg.appendChild(gl);
+const LIENS = [];
+N.forEach(n => n.liens.forEach(cible => { if (parId[cible]) LIENS.push({de: n.id, vers: cible}); }));
+LIENS.forEach(li => {
+  const a = parId[li.de], b = parId[li.vers];
+  const x1 = a.x + W_BOITE / 2, y1 = a.y + H_BOITE / 2, x2 = b.x + W_BOITE / 2, y2 = b.y + H_BOITE / 2;
+  let d;
+  if (a.lane === b.lane) { const h = Math.min(Math.abs(x2 - x1) / 3, 40); d = `M${x1},${a.y} C${x1},${a.y - h} ${x2},${b.y - h} ${x2},${b.y}`; }
+  else { const sy = y1 < y2 ? a.y + H_BOITE : a.y, ey = y1 < y2 ? b.y : b.y + H_BOITE; const m = (sy + ey) / 2; d = `M${x1},${sy} C${x1},${m} ${x2},${m} ${x2},${ey}`; }
+  const p = mk("path", {class: "lien", d, "data-de": li.de, "data-vers": li.vers});
+  gl.appendChild(p); li.el = p;
+});
+// boîtes
+const gn = mk("g"); svg.appendChild(gn);
+function coupe(txt, max) { if (txt.length <= max) return [txt]; const i = txt.lastIndexOf("/", max) + 1 || txt.lastIndexOf(" ", max) + 1 || max; return [txt.slice(0, i), txt.slice(i, i + max) + (txt.length > i + max ? "…" : "")]; }
+N.forEach(n => {
+  const g = mk("g", {class: "noeud" + (n.ext ? " tech" : ""), "data-id": n.id, tabindex: 0, role: "button"});
+  g.appendChild(mk("rect", {x: n.x, y: n.y, width: W_BOITE, height: H_BOITE, stroke: couleur(n.lane)}));
+  const lignes = coupe(n.nom.replace(/^hideme\//, "").replace(/^(data|tests|docs|notebooks)\//, "$1/"), 27);
+  lignes.forEach((li, i) => { const t = mk("text", {x: n.x + 10, y: n.y + (lignes.length === 1 ? 28 : 19 + i * 16)}); t.textContent = li; if (i === 1) t.setAttribute("class", "sous"); g.appendChild(t); });
+  g.addEventListener("click", () => choisir(n.id)); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(n.id); } });
+  g.addEventListener("mouseenter", () => surligner(n.id)); g.addEventListener("mouseleave", () => surligner(actif));
+  gn.appendChild(g); n.el = g;
+});
+let actif = null;
+function voisins(id) { const s = new Set([id]); LIENS.forEach(l => { if (l.de === id) s.add(l.vers); if (l.vers === id) s.add(l.de); }); return s; }
+function surligner(id) {
+  if (!id) { N.forEach(n => n.el.classList.remove("efface", "actif")); LIENS.forEach(l => l.el.classList.remove("efface", "actif")); return; }
+  const v = voisins(id);
+  N.forEach(n => { n.el.classList.toggle("efface", !v.has(n.id)); n.el.classList.toggle("actif", n.id === id); });
+  LIENS.forEach(l => { const on = l.de === id || l.vers === id; l.el.classList.toggle("actif", on); l.el.classList.toggle("efface", !on); });
+}
+function choisir(id) {
+  actif = id; surligner(id);
+  const n = parId[id]; const esc = x => String(x).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+  const utilise = n.liens.filter(x => parId[x]).map(x => `<li><a data-go="${x}">${esc(parId[x].nom)}</a></li>`).join("");
+  const utilisePar = N.filter(m => m.liens.includes(id)).map(m => `<li><a data-go="${m.id}">${esc(m.nom)}</a></li>`).join("");
+  const lane = LANES.find(l => l.id === n.lane);
+  document.getElementById("panneau").innerHTML =
+    `<span class="pastille" style="background:${couleur(n.lane)}">${esc(lane.titre)}${n.ext ? " — technologie extérieure" : ""}</span>` +
+    `<h2>${esc(n.nom.split("/").pop())}</h2><div class="chemin">${esc(n.nom)}</div>` +
+    `<h3>Ce que c'est</h3><p>${esc(n.role)}</p><h3>Le problème que ça résout</h3><p>${esc(n.probleme)}</p>` +
+    (utilise ? `<h3>Utilise</h3><ul>${utilise}</ul>` : "") + (utilisePar ? `<h3>Utilisé par</h3><ul>${utilisePar}</ul>` : "");
+  document.querySelectorAll("[data-go]").forEach(a => a.onclick = () => { choisir(a.dataset.go); parId[a.dataset.go].el.scrollIntoView({block: "nearest", inline: "nearest"}); });
+}
+document.getElementById("legende").innerHTML = LANES.map(l => `<span style="--c:${couleur(l.id)}">${l.titre}</span>`).join("") + `<span style="--c:#F6F7F9;outline:1px dashed #7A8699">technologie extérieure</span>`;
+document.getElementById("q").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { surligner(actif); return; }
+  N.forEach(n => n.el.classList.toggle("efface", !(n.nom + " " + n.role + " " + n.probleme).toLowerCase().includes(q)));
+  LIENS.forEach(l => l.el.classList.add("efface"));
+});
+</script>
+</body>
+</html>

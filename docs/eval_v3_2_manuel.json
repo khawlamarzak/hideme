@@ -368,12 +368,12 @@
     "bon_type": 86,
     "masque": 86,
     "fuites": 0,
-    "predictions": 87,
+    "predictions": 86,
     "faux_positifs_piege": 0,
-    "faux_positifs_autre": 1,
+    "faux_positifs_autre": 0,
     "rappel_strict": 1.0,
     "rappel_masquage": 1.0,
-    "precision": 0.9885057471264368,
+    "precision": 1.0,
     "par_type": {
       "NOM": {
         "attendu": 23,
@@ -437,9 +437,7 @@
       }
     },
     "fausses_alertes_pieges": {},
-    "fausses_alertes_autres": {
-      "NOM": 1
-    },
+    "fausses_alertes_autres": {},
     "liste_fuites": []
   }
 }

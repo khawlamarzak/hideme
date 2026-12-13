@@ -1,3 +1,8 @@
-# API du bouclier, sans la couche 3 (tourne sur le Mac) :  pip install -r requirements-api.txt
+# API du bouclier + agent (sans la couche 3 ; pour la couche 3 voir requirements-ner.txt ou le Dockerfile)
 fastapi
 uvicorn[standard]
+langgraph
+langchain-core
+langchain-mistralai
+langchain-groq
+python-dotenv

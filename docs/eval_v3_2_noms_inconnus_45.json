@@ -469,20 +469,20 @@
     "messages": 45,
     "attendu": 85,
     "bon_type": 85,
-    "masque": 84,
+    "masque": 85,
     "fuites": 0,
     "predictions": 85,
     "faux_positifs_piege": 0,
     "faux_positifs_autre": 0,
     "rappel_strict": 1.0,
-    "rappel_masquage": 0.9882352941176471,
+    "rappel_masquage": 1.0,
     "precision": 1.0,
     "par_type": {
       "NOM": {
         "attendu": 45,
         "bon_type": 45,
-        "masque": 44,
-        "partiel": 1
+        "masque": 45,
+        "partiel": 0
       },
       "CIN": {
         "attendu": 7,

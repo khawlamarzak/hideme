@@ -8,7 +8,7 @@ Le même code sert donc pour la baseline et pour HIDEme : la comparaison est jus
 Pour chaque entité attendue, on regarde :
 - "bon type" : une prédiction du bon type la recouvre à 50 % au moins ;
 - "masqué"   : les prédictions (tous types) la recouvrent à 90 % au moins ;
-- "partiel"  : recouverte entre 0 et 90 % ;
+- "partiel"  : recouverte entre 0 et 90 % (affiché OK~ si le type est bon mais la couverture < 90 %) ;
 - "raté"     : rien ne la touche. C'est une FUITE.
 
 Pour chaque prédiction, on regarde :
@@ -86,7 +86,8 @@ def evaluer(lignes, detecteur, afficher_details=False):
                 par_type[t]["rate"] += 1
                 fuites.append((ligne["id"], t, e["valeur"]))
             if afficher_details:
-                etat = "OK  " if bon_type else ("MASQ" if couverture >= 0.9 else ("PART" if couverture else "RATE"))
+                etat = ("OK  " if couverture >= 0.9 else "OK~ ") if bon_type \
+                    else ("MASQ" if couverture >= 0.9 else ("PART" if couverture else "RATE"))
                 vus = ", ".join(sorted({p["type"] for _, p in chevauchantes})) or "-"
                 print(f"  {etat} {t:8} {e['valeur']!r:45} vu comme {vus}")
 

@@ -101,7 +101,7 @@ NOMS_COMPOSES_AR = ["ايت احمد", "ايت علي", "ايت لحسن", "اي
 
 TITRES = {"m", "mr", "mme", "mlle", "monsieur", "madame", "mademoiselle", "si", "lalla", "lala",
           "sidi", "dr", "docteur", "pr", "السيد", "السيدة", "الانسة", "سي", "لالة"}
-CONTEXTE_PRENOM_SEUL = ["smit", "smiy", "ana ", "je m'appelle", "je m appelle", "moi c'est", "moi c est",
+CONTEXTE_PRENOM_SEUL = ["smit", "smiy", "ana ", "je m'appelle", "je m appelle", "moi c'est", "moi c est", "je suis",
                         "اسمي", "سميتي", "انا ", "أنا ", "prénom", "prenom", "nom", "signé", "cordialement",
                         "donnees", "données", "client", "titulaire", "الاسم"]
 # Mots qui ne sont jamais un nom de famille (pour ne pas les coller à un prénom).
@@ -236,7 +236,9 @@ atlas الأطلس الاطلس
 al amal الأمل الامل
 """.strip().split("\n")
 
-MOTS_ADRESSE = ["rue", "zanqa", "zanqat", "zenqa", "zen9a", "derb", "avenue", "av", "bd", "boulevard", "lot",
+MOTS_ADRESSE = ["rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "zn9at", "znqa", "znqat", "zan9a", "zan9at",
+                "zenqat", "chari3", "char3", "charia", "7ay", "hayy", "3imara", "3omara", "iqama", "i9ama", "cite", "cité",
+                "derb", "avenue", "av", "bd", "boulevard", "lot",
                 "lotissement", "hay", "quartier", "résidence", "residence", "res", "imm", "immeuble",
                 "appt", "appartement", "villa", "bloc", "secteur", "km",
                 "درب", "زنقة", "شارع", "حي", "إقامة", "اقامة", "عمارة", "تجزئة", "شقة", "فيلا"]
@@ -357,13 +359,161 @@ def _libre(reserve, debut, fin):
     return all(fin <= d or debut >= f for d, f in reserve)
 
 
+# Mots qui annoncent une adresse de résidence (« sakna f casa jamila 5 rue 189 ») : contexte, jamais masqués.
+CUES_RESIDENCE = ["sakna", "saken", "sakn", "sakin", "sakna f", "kanskon", "kanskn", "kansken", "3ayech", "3aych",
+                  "habite", "j'habite", "jhabite", "domicile", "domicilié", "domiciliee", "domiciliée", "adresse",
+                  "adressa", "adress", "ساكن", "ساكنة", "كنسكن", "عنواني", "عنوان", "عنوان ديالي"]
+RE_CUE_RESIDENCE = re.compile(
+    r"(?<![^\W\d_])(?:" + "|".join(re.escape(c) for c in sorted(CUES_RESIDENCE, key=len, reverse=True))
+    + r")\b\s*(?:(?:f|fi|fe|b|bi|à|a|au|en|dans|l|lla|hia|hiya|est|:|=|ديال|في|ف|هي)\s+)*", re.IGNORECASE)
+RE_LIEU_ICI = re.compile(rf"(?:{VILLES_RE}|{QUARTIERS_RE})(?![^\W\d_])", re.IGNORECASE)
+RE_TOKEN = re.compile(r"\s*([^\W_]+)")
+_STOP_ADRESSE = None
+
+
+def _stop_adresse():
+    """Mots qui terminent une adresse : mots outils, contextes des autres types (cin, tel, 3ayto…)."""
+    global _STOP_ADRESSE
+    if _STOP_ADRESSE is None:
+        from hideme.detecteurs import regles
+        stop = set(MOTS_OUTILS)
+        for mots in regles.CONTEXTES.values():
+            stop |= {m for c in mots for m in c.split()}
+        stop |= CUES_NOM
+        stop |= {"3ayto", "3ayet", "3ayt", "3aytou", "3ayti", "appelez", "appelle", "call", "contact", "contactez",
+                 "tel", "tél", "telephone", "téléphone", "portable", "gsm", "whatsapp", "mail", "email", "merci",
+                 "bghit", "brit", "3afak", "svp", "stp", "daba", "ghadi", "ila", "wach", "chno", "kifach", "kif"}
+        _STOP_ADRESSE = stop
+    return _STOP_ADRESSE
+
+
+MARQUEURS_NUMERO = {"n", "no", "num", "numero", "numéro", "nr", "رقم", "appt", "apt", "etage", "étage", "bloc", "imm"}
+# Mots qui annoncent un nom de personne : ils terminent une adresse et, dans noms.py, rattachent le mot qui suit au nom.
+CUES_NOM = {"smiti", "smiya", "smiyti", "smit", "smitek", "smito", "smitha", "smiyt", "ana", "nom", "prenom", "prénom",
+            "appelle", "mappelle", "suis", "moi", "اسمي", "انا", "أنا", "سميتي", "الاسم", "اسم"}
+# Mots qui désignent un lieu nommé : ce qui suit est un nom de lieu, même inconnu (« derb ghalaf », « hay nour »).
+DESIGNATEURS = {"derb", "hay", "7ay", "hayy", "rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "zn9at", "znqa",
+                "znqat", "zan9a", "zan9at", "zenqat", "avenue", "av", "bd", "boulevard", "lot", "lotissement", "quartier",
+                "cite", "cité", "secteur", "residence", "résidence", "res", "iqama", "i9ama", "chari3", "char3", "charia",
+                "villa", "حي", "درب", "زنقة", "شارع", "تجزئة", "إقامة", "اقامة"}
+# Petits mots qui font partie d'un nom de lieu : « hay el fath », « sidi moumen », « ain sebaa », « oulad ziane ».
+PARTICULES_LIEU = {"el", "al", "l", "ben", "bent", "sidi", "lalla", "moulay", "oulad", "ouled", "ait", "ayt", "bni", "beni",
+                   "dar", "bab", "bir", "ain", "aïn", "ras", "souk", "ksar", "sidi", "si", "la", "le", "les", "de", "du", "des",
+                   "d", "الـ", "بن", "سيدي", "عين", "باب", "دار", "اولاد", "أولاد", "آيت", "ايت"}
+
+
+VOIES = ["rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "zn9at", "znqa", "znqat", "zan9a", "zan9at", "zenqat",
+         "derb", "avenue", "av", "bd", "boulevard", "lot", "lotissement", "chari3", "char3", "charia", "bloc", "imm", "immeuble",
+         "residence", "résidence", "res", "villa", "secteur", "km", "درب", "زنقة", "شارع", "تجزئة", "إقامة", "اقامة", "عمارة"]
+RE_VOIE_NUMERO = re.compile(
+    r"(?<![^\W\d_])(?:" + "|".join(re.escape(v) for v in sorted(VOIES, key=len, reverse=True)) + r")\.?\s+\d{1,4}(?!\d)",
+    re.IGNORECASE)
+
+
+def _etendre_adresse(texte, fin, precedent_adresse=True, maximum=8):
+    """Prolonge une adresse à partir de `fin` tant que ce qui suit en fait partie : mots d'adresse (rue, hay, حي),
+    marqueurs (n, رقم), numéros, lieux connus ; un mot inconnu seulement s'il est suivi d'un élément d'adresse ou
+    d'une ponctuation. S'arrête sur un mot outil, un mot de contexte d'un autre type (3ayto, cin…) ou un mot court."""
+    stop = _stop_adresse()
+    apres_designateur = 0  # nombre de mots encore acceptés sans condition après « derb », « hay », « rue »…
+    for _ in range(maximum):
+        t = RE_TOKEN.match(texte, fin)
+        if not t:
+            break
+        mot, n = t.group(1), norm(t.group(1))
+        suite = RE_TOKEN.match(texte, t.end())
+        if n in MOTS_ADRESSE_SET or n in MARQUEURS_NUMERO:
+            fin, precedent_adresse = t.end(), True
+            apres_designateur = 1 if n in DESIGNATEURS else 0  # un mot sans condition (« derb ghalaf »), la suite selon la règle générale
+            continue
+        if apres_designateur and (n in PARTICULES_LIEU or (n not in stop and not mot.isdigit())):
+            # « derb ghalaf », « hay el fath » : le nom qui suit un désignateur est pris tel quel
+            fin, precedent_adresse = t.end(), False
+            apres_designateur -= 0 if n in PARTICULES_LIEU else 1
+            continue
+        apres_designateur = 0
+        if mot.isdigit():
+            if precedent_adresse or (suite and norm(suite.group(1)) in MOTS_ADRESSE_SET):
+                fin, precedent_adresse = t.end(), True
+                continue
+            break
+        lieu = RE_LIEU_ICI.match(texte, t.start(1))
+        if lieu:
+            fin, precedent_adresse = lieu.end(), False
+            continue
+        if n in stop or len(n) < 3:
+            break
+        apres = texte[t.end():t.end() + 1]
+        suit_un_element = suite is not None and (suite.group(1).isdigit() or norm(suite.group(1)) in MOTS_ADRESSE_SET
+                                                 or RE_LIEU_ICI.match(texte, suite.start(1)) is not None)
+        if suite is None or apres in ".,;!?\n،" or suit_un_element:
+            fin, precedent_adresse = t.end(), False
+            continue
+        break
+    return fin
+
+
+def _adresses_apres_cue(texte):
+    """« sakna f casa jamila 5 rue 189 n 43 », « sakna f 12 Casa zn9at atlas rue 189 n 43 » : après un mot de
+    résidence, éventuellement un numéro ou un mot d'adresse, puis une ville ou un quartier connu, puis le reste
+    de l'adresse (_etendre_adresse). Une ville seule reste en clair (« j'habite à Fès mais… » est un piège du jeu
+    de test). Le mot de résidence reste en clair. Renvoie des (debut, fin)."""
+    spans = []
+    for m in RE_CUE_RESIDENCE.finditer(texte):
+        pos, debut = m.end(), None
+        for _ in range(2):  # « 12 », « hay » … avant le lieu
+            t = RE_TOKEN.match(texte, pos)
+            if t and (t.group(1).isdigit() or (norm(t.group(1)) in MOTS_ADRESSE_SET and norm(t.group(1)) not in DESIGNATEURS)):
+                debut = t.start(1) if debut is None else debut
+                pos = t.end()
+            else:
+                break
+        t = RE_TOKEN.match(texte, pos)
+        lieu = RE_LIEU_ICI.match(texte, pos) or (RE_LIEU_ICI.match(texte, t.start(1)) if t else None)
+        if lieu:
+            debut = lieu.start() if debut is None else debut
+            fin = _etendre_adresse(texte, lieu.end(), precedent_adresse=False)
+            quartier = re.fullmatch(QUARTIERS_RE, lieu.group(), re.IGNORECASE) is not None
+            if quartier or fin > lieu.end() or debut < lieu.start():
+                spans.append((debut, fin))
+        elif t and norm(t.group(1)) in DESIGNATEURS:
+            # « sakna f derb ghalaf » : lieu inconnu des listes, mais « derb » annonce un nom de lieu
+            debut = t.start(1) if debut is None else debut
+            fin = _etendre_adresse(texte, t.start(1), precedent_adresse=True)
+            if fin > t.end():
+                spans.append((debut, fin))
+    return spans
+
+
+def _adresses_voie_numero(texte):
+    """« rue 189 n 43 », « zanqat 12 », « شارع 5 » : la voie désignée par un numéro, forme courante au Maroc."""
+    return [(m.start(), _etendre_adresse(texte, m.end(), precedent_adresse=True)) for m in RE_VOIE_NUMERO.finditer(texte)]
+
+
 def detecter_adresses(texte, reserve):
-    trouves = []
+    """Quatre motifs d'adresse, plus la résidence après un mot comme « sakna f ». Quand deux motifs se chevauchent, on garde l'union : « 5 rue 189 n 43 casa jamila »
+    est vu jusqu'à « casa » par le motif ville, et jusqu'à « jamila » par le motif numéro+rue. Avant, le premier
+    motif réservait la zone et le second était jeté : « jamila » restait en clair (constaté le 13 décembre 2026)."""
+    spans = []
     for regex in (RE_ADR_VILLE, RE_ADR_QUARTIER, RE_ADR_NUMERO, RE_QUARTIER_VILLE):
         for m in regex.finditer(texte):
             if _libre(reserve, m.start(), m.end()):
-                trouves.append({"debut": m.start(), "fin": m.end(), "type": "ADRESSE", "valeur": m.group()})
-                reserve.append((m.start(), m.end()))
+                spans.append([m.start(), m.end()])
+    for d, f in _adresses_apres_cue(texte) + _adresses_voie_numero(texte):
+        if _libre(reserve, d, f):
+            spans.append([d, f])
+    spans.sort()
+    fusionnes = []
+    for d, f in spans:
+        # chevauchement, ou séparés seulement par des blancs / une virgule : même adresse
+        if fusionnes and (d <= fusionnes[-1][1] or texte[fusionnes[-1][1]:d].strip(" ,،") == ""):
+            fusionnes[-1][1] = max(fusionnes[-1][1], f)
+        else:
+            fusionnes.append([d, f])
+    trouves = []
+    for d, f in fusionnes:
+        trouves.append({"debut": d, "fin": f, "type": "ADRESSE", "valeur": texte[d:f]})
+        reserve.append((d, f))
     return trouves
 
 

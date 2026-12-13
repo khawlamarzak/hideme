@@ -1,5 +1,5 @@
-Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 6.6 s, seuil 0.3)
-Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 1.6 s, seuil 0.3)
+Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 7.1 s, seuil 0.3)
+Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 1.5 s, seuil 0.3)
 --- 1001 langue=darija domaine=banque : 'salam, smiti oussama boukhris w lcarte dyali tsar9at lbar7 f tram, 3af'
   OK   NOM      'oussama boukhris'                            vu comme NOM
   RATE TEL      '06 61 23 45 67'                              vu comme -
@@ -182,7 +182,6 @@ Autres fausses alertes     : 0  {}
 --- 1005 langue=darija domaine=banque : 'ana MARZOUKI Yassine, bghit n3ref wach lvirement 202612081137 wsel wla'
   OK   NOM      'MARZOUKI Yassine'                            vu comme NOM
 --- 1006 langue=darija domaine=banque : '3andi amal f service dyalkom, mn fdlkom chofo liya lcheque 4471120 3la'
-  FAUX  NOM             'lche'
 --- 1007 langue=darija domaine=banque : 'salam khouti, bba twafa lah yr7mo, cin dyalo A123456 w bghina n3rfo ch'
   OK   CIN      'A123456'                                     vu comme CIN
   OK   TEL      '+212 661 23 45 67'                           vu comme TEL
@@ -334,8 +333,8 @@ TOTAL          86        86      86        0     0
 
 Rappel strict (bon type)  : 100%
 Rappel masquage (couvert) : 100%
-Précision                 : 99%   (87 prédictions)
+Précision                 : 100%   (86 prédictions)
 Fausses alertes sur pièges : 0  {}
-Autres fausses alertes     : 1  {'NOM': 1}
+Autres fausses alertes     : 0  {}
 
 Résumé enregistré : docs/eval_v3_2_manuel.json

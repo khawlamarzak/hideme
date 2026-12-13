@@ -1,5 +1,5 @@
-Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 14.7 s, seuil 0.3)
-Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 1.6 s, seuil 0.3)
+Couche 3 : Davlan/xlm-roberta-base-ner-hrl (chargé en 18.1 s, seuil 0.3)
+Couche 3 : Oelbourki/ner-DarijaBERT-arabizi (chargé en 2.7 s, seuil 0.3)
 --- 2001 langue=fr famille=B domaine=telecom : 'Bonjour, ma facture du contrat CT601895559 est trop élevée ce mois-ci.'
   RATE TEL      '+212797114710'                               vu comme -
   RATE NOM      'zakariya daifi'                              vu comme -
@@ -280,17 +280,17 @@ Autres fausses alertes     : 0  {}
 
 ===== Bouclier v3.1 : règles + listes + NER en union, 45 messages =====
 Type      Attendu  Bon type  Masqué  Partiel  Raté
-NOM            45        45      44        1     0
+NOM            45        45      45        0     0
 CIN             7         7       7        0     0
 TEL            17        17      17        0     0
 RIB             6         6       6        0     0
 CARTE           5         5       5        0     0
 EMAIL           3         3       3        0     0
 DATE            2         2       2        0     0
-TOTAL          85        85      84        1     0
+TOTAL          85        85      85        0     0
 
 Rappel strict (bon type)  : 100%
-Rappel masquage (couvert) : 99%
+Rappel masquage (couvert) : 100%
 Précision                 : 100%   (85 prédictions)
 Fausses alertes sur pièges : 0  {}
 Autres fausses alertes     : 0  {}
