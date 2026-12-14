@@ -1,117 +1,94 @@
 """
-API du bouclier HIDEme (FastAPI).
+API de HIDEme (FastAPI) : le bouclier, l'agent, et l'interface.
 
 Routes :
-    GET  /            page de démo : un message -> texte masqué + table -> restauration
-    GET  /sante       état du service, version du bouclier, modèles NER chargés
-    POST /masquer     {"texte": "..."}                  -> {"id", "texte_masque", "table", "entites", "version"}
-    POST /agent       {"texte", "session", "ner": true|false} -> réponse de l'agent + trace complète (page : GET /)
-    GET  /bouclier    page du bouclier seul (masquer / restaurer)
-    POST /reinitialiser  banque de démo remise à zéro, sessions oubliées
-    POST /restaurer   {"texte": "...", "id": "..."}      -> {"texte"}     (ou {"texte", "table"})
+    GET  /sante          état du service (public : sert aux sondes de santé du conteneur)
+    POST /masquer        {"texte", "id"?}                 -> {"id", "texte_masque", "entites", "types", "version"}
+                         `id` continue une table existante : même donnée, même étiquette d'un message à l'autre.
+    POST /restaurer      {"texte", "id"} ou {"texte", "table"} -> {"texte"}
+    POST /agent          {"texte", "session"?, "client"?} -> réponse de l'agent + ce que le modèle externe a vu
+                         `client` = CIN du client authentifié par la banque. Il vient du système appelant
+                         (l'application bancaire), jamais du message du client. Sans lui, la personne est un
+                         visiteur : documents publics seulement (règles dans hideme/agent/acces.py).
+    GET  /regles         les règles d'accès appliquées par le code (public : ce sont des règles, pas des données)
+    GET  /metriques      compteurs d'exploitation et dernières décisions d'accès (aucune donnée personnelle)
+    GET  /               l'interface (conversation, atelier du bouclier, tableau de bord)
+  En mode démo seulement :
+    GET  /demo/clients   les clients inventés de la Banque Atlas
+    POST /reinitialiser  banque de démo remise à zéro, conversations oubliées
+    GET  /docs           documentation interactive de l'API
 
-La table de correspondance ({"[NOM_1]": "Karim Alaoui", ...}) est gardée en mémoire côté serveur,
-sous un identifiant. Le client (l'orchestrateur) ne reçoit que l'identifiant et le texte masqué, et
-rappelle /restaurer avec l'identifiant. La table est aussi renvoyée dans la réponse de /masquer pour
-la démo et le débogage ; en production, on la retire (HIDEME_RENVOYER_TABLE=0).
+Sécurité (détail dans config.py et dans le README) :
+    - clé d'API dans l'en-tête X-API-Key, comparée en temps constant ; limite de débit par appelant ;
+    - taille des messages bornée ; en-têtes de sécurité ; politique de contenu stricte pour l'interface ;
+    - en production, la table de correspondance et les vraies valeurs ne quittent jamais l'API : l'appelant
+      reçoit le texte masqué et un identifiant, et rappelle /restaurer avec cet identifiant ;
+    - en production, la couche 3 est obligatoire : sans elle le service refuse de démarrer ;
+    - le journal ne contient jamais de texte de client : des identifiants, des types, des durées.
 
-Configuration par variables d'environnement :
+Couche 3 (modèles NER locaux) :
     HIDEME_NER=1|0              charger la couche 3 (demande torch + transformers). Défaut : 1 si torch est importable.
     HIDEME_NER_MODELE           modèle Hugging Face (défaut : Davlan/xlm-roberta-base-ner-hrl)
-    HIDEME_NER_MODELE2          second modèle, en union (optionnel, ex. Oelbourki/ner-DarijaBERT-arabizi)
-    HIDEME_NER_SEUIL            seuil de confiance du NER (défaut 0.5 ; plus bas = plus de rappel)
-    HIDEME_NER_CASSE=1          relance aussi le NER sur une copie du texte à la casse normalisée
-    HIDEME_RENVOYER_TABLE=1|0   renvoyer la table dans /masquer (défaut 1)
+    HIDEME_NER_MODELE2          second modèle, en union (ex. Oelbourki/ner-DarijaBERT-arabizi)
+    HIDEME_NER_SEUIL            seuil de confiance (défaut 0.5 ; le Dockerfile met 0.3)
+    HIDEME_NER_CASSE=1          ancienne expérience : relance le NER sur tout le texte en Initiales Majuscules
 
 Lancer en local (sans NER si torch manque) :
-    pip install fastapi "uvicorn[standard]"
-    uvicorn hideme.api:app --reload
-Lancer avec Docker (NER inclus) : voir Dockerfile.
+    HIDEME_MODE=demo uvicorn hideme.api:app --reload
+Lancer avec Docker (NER inclus) : voir Dockerfile et README.
 """
 
+import hashlib
+import hmac
+import json
+import logging
 import os
+import re
+import secrets
 import sys
+import threading
 import time
-import uuid
+from collections import Counter
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
-from fastapi.responses import HTMLResponse  # noqa: E402
+from fastapi import Depends, FastAPI, HTTPException, Request  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from hideme import bouclier  # noqa: E402
+from hideme import bouclier, config as configuration  # noqa: E402
+from hideme.magasin import Compteurs, LimiteDebit, Magasin  # noqa: E402
 
-VERSION_BOUCLIER = "2.2"
-app = FastAPI(title="HIDEme — bouclier de données personnelles", version="0.1")
+VERSION = "3.5"
+STATIQUE = Path(__file__).resolve().parent / "static"
+TAILLE_MAX_CORPS = 256 * 1024          # octets : aucune requête légitime n'approche cette taille
+MAX_ENTREES_TABLE = 500                # table fournie par l'appelant à /restaurer
+ECHECS_DE_CLE_PAR_MINUTE = 10          # essais de clé ratés tolérés par adresse
 
-NER = None
-MODELES_NER = []
-TABLES = {}          # id -> {"table": {...}, "t": heure de création}
-DUREE_TABLE_S = 3600
-AGENT = None         # orchestrateur LangGraph (chargé au démarrage ; modèle externe choisi par .env)
-AGENT_ERREUR = None
-SESSIONS = {}        # id -> {"etat": {...}, "t": ...}  conversations de l'agent (historique masqué + table)
+journal = logging.getLogger("hideme")
+audit = logging.getLogger("hideme.audit")
+if not journal.handlers:
+    _sortie = logging.StreamHandler()
+    _sortie.setFormatter(logging.Formatter("%(message)s"))
+    journal.addHandler(_sortie)
+    journal.setLevel(logging.INFO)
+    journal.propagate = False
 
-
-def _charger_ner():
-    global NER, MODELES_NER, VERSION_BOUCLIER
-    voulu = os.environ.get("HIDEME_NER")
-    if voulu is None:
-        try:
-            import torch  # noqa: F401
-            voulu = "1"
-        except ImportError:
-            voulu = "0"
-    if voulu != "1":
-        return
-    from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
-    seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
-    noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
-    if os.environ.get("HIDEME_NER_MODELE2"):
-        noms.append(os.environ["HIDEME_NER_MODELE2"])
-    detecteurs = []
-    for nom in noms:
-        d = DetecteurNER(nom, seuil=seuil, casse=os.environ.get("HIDEME_NER_CASSE", "0") == "1")
-        print(f"[HIDEme] couche 3 chargée : {nom} en {d.temps_chargement:.1f} s", flush=True)
-        detecteurs.append(d)
-    NER = detecteurs if len(detecteurs) > 1 else detecteurs[0]
-    MODELES_NER = noms
-    VERSION_BOUCLIER = "3.2 (union + post-traitement)" if len(noms) > 1 else "3.2 (un modèle + post-traitement)"
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+       "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
-AGENT_SANS_NER = None   # même modèle, même outils, bouclier sans couche 3 : pour montrer la différence en direct
-RAG = None
-
-
-def _charger_agent():
-    global AGENT, AGENT_SANS_NER, AGENT_ERREUR, RAG
-    from hideme.agent.orchestrateur import Agent
-    from hideme.agent.llm import charger_llm, LLMFaux, decrire_llm
-    from hideme.agent import rag
-    try:
-        llm = charger_llm()
-    except Exception as e:  # clé absente, bibliothèque manquante, etc. : on garde une démo qui tourne
-        AGENT_ERREUR = str(e)
-        llm = LLMFaux()
-    AGENT = Agent(llm=llm, ner=NER)
-    AGENT_SANS_NER = Agent(llm=llm, ner=None) if NER is not None else AGENT
-    RAG = rag.base()
-    print(f"[HIDEme] base documentaire : {len(RAG.passages)} passages, {RAG.backend}", flush=True)
-    print(f"[HIDEme] agent prêt, modèle externe : {decrire_llm(llm)}"
-          + (f"  (repli hors ligne : {AGENT_ERREUR})" if AGENT_ERREUR else ""), flush=True)
-
-
-@app.on_event("startup")
-def demarrage():
-    _charger_ner()
-    _charger_agent()
-
-
+# ---------------------------------------------------------------------------------------------------
+# Corps des requêtes
+# ---------------------------------------------------------------------------------------------------
 class Message(BaseModel):
     texte: str
+    id: str | None = None
 
 
 class Restauration(BaseModel):
@@ -123,110 +100,408 @@ class Restauration(BaseModel):
 class MessageAgent(BaseModel):
     texte: str
     session: str | None = None
-    ner: bool | None = None   # False = bouclier sans couche 3 (pour la comparaison en direct) ; None = avec
+    client: str | None = None   # CIN du client authentifié par la banque (fourni par le système appelant)
+    ner: bool | None = None     # démo seulement : False = bouclier sans couche 3, pour voir la différence
 
 
-def _nettoyer_tables():
-    limite = time.time() - DUREE_TABLE_S
-    for k in [k for k, v in TABLES.items() if v["t"] < limite]:
-        del TABLES[k]
+# ---------------------------------------------------------------------------------------------------
+# État du service
+# ---------------------------------------------------------------------------------------------------
+class Service:
+    """Tout ce que l'API garde en mémoire. Un objet par application : les tests en créent plusieurs sans se gêner."""
+
+    def __init__(self, cfg):
+        self.config = cfg
+        self.ner = None
+        self.modeles_ner = []
+        self.agent = None
+        self.agent_sans_ner = None
+        self.agent_erreur = None
+        self.rag = None
+        self.pret = False
+        self.tables = Magasin(cfg.duree_session_s, cfg.max_sessions)      # id -> table de correspondance
+        self.sessions = Magasin(cfg.duree_session_s, cfg.max_sessions)    # id -> {"etat", "client", "verrou"}
+        self.debit = LimiteDebit(cfg.limite_par_minute)
+        self.echecs = LimiteDebit(ECHECS_DE_CLE_PAR_MINUTE)
+        self.compteurs = Compteurs()
+
+    @property
+    def version(self):
+        if self.ner is None:
+            return f"{VERSION} sans couche 3"
+        return f"{VERSION} ({'union de deux modèles' if len(self.modeles_ner) > 1 else 'un modèle'} + post-traitement)"
+
+    def charger_ner(self):
+        voulu = os.environ.get("HIDEME_NER")
+        if voulu is None:
+            try:
+                import torch  # noqa: F401
+                voulu = "1"
+            except ImportError:
+                voulu = "0"
+        if voulu != "1":
+            return
+        from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
+        seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
+        noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
+        if os.environ.get("HIDEME_NER_MODELE2"):
+            noms.append(os.environ["HIDEME_NER_MODELE2"])
+        detecteurs = []
+        for nom in noms:
+            d = DetecteurNER(nom, seuil=seuil, casse=os.environ.get("HIDEME_NER_CASSE", "0") == "1")
+            journal.info(f"[HIDEme] couche 3 chargée : {nom} en {d.temps_chargement:.1f} s")
+            detecteurs.append(d)
+        self.ner = detecteurs if len(detecteurs) > 1 else detecteurs[0]
+        self.modeles_ner = noms
+
+    def charger_agent(self):
+        from hideme.agent import rag
+        from hideme.agent.llm import LLMFaux, charger_llm, decrire_llm
+        from hideme.agent.orchestrateur import Agent
+        cfg = self.config
+        try:
+            llm = charger_llm(delai_s=cfg.delai_modele_s)
+        except Exception as e:   # clé absente, bibliothèque manquante…
+            self.agent_erreur = str(e)
+            llm = LLMFaux() if cfg.demo else None   # en démo, un automate hors ligne prend le relais ; pas en production
+        if llm is not None:
+            self.agent = Agent(llm=llm, ner=self.ner, filet=cfg.filet)
+            self.agent_sans_ner = Agent(llm=llm, ner=None, filet=cfg.filet) if self.ner is not None else self.agent
+            journal.info(f"[HIDEme] agent prêt, modèle externe : {decrire_llm(llm)}"
+                         + (f"  (repli hors ligne : {self.agent_erreur})" if self.agent_erreur else ""))
+        else:
+            journal.warning(f"[HIDEme] agent désactivé ({self.agent_erreur}). /masquer et /restaurer restent disponibles.")
+        self.rag = rag.base()
+        journal.info(f"[HIDEme] base documentaire : {len(self.rag.passages)} passages, {self.rag.backend}")
+
+    def demarrer(self):
+        cfg = self.config
+        journal.info(f"[HIDEme] mode {cfg.mode}, bouclier v{VERSION}, filet {'actif' if cfg.filet else 'inactif'}")
+        if cfg.cle_generee:
+            journal.warning("[HIDEme] HIDEME_API_KEY n'est pas définie : clé temporaire pour cette exécution :\n"
+                            f"[HIDEme]     {cfg.cle_api}\n"
+                            "[HIDEme] Mets ta propre clé dans HIDEME_API_KEY, ou lance avec HIDEME_MODE=demo pour une démonstration.")
+        if cfg.demo:
+            journal.warning("[HIDEme] MODE DÉMO : la table et les vraies valeurs sont visibles dans l'interface. "
+                            "Ne jamais exposer ce mode sur un réseau.")
+        self.charger_ner()
+        if self.ner is None and not cfg.autoriser_sans_ner:
+            raise RuntimeError(
+                "La couche 3 (NER) n'est pas chargée : sans elle, 4 noms inconnus sur 5 sortent en clair (mesuré sur "
+                "data/jeu_test_noms_inconnus_45.jsonl). Le service refuse de démarrer en production dans cet état. "
+                "Lance l'image Docker (qui contient les modèles), ou HIDEME_MODE=demo, ou HIDEME_AUTORISER_SANS_NER=1 "
+                "si tu acceptes ce risque.")
+        if self.ner is None:
+            journal.warning("[HIDEme] ATTENTION : couche 3 absente, protection dégradée (noms inconnus non masqués).")
+        self.charger_agent()
+        self.pret = True
 
 
-@app.get("/sante")
-def sante():
-    from hideme.agent.llm import decrire_llm
-    return {"ok": True, "version_bouclier": VERSION_BOUCLIER, "ner": NER is not None,
-            "modeles_ner": MODELES_NER, "tables_en_memoire": len(TABLES),
-            "agent": decrire_llm(AGENT.llm) if AGENT else None, "agent_erreur": AGENT_ERREUR,
-            "rag": {"passages": len(RAG.passages), "backend": RAG.backend} if RAG else None,
-            "sessions_en_memoire": len(SESSIONS)}
+def _service(request: Request) -> Service:
+    return request.app.state.hideme
 
 
-@app.post("/agent")
-def agent(m: MessageAgent):
-    """Un tour de conversation avec l'agent : bouclier -> modèle externe -> passerelle d'outils -> bouclier.
-    `session` permet de continuer la même conversation (même table, même historique masqué)."""
-    if not m.texte.strip():
+def _adresse(request):
+    return request.client.host if request.client else "inconnu"
+
+
+def garde(request: Request):
+    """Contrôle d'entrée de toutes les routes de travail : clé d'API, puis limite de débit."""
+    svc = _service(request)
+    cfg = svc.config
+    appelant = _adresse(request)
+    if cfg.cle_api:
+        fournie = request.headers.get("x-api-key") or ""
+        if not fournie and request.headers.get("authorization", "").lower().startswith("bearer "):
+            fournie = request.headers["authorization"][7:].strip()
+        if not fournie or not hmac.compare_digest(fournie.encode(), cfg.cle_api.encode()):
+            svc.compteurs.refuser("cle")
+            attente = svc.echecs.permettre(appelant)
+            if attente:
+                raise HTTPException(429, "trop d'essais de clé, réessaie plus tard", headers={"Retry-After": str(attente)})
+            raise HTTPException(401, "clé d'API absente ou incorrecte (en-tête X-API-Key)")
+        appelant = "cle:" + hashlib.sha256(fournie.encode()).hexdigest()[:12]
+    attente = svc.debit.permettre(appelant)
+    if attente:
+        svc.compteurs.refuser("debit")
+        raise HTTPException(429, f"trop de requêtes, réessaie dans {attente} s", headers={"Retry-After": str(attente)})
+    if not svc.pret:
+        raise HTTPException(503, "service en cours de démarrage")
+    return svc
+
+
+def demo_seulement(svc: Service = Depends(garde)):
+    if not svc.config.demo:
+        raise HTTPException(404, "route réservée au mode démo")
+    return svc
+
+
+def _verifier_texte(svc, texte):
+    if not texte or not texte.strip():
         raise HTTPException(400, "texte vide")
-    if AGENT is None:
-        raise HTTPException(503, "agent non chargé")
-    limite = time.time() - DUREE_TABLE_S
-    for k in [k for k, v in SESSIONS.items() if v["t"] < limite]:
-        del SESSIONS[k]
-    etat = SESSIONS[m.session]["etat"] if m.session and m.session in SESSIONS else None
-    ident = m.session if etat is not None else uuid.uuid4().hex[:12]
-    agent_choisi = AGENT_SANS_NER if m.ner is False else AGENT
-    t0 = time.time()
-    try:
-        r = agent_choisi.repondre(m.texte, etat=etat)
-    except Exception as e:
-        raise HTTPException(502, f"le modèle externe a échoué : {e}")
-    SESSIONS[ident] = {"etat": r["etat"], "t": time.time()}
-    fuites = agent_choisi.fuites_vers_modele(r)
-    reponse = {"session": ident, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
-               "reponse_masquee": r["reponse_masquee"], "trace": r["trace"], "modele": r["modele"],
-               "couche3": agent_choisi is AGENT and NER is not None,
-               "fuites_vers_modele": fuites, "ms": round((time.time() - t0) * 1000)}
-    if os.environ.get("HIDEME_RENVOYER_TABLE", "1") == "1":
-        reponse["table"] = r["table"]
-    return reponse
+    if len(texte) > svc.config.max_caracteres:
+        svc.compteurs.refuser("taille")
+        raise HTTPException(413, f"texte trop long : {len(texte)} caractères, maximum {svc.config.max_caracteres}")
 
 
-@app.post("/masquer")
-def masquer(m: Message):
-    if not m.texte.strip():
-        raise HTTPException(400, "texte vide")
-    t0 = time.time()
-    entites = bouclier.detecter(m.texte, NER)
-    texte_masque, table = bouclier.masquer_avec(m.texte, entites)
-    ident = uuid.uuid4().hex[:12]
-    _nettoyer_tables()
-    TABLES[ident] = {"table": table, "t": time.time()}
-    reponse = {
-        "id": ident,
-        "texte_masque": texte_masque,
-        "entites": [{"type": e["type"], "debut": e["debut"], "fin": e["fin"]} for e in entites],
-        "version": VERSION_BOUCLIER,
-        "ms": round((time.time() - t0) * 1000),
-    }
-    if os.environ.get("HIDEME_RENVOYER_TABLE", "1") == "1":
-        reponse["table"] = table
-    return reponse
+def _types(table_ou_etiquettes):
+    return dict(Counter(k[1:k.rindex("_")] for k in table_ou_etiquettes))
 
 
-@app.post("/restaurer")
-def restaurer(r: Restauration):
-    if r.table is not None:
-        table = r.table
-    elif r.id and r.id in TABLES:
-        table = TABLES[r.id]["table"]
-    else:
-        raise HTTPException(404, "identifiant inconnu ou expiré ; fournis `id` ou `table`")
-    return {"texte": bouclier.restaurer(r.texte, table)}
+def _empreinte(ident):
+    """Identifiant de session raccourci et haché pour le journal : on peut suivre une conversation sans pouvoir la reprendre."""
+    return hashlib.sha256((ident or "").encode()).hexdigest()[:10]
 
 
-@app.post("/reinitialiser")
-def reinitialiser():
-    """Remet la banque de démonstration à son état de départ (cartes actives, aucun ticket) et oublie les sessions."""
-    from hideme.agent import outils
-    outils.reinitialiser()
-    SESSIONS.clear()
-    return {"ok": True}
+def _auditer(route, **champs):
+    ligne = {"t": datetime.now(timezone.utc).isoformat(timespec="seconds"), "route": route}
+    ligne.update(champs)
+    audit.info(json.dumps(ligne, ensure_ascii=False))
 
 
-STATIQUE = Path(__file__).resolve().parent / "static"
+def _trace_publique(trace):
+    """La trace sans aucune vraie valeur : seulement ce que le modèle externe a vu. C'est celle de la production."""
+    out = []
+    for t in trace:
+        e = t["etape"]
+        if e == "bouclier_entree":
+            out.append({"etape": e, "texte_masque": t["texte_masque"], "role": t.get("role"), "tour": t.get("tour"),
+                        "etiquettes_retirees": t.get("etiquettes_retirees", 0),
+                        "outils_proposes": t.get("outils_proposes", [])})
+        elif e == "modele":
+            out.append({"etape": e, "appels": t["appels"], "texte": t["texte"], "expirees": t.get("expirees", 0)})
+        elif e == "passerelle":
+            p = {"etape": e, "outil": t["outil"], "args_masques": t["args_masques"],
+                 "resultat_masque": t["resultat_masque"], "refus": t.get("refus", False),
+                 "regle": t.get("regle"), "motif": t.get("motif"), "niveau": t.get("niveau")}
+            if t.get("rag"):
+                p["rag"] = [{"source": r["source"], "section": r["section"], "score": r["score"]} for r in t["rag"]]
+            out.append(p)
+        elif e == "bouclier_sortie":
+            out.append({"etape": e, "reponse_masquee": t["reponse_masquee"], "role": t.get("role"),
+                        "restitution": t.get("restitution", [])})
+        else:
+            out.append(t)
+    return out
 
 
-@app.get("/", response_class=HTMLResponse)
-def accueil():
-    return (STATIQUE / "index.html").read_text(encoding="utf-8")
+# ---------------------------------------------------------------------------------------------------
+# Application
+# ---------------------------------------------------------------------------------------------------
+def creer_app(cfg=None):
+    cfg = cfg or configuration.charger()
+    svc = Service(cfg)
+
+    @asynccontextmanager
+    async def vie(app):
+        svc.demarrer()
+        yield
+
+    app = FastAPI(title="HIDEme — bouclier de données personnelles", version=VERSION, lifespan=vie,
+                  docs_url="/docs" if cfg.demo else None, redoc_url=None,
+                  openapi_url="/openapi.json" if cfg.demo else None)
+    app.state.hideme = svc
+
+    if cfg.origines:
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=cfg.origines, allow_methods=["GET", "POST"],
+                           allow_headers=["Content-Type", "X-API-Key", "Authorization"])
+
+    @app.middleware("http")
+    async def enveloppe(request: Request, suite):
+        ident = secrets.token_hex(6)
+        taille = request.headers.get("content-length", "")
+        if taille.isdigit() and int(taille) > TAILLE_MAX_CORPS:
+            svc.compteurs.refuser("taille")
+            return JSONResponse({"detail": "requête trop volumineuse"}, status_code=413)
+        try:
+            reponse = await suite(request)
+        except Exception as e:  # jamais de trace d'erreur ni de texte de client vers l'appelant
+            svc.compteurs.erreur()
+            journal.error(f"[HIDEme] erreur interne {ident} sur {request.url.path} : {type(e).__name__}")
+            return JSONResponse({"detail": "erreur interne", "requete": ident}, status_code=500)
+        reponse.headers["X-Request-Id"] = ident
+        reponse.headers["X-Content-Type-Options"] = "nosniff"
+        reponse.headers["X-Frame-Options"] = "DENY"
+        reponse.headers["Referrer-Policy"] = "no-referrer"
+        reponse.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if not request.url.path.startswith(("/docs", "/openapi.json")):
+            reponse.headers["Content-Security-Policy"] = CSP
+        if not request.url.path.startswith("/static/"):
+            reponse.headers["Cache-Control"] = "no-store"
+        return reponse
+
+    # -- état ---------------------------------------------------------------------------------------
+
+    @app.get("/sante")
+    def sante():
+        """Public : ne contient aucun secret ni aucune donnée de client."""
+        from hideme.agent.llm import decrire_llm
+        return JSONResponse({
+            "ok": True, "pret": svc.pret, "mode": cfg.mode, "version_bouclier": svc.version,
+            "ner": svc.ner is not None, "modeles_ner": svc.modeles_ner,
+            "protection": "complète" if svc.ner is not None else "dégradée",
+            "filet": cfg.filet, "cle_requise": bool(cfg.cle_api), "identite_exigee": True,
+            "table_visible": cfg.renvoyer_table,
+            "agent": decrire_llm(svc.agent.llm) if svc.agent else None,
+            "agent_repli": bool(svc.agent_erreur) and svc.agent is not None,
+            "rag": {"passages": len(svc.rag.passages), "backend": svc.rag.backend} if svc.rag else None,
+            "limites": {"max_caracteres": cfg.max_caracteres, "par_minute": cfg.limite_par_minute},
+            "types": list(TYPES_CONNUS),
+        }, status_code=200 if svc.pret else 503)
+
+    @app.get("/regles")
+    def regles_acces():
+        """Public : les règles d'accès telles que le code les applique. L'interface les affiche sans les recopier."""
+        from hideme.agent import acces
+        return acces.matrice()
+
+    @app.get("/metriques")
+    def metriques(svc: Service = Depends(garde)):
+        r = svc.compteurs.resume()
+        r["tables_en_memoire"] = len(svc.tables)
+        r["sessions_en_memoire"] = len(svc.sessions)
+        return r
+
+    # -- bouclier -----------------------------------------------------------------------------------
+
+    @app.post("/masquer")
+    def masquer(m: Message, svc: Service = Depends(garde)):
+        _verifier_texte(svc, m.texte)
+        t0 = time.time()
+        if m.id:
+            table = svc.tables.lire(m.id)
+            if table is None:
+                raise HTTPException(404, "identifiant inconnu ou expiré")
+            table = dict(table)
+        else:
+            table = {}
+        texte_masque, entites = bouclier.masquer_detail(m.texte, table, svc.ner, filet=cfg.filet)
+        ident = m.id or secrets.token_urlsafe(18)
+        svc.tables.ecrire(ident, table)
+        ms = round((time.time() - t0) * 1000)
+        svc.compteurs.compter("/masquer", ms, entites=[e["type"] for e in entites])
+        _auditer("/masquer", table=_empreinte(ident), ms=ms, masque=dict(Counter(e["type"] for e in entites)))
+        reponse = {"id": ident, "texte_masque": texte_masque, "entites": entites,
+                   "types": dict(Counter(e["type"] for e in entites)), "version": svc.version, "ms": ms}
+        if cfg.renvoyer_table:
+            reponse["table"] = table
+        return reponse
+
+    @app.post("/restaurer")
+    def restaurer(r: Restauration, svc: Service = Depends(garde)):
+        if len(r.texte) > 4 * cfg.max_caracteres:
+            raise HTTPException(413, "texte trop long")
+        if r.table is not None:
+            if len(r.table) > MAX_ENTREES_TABLE:
+                raise HTTPException(413, "table trop grande")
+            table = r.table
+        elif r.id and (table := svc.tables.lire(r.id)) is not None:
+            pass
+        else:
+            raise HTTPException(404, "identifiant inconnu ou expiré ; fournis `id` ou `table`")
+        svc.compteurs.compter("/restaurer")
+        return {"texte": bouclier.restaurer(r.texte, table)}
+
+    # -- agent --------------------------------------------------------------------------------------
+
+    @app.post("/agent")
+    def agent(m: MessageAgent, svc: Service = Depends(garde)):
+        """Un tour de conversation : bouclier -> modèle externe -> passerelle d'outils -> bouclier.
+        `session` continue la même conversation (même table, même historique masqué)."""
+        _verifier_texte(svc, m.texte)
+        if svc.agent is None:
+            raise HTTPException(503, "agent non configuré : aucun modèle externe (voir LLM_FOURNISSEUR)")
+        client = "".join(c for c in (m.client or "") if c.isalnum()).upper()[:16] or None
+        entree = svc.sessions.lire(m.session) if m.session else None
+        if entree is not None and entree["client"] != client:
+            svc.compteurs.refuser("acces")
+            raise HTTPException(403, "cette conversation appartient à un autre client")
+        ident = m.session if entree is not None else secrets.token_urlsafe(18)
+        if entree is None:
+            entree = {"etat": None, "client": client, "verrou": threading.Lock()}
+        choisi = svc.agent_sans_ner if (cfg.demo and m.ner is False) else svc.agent
+        t0 = time.time()
+        with entree["verrou"]:   # deux messages de la même conversation ne se croisent pas
+            try:
+                r = choisi.repondre(m.texte, etat=entree["etat"], client_cin=client)
+            except Exception as e:
+                svc.compteurs.erreur()
+                journal.error(f"[HIDEme] modèle externe en échec : {type(e).__name__}")
+                detail = f"le modèle externe a échoué : {e}" if cfg.demo else "le modèle externe est indisponible, réessaie"
+                raise HTTPException(502, detail)
+            entree["etat"] = r["etat"]
+        svc.sessions.ecrire(ident, entree)
+        # Vérification à chaque tour : aucune valeur de la table ne doit être lisible dans ce que le modèle a vu.
+        # En démo, on vérifie aussi les valeurs que la banque inventée connaît (vérité terrain).
+        fuites = choisi.fuites_vers_modele(r, valeurs_connues=None if cfg.demo else [])
+        ms = round((time.time() - t0) * 1000)
+        passerelles = [t for t in r["trace"] if t["etape"] == "passerelle"]
+        corrections = sum(t.get("corrections", 0) for t in r["trace"] if t["etape"] == "verrou")
+        nouvelles = [e[1:e.rindex("_")] for e in set(re.findall(r"\[[A-Z]+_\d+\]", r["texte_masque"]))]
+        svc.compteurs.compter("/agent", ms, entites=nouvelles, outils=[t["outil"] for t in passerelles],
+                              fuites=len(fuites), corrections=corrections)
+        refus = sum(1 for t in passerelles if t.get("refus"))
+        if refus:
+            svc.compteurs.refuser("acces")
+        # Journal des décisions d'accès : rôle, outil ou type de donnée, règle. Jamais une valeur.
+        non_rendues = [d for d in r["restitution"] if not d["rendue"]]
+        for t in passerelles:
+            svc.compteurs.decider(_empreinte(ident), r["role"], t["outil"], not t.get("refus"), t.get("regle"), t.get("motif"))
+        for d in non_rendues:
+            svc.compteurs.decider(_empreinte(ident), r["role"], "réponse : " + d["type"], False, d["regle"], d["motif"])
+        if non_rendues:
+            svc.compteurs.refuser("restitution")
+        _auditer("/agent", session=_empreinte(ident), ms=ms, masque=_types(r["table"]),
+                 outils=[t["outil"] for t in passerelles], refus_acces=refus, fuites=len(fuites),
+                 non_rendues=dict(Counter(d["type"] for d in non_rendues)),
+                 couche3=choisi.ner is not None, role=r["role"])
+        if fuites:
+            journal.error(f"[HIDEme] ALERTE : {len(fuites)} valeur(s) de la table visible(s) par le modèle externe "
+                          f"(session {_empreinte(ident)})")
+        reponse = {"session": ident, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
+                   "reponse_masquee": r["reponse_masquee"], "modele": r["modele"],
+                   "couche3": choisi.ner is not None, "client_connecte": client is not None,
+                   "role": r["role"], "tour": r["tour"], "restitution": r["restitution"],
+                   "donnees_masquees": _types(r["table"]), "nb_fuites": len(fuites), "ms": ms}
+        if cfg.renvoyer_table:
+            reponse.update(table=r["table"], table_detail=r["table_detail"], trace=r["trace"], fuites_vers_modele=fuites)
+        else:
+            # Le coffre sans ses valeurs : étiquette, origine, décision. De quoi expliquer, rien à voler.
+            reponse["table_detail"] = [{k: v for k, v in ligne.items() if k != "valeur"} for ligne in r["table_detail"]]
+            reponse["trace"] = _trace_publique(r["trace"])
+        return reponse
+
+    # -- démo ---------------------------------------------------------------------------------------
+
+    @app.get("/demo/clients")
+    def clients_demo(svc: Service = Depends(demo_seulement)):
+        from hideme.agent import outils
+        return [{"cin": cin, "nom": c["nom"], "agence": c["agence"],
+                 "compte": "•••• " + c["rib"][-4:], "carte": c["cartes"][0]["type"] + " •••• " + c["cartes"][0]["fin"]}
+                for cin, c in outils.CLIENTS.items()]
+
+    @app.post("/reinitialiser")
+    def reinitialiser(svc: Service = Depends(demo_seulement)):
+        """Remet la banque de démonstration à son état de départ (cartes actives, aucun ticket) et oublie les conversations."""
+        from hideme.agent import outils
+        outils.reinitialiser()
+        svc.sessions.vider()
+        return {"ok": True}
+
+    # -- interface ----------------------------------------------------------------------------------
+
+    app.mount("/static", StaticFiles(directory=STATIQUE), name="static")
+
+    def page():
+        return FileResponse(STATIQUE / "index.html", media_type="text/html; charset=utf-8")
+
+    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces"):
+        app.add_api_route(chemin, page, methods=["GET"], include_in_schema=False)
+
+    return app
 
 
-@app.get("/agent", response_class=HTMLResponse)
-def page_agent():
-    return (STATIQUE / "index.html").read_text(encoding="utf-8")
+TYPES_CONNUS = ("NOM", "CIN", "TEL", "RIB", "IBAN", "CARTE", "CNSS", "EMAIL", "DATE", "ADRESSE", "PASSEPORT", "SECRET", "NUMERO")
 
-
-@app.get("/bouclier", response_class=HTMLResponse)
-def page_bouclier():
-    return (STATIQUE / "bouclier.html").read_text(encoding="utf-8")
+app = creer_app()

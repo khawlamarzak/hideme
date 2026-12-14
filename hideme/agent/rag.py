@@ -18,6 +18,7 @@ français). Il tourne sur CPU, dans le conteneur Docker, et ne contacte aucun se
 """
 
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -67,6 +68,7 @@ class BaseDocumentaire:
         self.modele = None
         self.vecteurs = None
         self.temps_chargement = 0.0
+        self._verrou = threading.Lock()   # le modèle d'embedding ne sert qu'une requête à la fois
         self._charger(Path(dossier))
         if embeddings:
             self._charger_embeddings()
@@ -133,7 +135,8 @@ class BaseDocumentaire:
         total = sum(poids.get(m, 0.0) for m in mots_q) or 1.0
         scores_mots = [sum(poids[m] for m in mots_q & p["mots"]) / total for p in self.passages]
         if self.modele is not None:
-            vq = self.modele.encode(["query: " + question], normalize_embeddings=True)[0]
+            with self._verrou:
+                vq = self.modele.encode(["query: " + question], normalize_embeddings=True)[0]
             cos = self.vecteurs @ vq
             # cosinus (0.7-0.9 sur e5) ramené vers 0-1, plus un bonus mots-clés pour le darija
             scores = [float((c - 0.6) / 0.3) * 0.8 + 0.2 * min(m, 1.0) for c, m in zip(cos, scores_mots)]
@@ -150,17 +153,23 @@ class BaseDocumentaire:
 
 
 _BASE = None
-DERNIERS_RESULTATS = []
+_VERROU_BASE = threading.Lock()
+_FIL = threading.local()   # derniers résultats du fil courant : deux requêtes simultanées ne se mélangent pas
 
 
 def base():
     global _BASE
-    if _BASE is None:
-        _BASE = BaseDocumentaire()
+    with _VERROU_BASE:
+        if _BASE is None:
+            _BASE = BaseDocumentaire()
     return _BASE
 
 
 def rechercher(question, k=3):
-    global DERNIERS_RESULTATS
-    DERNIERS_RESULTATS = base().chercher(question, k)
-    return DERNIERS_RESULTATS
+    _FIL.derniers = base().chercher(question, k)
+    return _FIL.derniers
+
+
+def derniers_resultats():
+    """Les passages rendus par le dernier appel à rechercher() dans ce fil (pour la trace de la démo)."""
+    return getattr(_FIL, "derniers", [])

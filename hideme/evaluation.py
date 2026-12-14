@@ -25,7 +25,7 @@ Métriques :
 import json
 from collections import defaultdict
 
-TYPES = ["NOM", "CIN", "TEL", "RIB", "IBAN", "CARTE", "CNSS", "EMAIL", "DATE", "ADRESSE"]
+TYPES = ["NOM", "CIN", "TEL", "RIB", "IBAN", "CARTE", "CNSS", "EMAIL", "DATE", "ADRESSE", "PASSEPORT", "SECRET", "NUMERO"]
 
 
 def lire_jsonl(chemin):

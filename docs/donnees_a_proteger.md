@@ -54,9 +54,9 @@ Le `n` dans l'étiquette numérote les occurrences dans un même message : `[NOM
 - **Observé sur document réel** : 1 carte comptée le 5 décembre 2026 → 2 lettres + 6 chiffres = 8 caractères. À confirmer sur 2 ou 3 autres cartes.
 - **Regex de départ** : `[A-Za-z]{1,2}[1-9][0-9]{4,6}` (adaptée de django-localflavor).
 - **Variantes** : majuscules ou minuscules (`bk123456`), espace ou tiret (`BK 123456`, `BK-123456`).
-- **Mots de contexte** : `CIN`, `cin dyali`, `carte nationale`, `la carte`, `بطاقة`, `البطاقة الوطنية`, `CNIE`.
+- **Mots de contexte** : `CIN`, `cin dyali`, `carte nationale`, `la carte`, `بطاقة`, `البطاقة الوطنية`, `CNIE`. Depuis le 14 décembre 2026, en mots entiers : `id`, `identifiant`, `bita9a`, `ta3rif` (« avec id BK123456 » sortait en clair).
 - **Exemples inventés** : `BK123456`, `J456789`, `AB98765`.
-- **Méthode** : regex + mot de contexte obligatoire. Sans contexte, `AB98765` peut être une référence de commande.
+- **Méthode** : regex + mot de contexte obligatoire. Sans contexte, `AB98765` peut être une référence de commande : il n'est pas étiqueté `[CIN_n]`, mais le filet de sécurité de l'API le masque en `[NUMERO_n]` (lettres collées aux chiffres seulement).
 - **Confiance** : Probable, renforcé par 1 observation réelle. Format repris par plusieurs bibliothèques open source (django-localflavor, zellige.js, morocco-validator). Pas de page officielle trouvée qui donne le format noir sur blanc.
 - **Source contradictoire** : Wikipédia décrit un numéro à 12 caractères (1 à 3 lettres + 6 chiffres + 2 chiffres de contrôle), sans citer de source. L'observation réelle (8 caractères) ne correspond pas. On garde le format à 8.
 - **Point ouvert** : l'IDCS (registre national de la population) est un autre numéro, à 10 chiffres, aléatoire. Ce n'est pas la CIN. Hors périmètre de la version 1.
@@ -137,6 +137,7 @@ Le `n` dans l'étiquette numérote les occurrences dans un même message : `[NOM
 - **Exemples inventés** : `12 Derb Sultan, Casablanca`, `Hay Riad, Rabat`, `résidence Al Amal imm 3 appt 7, Tanger`.
 - **Méthode** : listes (villes, quartiers connus, mots `rue/derb/hay/zanqa`) + modèle NER local. C'est le type le plus difficile.
 - **Piège** : une ville seule (`Casablanca`) n'est pas forcément personnelle. `je suis à Casablanca` n'identifie pas une personne. `sakna f 12 derb sultan casablanca` oui. On masque la ville seulement quand elle fait partie d'une adresse complète.
+- **Exception (14 décembre 2026) : l'origine et le lieu de naissance.** `bnt asfi`, `weld casa`, `originaire de Safi`, `née à Fès`, `mzyouda f tanja`, `من مواليد وجدة` : la ville est rattachée à la personne, c'est le lieu de naissance d'une carte d'identité. Seule la ville est masquée, le mot qui l'annonce reste. `men`, `de`, `à` seuls ne suffisent pas (`jit men asfi`, `virement de Casablanca` restent lisibles). Limite : la ville doit être dans la liste.
 
 ---
 

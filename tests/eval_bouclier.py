@@ -9,6 +9,7 @@ Usage :
     python tests/eval_bouclier.py --ner Oelbourki/ner-DarijaBERT-arabizi
     python tests/eval_bouclier.py --ner Davlan/xlm-roberta-base-ner-hrl Oelbourki/ner-DarijaBERT-arabizi --seuil 0.3   # v3.1 union
     python tests/eval_bouclier.py --ner --casse                 # XLM-R seul, texte d'origine + copie à la casse normalisée
+    python tests/eval_bouclier.py --filet                       # + filet de sécurité : les références (contrat, virement) sont masquées aussi
 """
 
 import argparse
@@ -24,10 +25,11 @@ from hideme.detecteurs import listes  # noqa: E402
 
 
 NER = None
+FILET = False
 
 
 def det_bouclier(texte):
-    return [{"debut": e["debut"], "fin": e["fin"], "type": e["type"]} for e in bouclier.detecter(texte, NER)]
+    return [{"debut": e["debut"], "fin": e["fin"], "type": e["type"]} for e in bouclier.detecter(texte, NER, FILET)]
 
 
 def det_listes_seules(texte):
@@ -43,7 +45,12 @@ if __name__ == "__main__":
                     help="ajoute la couche 3 ; sans valeur = modèle par défaut ; un nom = ce modèle ; deux noms = union")
     ap.add_argument("--seuil", type=float, default=0.5, help="seuil de confiance du NER")
     ap.add_argument("--casse", action="store_true", help="relance aussi le NER sur le texte à la casse normalisée")
+    ap.add_argument("--filet", action="store_true",
+                    help="ajoute le filet de sécurité (tout long numéro non reconnu devient NUMERO), comme dans l'API")
+    ap.add_argument("--rappel-min", type=float, default=None,
+                    help="code de sortie 1 si le rappel de masquage est en dessous (ex. 0.99) : sert à l'intégration continue")
     args = ap.parse_args()
+    FILET = args.filet
 
     if args.ner is not None:
         from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
@@ -54,8 +61,10 @@ if __name__ == "__main__":
             print(f"Couche 3 : {nom} (chargé en {d.temps_chargement:.1f} s, seuil {args.seuil}{', casse normalisée' if args.casse else ''})")
             modeles.append(d)
         NER = modeles if len(modeles) > 1 else modeles[0]
-    version = ("v3.1 : règles + listes + NER en union" if args.ner and len(args.ner) > 1
+    version = ("v3 : règles + listes + NER en union" if args.ner and len(args.ner) > 1
                else "v3 : règles + listes + NER" if args.ner is not None else "v2 : règles + listes")
+    if FILET:
+        version += " + filet"
 
     lignes = lire_jsonl(args.fichier)
     res = {}
@@ -67,3 +76,5 @@ if __name__ == "__main__":
         with open(args.json, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=2)
         print("\nRésumé enregistré :", args.json)
+    if args.rappel_min is not None and res["bouclier"]["rappel_masquage"] < args.rappel_min:
+        sys.exit(f"ÉCHEC : rappel de masquage {res['bouclier']['rappel_masquage']:.1%} < {args.rappel_min:.0%}")

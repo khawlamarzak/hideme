@@ -43,7 +43,7 @@ latifa najat najwa nawal nezha ghizlane ghita ikram hind 7ind hanane 7anane hana
 kawtar kaoutar kenza lamia loubna malika mina amina amal asmae asma chaimae chaima dounia douaa
 hiba ines ibtissam btissam ilham jihane karima khaoula khawla 5awla lina maha manal nour noura
 oumaima rania rim rime safae safa sanae sana souad wafae wafaa widad yasmine yassmine zahra zohra
-zhour imen hasnae hasna fadwa fadoua sabrina salwa salima rajae rajaa
+zhour imen hasnae hasna fadwa fadoua sabrina salwa salima rajae rajaa kamilia kamelia camelia camilia kamilya
 """.split()
 
 PRENOMS_COMPOSES = ["fatima zahra", "fatima-zahra", "fatima ezzahra", "fatima ezahra", "fati zahra",
@@ -103,7 +103,8 @@ TITRES = {"m", "mr", "mme", "mlle", "monsieur", "madame", "mademoiselle", "si", 
           "sidi", "dr", "docteur", "pr", "السيد", "السيدة", "الانسة", "سي", "لالة"}
 CONTEXTE_PRENOM_SEUL = ["smit", "smiy", "ana ", "je m'appelle", "je m appelle", "moi c'est", "moi c est", "je suis",
                         "اسمي", "سميتي", "انا ", "أنا ", "prénom", "prenom", "nom", "signé", "cordialement",
-                        "donnees", "données", "client", "titulaire", "الاسم"]
+                        "donnees", "données", "client", "titulaire", "الاسم",
+                        "m3ak ", "m3akom ", "m3akoum ", "معاك "]
 # Mots qui ne sont jamais un nom de famille (pour ne pas les coller à un prénom).
 MOTS_OUTILS = set("""w o ou et de du la le les l un une des mon ma mes ton ta tes son sa ses
 dyal dyali dyalo dyalha dyalkom dyalna li had hadi hada hadik hadak f fi fl b bl l m3a 3la 3nd 3ndi
@@ -111,50 +112,51 @@ bghit bghit bgha bghina kayn kaynа makaynch ma mazal wach chno chnu chhal ch7al
 cin rib tel tele num nmra numero numéro rqm carte compte iban mail email adresse adress ana nta nti
 hna howa hiya homa je tu il elle on nous vous ils et est a à au aux pour par sur avec sans que qui
 rah ra rani raha ghadi ghir bzaf daba lbare7 lbar7 lyoum ghda salam bonjour bonsoir merci svp
-sakna saken sakn mzyoud mzyouda khoya khouti khti wldi bnti bba mama""".split())
+sakna saken sakn mzyoud mzyouda khoya khouti khti wldi bnti bba mama
+m3ak m3akom m3akoum m3aya m3ana m3ah m3aha m3ahom""".split())
 
 
 VILLES = """
-casablanca casa kazablanka الدار البيضاء الدارالبيضاء كازا كازابلانكا
+casablanca casa kazablanka dar lbida dar lbayda dar beida dar el beida الدار البيضاء الدارالبيضاء كازا كازابلانكا
 rabat rbat الرباط
 tanger tanja tangier طنجة
-marrakech marrakesh kech مراكش
+marrakech marrakesh kech mrakch mrakech marrakch merrakech marakech مراكش
 fes fès fez fas فاس
 agadir اكادير أكادير
 sale salé sla سلا
-kenitra kénitra qnitra القنيطرة
-oujda wajda وجدة
-tetouan tétouan titwan تطوان
-meknes meknès مكناس
+kenitra kénitra qnitra knitra 9nitra القنيطرة
+oujda wajda wjda وجدة
+tetouan tétouan titwan tetouane tetwan تطوان
+meknes meknès meknas mknas miknas مكناس
 el jadida jdida الجديدة
-mohammedia mohammadia المحمدية
-beni mellal بني ملال
-nador الناظور
-khouribga خريبكة
-safi اسفي آسفي
+mohammedia mohammadia mohamedia المحمدية
+beni mellal bni mellal بني ملال
+nador nadour الناظور
+khouribga khribga خريبكة
+safi asfi assfi اسفي آسفي
 settat سطات
-berrechid برشيد
-khemisset الخميسات
+berrechid berrchid برشيد
+khemisset khemissat khmisat الخميسات
 taza تازة
-essaouira الصويرة
-larache العرائش
+essaouira saouira swira الصويرة
+larache l3rayech la3rayech العرائش
 ksar el kebir القصر الكبير
-guelmim كلميم
-errachidia الرشيدية
-ouarzazate ورزازات
-laayoune العيون
+guelmim goulmim كلميم
+errachidia rachidia الرشيدية
+ouarzazate ouarzazat warzazat ورزازات
+laayoune laayoun l3youn la3youn العيون
 dakhla الداخلة
-al hoceima الحسيمة
-taroudant تارودانت
+al hoceima hoceima l7oceima alhoceima الحسيمة
+taroudant taroudannt تارودانت
 tiznit تزنيت
-temara تمارة
+temara témara tmara تمارة
 bouskoura بوسكورة
 dar bouazza دار بوعزة
 ben guerir بن جرير
 youssoufia اليوسفية
 sidi slimane سيدي سليمان
 sidi kacem سيدي قاسم
-chefchaouen شفشاون
+chefchaouen chaouen chawen شفشاون
 ifrane إفران افران
 berkane بركان
 nouaceur النواصر
@@ -163,7 +165,39 @@ skhirat الصخيرات
 bouznika بوزنيقة
 benslimane بن سليمان
 azilal أزيلال ازيلال
-fquih ben salah الفقيه بن صالح
+fquih ben salah fkih ben salah الفقيه بن صالح
+fnideq الفنيدق
+martil مرتيل
+mdiq m'diq المضيق
+asilah assilah أصيلة اصيلة
+azrou أزرو ازرو
+khenifra khénifra khnifra خنيفرة
+midelt ميدلت
+sefrou صفرو
+taourirt تاوريرت
+guercif جرسيف
+ouezzane ouazzane wazzan وزان
+zagora زاكورة
+tinghir تنغير
+inezgane إنزكان انزكان
+ait melloul أيت ملول ايت ملول
+azemmour أزمور ازمور
+erfoud أرفود ارفود
+boujdour بوجدور
+smara السمارة
+tarfaya طرفاية
+jerada جرادة
+figuig فجيج
+tiflet تيفلت
+taounate تاونات
+demnate دمنات
+chichaoua شيشاوة
+tan tan tantan طانطان
+sidi ifni سيدي إفني سيدي افني
+sidi bennour سيدي بنور
+oued zem وادي زم
+el hajeb الحاجب
+kelaa des sraghna kelaa sraghna قلعة السراغنة
 """.strip().split("\n")
 
 QUARTIERS = """
@@ -304,6 +338,9 @@ _MULTI = ["el jadida", "beni mellal", "ksar el kebir", "al hoceima", "dar bouazz
           "sidi youssef ben ali", "ancienne medina", "ancienne médina", "ville nouvelle",
           "beni makada", "moulay rachid", "sidi othmane", "ben msik", "el fida", "mers sultan",
           "derb ghallef", "derb omar", "al qods", "hay inara", "al amal",
+          "dar lbida", "dar lbayda", "dar beida", "dar el beida", "bni mellal", "fkih ben salah", "ait melloul", "tan tan",
+          "sidi ifni", "sidi bennour", "oued zem", "el hajeb", "kelaa des sraghna", "kelaa sraghna",
+          "أيت ملول", "ايت ملول", "سيدي إفني", "سيدي افني", "سيدي بنور", "وادي زم", "قلعة السراغنة",
           "الدار البيضاء", "بني ملال", "القصر الكبير", "دار بوعزة", "بن جرير", "سيدي سليمان",
           "سيدي قاسم", "بن سليمان", "الفقيه بن صالح", "حي الرياض", "حي السلام", "درب السلطان",
           "عين السبع", "الحي المحمدي", "سيدي البرنوصي", "الحي الحسني", "يعقوب المنصور", "روش نوار",
@@ -341,9 +378,17 @@ RE_ADR_VILLE = re.compile(
 RE_ADR_QUARTIER = re.compile(
     rf"(?:(?<!\d)\d{{1,4}}\s*,?\s*)?(?<![^\W\d_])(?:{MOTS_ADR_RE})\.?\b{_CORPS}(?<![^\W\d_])(?:{QUARTIERS_RE})(?![^\W\d_])",
     re.IGNORECASE)
+# Le corps s'arrête à une ponctuation forte, « : » et parenthèses compris, et toujours sur un mot entier. Avant le
+# 13 décembre 2026, « 45 boulevard Bir Anzarane : responsable Mme Salma Idrissi » était pris jusqu'à « Salma Id »
+# (40 caractères tout rond), ce qui masquait une fonction et coupait un nom en deux.
 RE_ADR_NUMERO = re.compile(
-    rf"(?<!\d)\d{{1,4}}\s+(?:rue|zanqa|zanqat|zenqa|derb|avenue|av|bd|boulevard|lot|درب|زنقة|شارع)\b[^.,;!?\n]{{0,40}}",
+    rf"(?<!\d)\d{{1,4}}\s+(?:rue|zanqa|zanqat|zenqa|derb|avenue|av|bd|boulevard|lot|درب|زنقة|شارع)\b[^.,;:!?\n()]{{0,40}}(?![^\W_])",
     re.IGNORECASE)
+# Mots qui ne font jamais partie d'une adresse : la suite de la phrase commence là.
+_FIN_ADRESSE = re.compile(
+    r"\s+(?:merci|svp|stp|3afak|3afakom|responsable|directeur|directrice|tel|tél|téléphone|telephone|gsm|portable|"
+    r"3ayto|3ayet|appelez|contactez|bghit|brit|wach|chno|daba|w\s+bghit|et\s+je|je\s+veux|je\s+voudrais|mon\s+|ma\s+|mes\s+)"
+    r"(?![^\W_])", re.IGNORECASE)
 RE_QUARTIER_VILLE = re.compile(
     rf"(?<![^\W\d_])(?:{QUARTIERS_RE})[ ,،\-]+(?:{VILLES_RE})(?![^\W\d_])", re.IGNORECASE)
 
@@ -366,6 +411,7 @@ CUES_RESIDENCE = ["sakna", "saken", "sakn", "sakin", "sakna f", "kanskon", "kans
 RE_CUE_RESIDENCE = re.compile(
     r"(?<![^\W\d_])(?:" + "|".join(re.escape(c) for c in sorted(CUES_RESIDENCE, key=len, reverse=True))
     + r")\b\s*(?:(?:f|fi|fe|b|bi|à|a|au|en|dans|l|lla|hia|hiya|est|:|=|ديال|في|ف|هي)\s+)*", re.IGNORECASE)
+_RE_PREPOSITION_DE_LIEU = re.compile(r"(?:^|\s)(?:f|fi|fe|b|bi|à|au|في|ف)\s+$", re.IGNORECASE)
 RE_LIEU_ICI = re.compile(rf"(?:{VILLES_RE}|{QUARTIERS_RE})(?![^\W\d_])", re.IGNORECASE)
 RE_TOKEN = re.compile(r"\s*([^\W_]+)")
 _STOP_ADRESSE = None
@@ -386,6 +432,13 @@ def _stop_adresse():
         _STOP_ADRESSE = stop
     return _STOP_ADRESSE
 
+
+# Enseignes, opérateurs, organismes : ils apparaissent dans les libellés d'opérations (« Paiement carte Marjane
+# Californie ») et un modèle NER les prend parfois pour des personnes. Ce ne sont pas des données personnelles.
+ENSEIGNES = set("""marjane carrefour acima bim aswak assalam atacadao label vie glovo jumia amazon netflix spotify
+inwi orange iam maroc telecom lydec redal amendis radeema onee one cnss cnops cmi ctm oncf ram royal air tgr
+dgi anapec atlas textile societe société sarl sa ste sté paiement retrait virement salaire prelevement prélèvement
+versement depot dépôt gab tpe agence banque bank poste barid""".split())
 
 MARQUEURS_NUMERO = {"n", "no", "num", "numero", "numéro", "nr", "رقم", "appt", "apt", "etage", "étage", "bloc", "imm"}
 # Mots qui annoncent un nom de personne : ils terminent une adresse et, dans noms.py, rattachent le mot qui suit au nom.
@@ -482,6 +535,112 @@ def _adresses_apres_cue(texte):
             fin = _etendre_adresse(texte, t.start(1), precedent_adresse=True)
             if fin > t.end():
                 spans.append((debut, fin))
+        elif debut is None and _RE_PREPOSITION_DE_LIEU.search(m.group()):
+            # « sakna f tamesna », « j'habite à tit mellil » : ni ville ni quartier connu, donc pas une grande ville.
+            # Un lieu plus petit décrit mieux la personne : il est masqué. La préposition est exigée (« sakna bou7di »).
+            inconnu = _lieu_inconnu(texte, pos)
+            if inconnu:
+                spans.append(inconnu)
+    return spans
+
+
+# Origine et lieu de naissance : « bnt asfi », « weld casa », « originaire de Safi », « née à Fès », « mzyouda f tanja ».
+# Une ville seule reste lisible (« je suis à Casablanca » n'identifie personne). Rattachée à la personne par un de ces
+# mots, elle la décrit : c'est le lieu de naissance d'une carte d'identité. Ajouté le 14 décembre 2026 : dans
+# « c kamilia chrbi avec id BK123456 bnt asfi », la ville d'origine sortait en clair.
+# « men », « de », « à » seuls n'y sont pas : « virement de Casablanca », « jit men casa », « agence de Safi ».
+RE_CUE_ORIGINE = re.compile(
+    r"(?<![^\W\d_])(?:"
+    r"(?:bnt|bent|bint|weld|wld|ould|wlad|oulad|ouled|بنت|ولد|ابن|ابنة)\s+(?:(?:d|dyal|de|ديال)\s+)?"
+    r"|(?:originaires?|natif|native)\s+(?:de\s+|du\s+|d['’]\s*)"
+    r"|lieu\s+de\s+naissance\s*:?\s*"
+    r"|n[ée]e?(?:\(e\))?\s+(?:à|a|au|f|fi)\s+"
+    r"|(?:me?zyouda?|me?zyada?|tzadi?t|tzad|tzadet|tzadat|t?khla9t|khl9t)\s+(?:f|fi|fe|b|bi)\s+"
+    r"|(?:asli|aslna|aslo|aslha|l[ae]?sl\s+dyal\w*)\s+(?:men|mn|de)\s+"
+    r"|(?:مزداد|مزدادة|مزيود|مزيودة|ولدت|تزاديت|تزاد|تزادت)\s+(?:في\s+|ف\s*|ب\s*)"
+    r"|(?:من\s+)?مواليد\s+(?:مدينة\s+)?"
+    r"|(?:اصلي|أصلي|الاصل\s+ديالي|الأصل\s+ديالي)\s+من\s+"
+    r")", re.IGNORECASE)
+_RE_ENTRE_LIEUX = re.compile(r"[ ,،\-]+")
+
+# Le lieu n'a pas besoin d'être dans les listes : après « bnt », « née à », « sakna f », le mot qui suit EST un lieu,
+# sauf s'il appartient à cette petite famille fermée (la parenté, quelques expressions, les pays, les mois).
+# C'est l'inverse d'une liste de villes : on ne peut pas énumérer les lieux, on peut énumérer ce qui n'en est pas un.
+PAS_UN_LIEU = {norm(m) for m in """
+3ammi 3amti 3ami 3amm l3amm 3amma khali khalti khal lkhal khala khoya khouya khti okhti khout khouti jari jarti
+sa7bi sa7bti sahbi sahbti bba baba mama mmi yemma jeddi jedda lwalid lwalida waldiya walidiya lwalidin rajli mrati
+nass nas l7ram lhram 7ram lblad blad bladi bladna l7ouma 7ouma 7oumti houma dar ddar darna dari darhom lkra kra
+lkharij kharij lkharej blassa lblassa chi wa7ed wa7da had hadak hadik sghir sghira kbir kbira mzyan mzyana
+lmdina mdina l3roubia 3roubia lbadia badia lkhedma khedma lkhdma sbitar
+domicile maison hopital hôpital clinique etranger étranger campagne ville village pays region région coin
+cote côté coté proximite proximité face centre bord nord sud est ouest loin pres près cause partir
+maroc lmaghrib lmghrib maghrib france fransa espagne spania sbania italie italia belgique allemagne hollande canada
+janvier février fevrier mars avril mai juin juillet août aout septembre octobre novembre décembre decembre
+chhar ch7ar 3am sana nhar mois année annee
+عمي عمتي خالي خالتي خويا ختي اختي الناس البلاد بلادي الحومة الدار دار صغير صغيرة كبير كبيرة المغرب فرنسا الخارج
+عام شهر سنة""".split()}
+_RE_ORDINAL = re.compile(r"\d+(?:e|eme|ème|er|ere|ère|nd|th)?", re.IGNORECASE)
+
+
+def _mot_de_lieu(mot):
+    """Un mot inconnu peut-il être un nom de lieu ? Des lettres (un chiffre d'arabizi toléré : « l3youn »), au moins
+    3 caractères, ni mot outil, ni mot de contexte d'un autre type, ni membre de PAS_UN_LIEU."""
+    n = norm(mot)
+    lettres, chiffres = sum(c.isalpha() for c in mot), sum(c.isdigit() for c in mot)
+    if len(n) < 3 or lettres < 2 or chiffres > 2 or chiffres >= lettres or _RE_ORDINAL.fullmatch(n):
+        return False
+    formes = (n, n[1:]) if len(n) > 3 and n[0] == "l" else (n,)   # l'article darija : « l7ay », « lblassa », « lkharij »
+    return not any(f in PAS_UN_LIEU or f in _stop_adresse() or f in MOTS_ADRESSE_SET or f in TITRES_SET for f in formes)
+
+
+def _lieu_inconnu(texte, pos):
+    """Le lieu qui commence en `pos`, sans passer par les listes : des particules de lieu (« sidi », « ain », « oulad »)
+    puis un mot acceptable, puis la suite selon la grammaire des adresses. Renvoie (debut, fin) ou None."""
+    t = RE_TOKEN.match(texte, pos)
+    if not t:
+        return None
+    debut = t.start(1)
+    apres_particule = False
+    # « had » : le jour de souk des noms de bourgs (« had soualem », « had kourt »), et aussi « ce » : il ne compte
+    # que suivi d'un mot acceptable (« had lblassa », « had l7ay » ne passent pas _mot_de_lieu).
+    while norm(t.group(1)) == "had" or (norm(t.group(1)) in PARTICULES_LIEU and norm(t.group(1)) not in PAS_UN_LIEU):
+        suivant = RE_TOKEN.match(texte, t.end())
+        if not suivant or texte[t.end():suivant.start(1)].strip(" '’-") != "":
+            return None
+        t, apres_particule = suivant, True
+    n = norm(t.group(1))
+    if not _mot_de_lieu(t.group(1)):
+        return None
+    if not apres_particule and (n in PRENOMS_SET or n in NOMS_SET):
+        return None   # « bnt fatima » : une personne, laissée à la détection des noms
+    return debut, _etendre_adresse(texte, t.end(), precedent_adresse=False)
+
+
+def _origines(texte):
+    """Le lieu après un mot d'origine ou de naissance. Connu des listes (« weld derb sultan, casa ») ou non
+    (« bnt tamesna », « née à imouzzer »). Le mot qui l'annonce reste en clair, comme « sakna f ». Renvoie des (debut, fin)."""
+    spans = []
+    for m in RE_CUE_ORIGINE.finditer(texte):
+        lieu = RE_LIEU_ICI.match(texte, m.end())
+        if lieu:
+            fin = lieu.end()
+            while True:
+                suite = _RE_ENTRE_LIEUX.match(texte, fin)
+                autre = RE_LIEU_ICI.match(texte, suite.end()) if suite else None
+                if not autre:
+                    break
+                fin = autre.end()
+            spans.append((lieu.start(), fin))
+            continue
+        t = RE_TOKEN.match(texte, m.end())
+        if t and norm(t.group(1)) in DESIGNATEURS:      # « weld derb lfouqara » : le désignateur annonce le lieu
+            fin = _etendre_adresse(texte, t.start(1), precedent_adresse=True)
+            if fin > t.end():
+                spans.append((t.start(1), fin))
+            continue
+        inconnu = _lieu_inconnu(texte, m.end())
+        if inconnu:
+            spans.append(inconnu)
     return spans
 
 
@@ -491,15 +650,20 @@ def _adresses_voie_numero(texte):
 
 
 def detecter_adresses(texte, reserve):
-    """Quatre motifs d'adresse, plus la résidence après un mot comme « sakna f ». Quand deux motifs se chevauchent, on garde l'union : « 5 rue 189 n 43 casa jamila »
+    """Quatre motifs d'adresse, plus la résidence après un mot comme « sakna f » et l'origine après « bnt », « né à ». Quand deux motifs se chevauchent, on garde l'union : « 5 rue 189 n 43 casa jamila »
     est vu jusqu'à « casa » par le motif ville, et jusqu'à « jamila » par le motif numéro+rue. Avant, le premier
     motif réservait la zone et le second était jeté : « jamila » restait en clair (constaté le 13 décembre 2026)."""
     spans = []
     for regex in (RE_ADR_VILLE, RE_ADR_QUARTIER, RE_ADR_NUMERO, RE_QUARTIER_VILLE):
         for m in regex.finditer(texte):
-            if _libre(reserve, m.start(), m.end()):
-                spans.append([m.start(), m.end()])
-    for d, f in _adresses_apres_cue(texte) + _adresses_voie_numero(texte):
+            fin = m.end()
+            if regex is RE_ADR_NUMERO:   # ce motif avance à l'aveugle : on le coupe au premier mot qui n'est pas d'une adresse
+                coupe = _FIN_ADRESSE.search(texte, m.start(), fin)
+                fin = coupe.start() if coupe else fin
+                fin = m.start() + len(texte[m.start():fin].rstrip(" ,،-"))
+            if _libre(reserve, m.start(), fin):
+                spans.append([m.start(), fin])
+    for d, f in _adresses_apres_cue(texte) + _adresses_voie_numero(texte) + _origines(texte):
         if _libre(reserve, d, f):
             spans.append([d, f])
     spans.sort()
@@ -561,14 +725,82 @@ def _ressemble_a_un_nom(mot):
     return mot in PARTICULES or re.fullmatch(r"[^\W\d_]+[\w]*", mot) is not None
 
 
+# Indices forts : après eux vient un nom, même si aucun mot n'est dans les listes (« smiti tijani belkora »).
+# « ana » n'en fait pas partie : « ana bghit… » est suivi d'un verbe neuf fois sur dix.
+RE_INDICE_FORT = re.compile(
+    r"(?<![^\W\d_])(?:smiti|smiyti|smiya\s+dyali|smiyti\s+hiya|smiti\s+hiya|je\s+m['’ ]?appelle|mon\s+nom\s+(?:est|c['’]est)"
+    r"|moi\s+c['’ ]?est|my\s+name\s+is|nom\s+et\s+pr[ée]nom|nom\s+complet|اسمي|إسمي|سميتي|الاسم\s+الكامل)\s*:?\s+",
+    re.IGNORECASE)
+_RE_JETON_NOM = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*")
+
+
+def _jeton_de_nom(mot):
+    """Mot qui peut faire partie d'un nom après un indice fort : des lettres (un chiffre d'arabizi toléré,
+    « 7amza », « la7lou »), au moins 3 caractères, pas un mot outil, pas un mot d'adresse."""
+    n = norm(mot)
+    if n in PARTICULES:
+        return True
+    if len(n) < 3 or n in MOTS_OUTILS or n in MOTS_ADRESSE_SET or n in TITRES_SET or n in _stop_adresse():
+        return False
+    lettres = sum(c.isalpha() for c in mot)
+    return lettres >= 2 and sum(c.isdigit() for c in mot) <= 2 and lettres > sum(c.isdigit() for c in mot)
+
+
+def _noms_apres_indice_fort(texte, reserve):
+    """« smiti tijani belkora w bghit… » -> « tijani belkora ». Au plus 3 mots (les particules ne comptent pas),
+    arrêt au premier mot outil, à la première ponctuation, à la première zone déjà prise."""
+    trouves = []
+    for m in RE_INDICE_FORT.finditer(texte):
+        pos, debut, fin, pleins = m.end(), None, None, 0
+        t = _RE_JETON_NOM.match(texte, pos)
+        if t and norm(t.group()) in TITRES_SET:  # « je m'appelle Mme Tazi » : le titre reste en clair
+            pos = t.end()
+            while pos < len(texte) and texte[pos] in " .":
+                pos += 1
+        while pleins < 3:
+            t = _RE_JETON_NOM.match(texte, pos)
+            if not t or not _jeton_de_nom(t.group()) or not _libre(reserve, t.start(), t.end()):
+                break
+            debut = t.start() if debut is None else debut
+            fin = t.end()
+            pleins += 0 if norm(t.group()) in PARTICULES else 1
+            if texte[fin:fin + 1] not in (" ", "\t") or texte[fin + 1:fin + 2] in ("", " "):
+                break
+            pos = fin + 1
+        if debut is not None and pleins:
+            trouves.append({"debut": debut, "fin": fin, "type": "NOM", "valeur": texte[debut:fin]})
+            reserve.append((debut, fin))
+    return trouves
+
+
+def _signature(texte, mots, i, fin_p):
+    """Prénom connu en fin de message, après une ponctuation : « merci bcp, othmane », « …cordialement. Salma Tijani ».
+    Renvoie l'indice du dernier mot de la signature, ou None."""
+    avant = texte[:mots[i][1]].rstrip(" \t")
+    if avant and avant[-1] not in ",.;:!?\n-—،؛":
+        return None
+    k = fin_p
+    if k + 1 < len(mots) and _colles(texte, mots[k][2], mots[k + 1][1]) and _ressemble_a_un_nom(mots[k + 1][0]):
+        k += 1
+    if texte[mots[k][2]:].strip(" \t\n.,;!?،؛") != "":
+        return None
+    return k
+
+
+# « slt c mehdi », « c'est salma », « ici othmane » : indices trop courts pour une recherche de sous-chaîne
+# (« c » est dans « avec »), il faut le mot entier juste devant le prénom.
+# « bnt fatima », « weld karim » : la filiation annonce aussi un prénom (le lieu, lui, est pris par _origines).
+_RE_PRENOM_ANNONCE = re.compile(r"(?:^|[^\w'’])(?:c|cest|c['’ ]est|ici|hada|hadi|bnt|bent|bint|weld|wld|هذا|هذه|بنت|ولد)\s+$")
+
+
 def _contexte_prenom(texte, debut):
     avant = texte[max(0, debut - 25):debut].lower()
-    return any(c in avant for c in CONTEXTE_PRENOM_SEUL)
+    return any(c in avant for c in CONTEXTE_PRENOM_SEUL) or bool(_RE_PRENOM_ANNONCE.search(avant))
 
 
 def detecter_noms(texte, reserve):
     mots = [(norm(m.group()), m.start(), m.end()) for m in RE_MOT.finditer(texte)]
-    trouves = []
+    trouves = _noms_apres_indice_fort(texte, reserve)
     i = 0
     while i < len(mots):
         debut_mot = mots[i][1]
@@ -620,6 +852,8 @@ def detecter_noms(texte, reserve):
                     k = fin_p + 2
                 elif _ressemble_a_un_nom(m1):
                     k = fin_p + 1
+        if k is None:
+            k = _signature(texte, mots, i, fin_p)
         if k is not None and _libre(reserve, debut_mot, mots[k][2]):
             trouves.append({"debut": debut_mot, "fin": mots[k][2], "type": "NOM",
                             "valeur": texte[debut_mot:mots[k][2]]})

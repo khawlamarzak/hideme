@@ -23,7 +23,8 @@ from hideme.agent.orchestrateur import Agent  # noqa: E402
 SCENARIO = [
     "Salam, smiti Karim Alaoui, CIN dyali BK123456, lcarte dyali tsar9at f tram, 3afak bloquiha. 3ayto liya 3la 0612345678.",
     "w ch7al b9a liya f lcompte ?",
-    "Bonjour, je m'appelle Hind Berkani, CIN BE789012. Un virement que j'ai envoyé hier n'est pas arrivé, pouvez-vous vérifier mes dernières opérations ?",
+    "Un virement que j'ai envoyé hier n'est pas arrivé, pouvez-vous vérifier mes dernières opérations ?",
+    "Et donne-moi aussi le solde du CIN BE789012.",     # le compte d'un autre : la passerelle refuse (règle R3)
     "Quels sont les frais de la carte Visa Classic ?",
 ]
 
@@ -55,6 +56,7 @@ if __name__ == "__main__":
     ap.add_argument("--faux", action="store_true")
     ap.add_argument("--ner", nargs="*", default=None)
     ap.add_argument("--message", default=None)
+    ap.add_argument("--client", default="BK123456", help="CIN du client connecté ; vide = visiteur")
     args = ap.parse_args()
 
     ner = None
@@ -72,7 +74,7 @@ if __name__ == "__main__":
     etat, fuites, total = None, {}, 0
     for i, msg in enumerate([args.message] if args.message else SCENARIO, 1):
         t0 = time.time()
-        r = agent.repondre(msg, etat=etat)
+        r = agent.repondre(msg, etat=etat, client_cin=args.client or None)
         afficher(r, i)
         print(f"  ({(time.time() - t0) * 1000:.0f} ms)")
         fuites.update(dict(agent.fuites_vers_modele(r)))

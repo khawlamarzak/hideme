@@ -20,7 +20,7 @@ import re
 
 from hideme.detecteurs import listes
 
-MOTS_EXCLUS = set(listes.MOTS_OUTILS) | listes.TITRES_SET | set("""
+MOTS_EXCLUS = set(listes.MOTS_OUTILS) | listes.TITRES_SET | {listes.norm(m) for m in listes.ENSEIGNES} | set("""
 ici smiya smiyti smiti smit smitek smito smitha smiyt cordialement merci bonjour bonsoir salam salut
 slm svp stp ana rah daba bghit bghina kat ka ga ghadi ghad dyal dyali carte compte rib cin tel
 monsieur madame mme mlle mr m client cliente agence banque bank visa mastercard rdv
@@ -28,6 +28,12 @@ cheque chèque cheques chéquier chequier virement solde facture contrat recharg
 mot code pin appli application service reclamation réclamation frais prelevement prélèvement
 mobile telephone téléphone portable wifi internet fibre forfait pass ligne puce sim
 chofo chof liya lik lina momkin mumkin wach wah ghalet ftou nakhod n9der bghit 3afak 3afakom
+m3ak m3akom m3aya m3ana hna 7na khoya khouya khti sa7bi sahbi lalla sidi
+bgha bghat bghaw bghiti bghitou kanbghi katbghi kaybghi sift sifet siftat sifti 3ta 3tat 3tani gal galt galo
+ja jat jaw mcha mchat dar dart khda khdat 7el t7el n7el y7el 7ellat sedd tsedd bloqua tbloqua tbloquat
+zero zéro un une deux trois quatre cinq six sept huit neuf dix onze douze vingt trente quarante cinquante soixante
+sifr wa7ed wahed jouj tlata rb3a khamsa setta sb3a tmnya ts3oud 3achra
+bnt bint bent weld wld id identifiant
 """.split())
 
 
@@ -116,6 +122,37 @@ def rogner(texte, span):
     return s
 
 
+def _que_des_lieux(valeur):
+    """« Californie », « Maarif Casablanca » : un modèle NER prend parfois un lieu pour une personne. Une ville ou
+    un quartier seul n'est pas une donnée personnelle (règle du projet). On ne jette rien si un des mots est aussi
+    un prénom ou un nom connu (« Hassan », « Benslimane » sont des quartiers ET des personnes)."""
+    mots = [_normal(m) for m in _mots(valeur)]
+    if not mots or any(m in listes.PRENOMS_SET or m in listes.NOMS_SET for m in mots):
+        return False
+    pos = 0
+    while pos < len(valeur):
+        m = listes.RE_LIEU_ICI.match(valeur, pos)
+        if not m:
+            return False
+        pos = m.end()
+        while pos < len(valeur) and valeur[pos] in " ,-":
+            pos += 1
+    return True
+
+
+def _morceau_de_lieu(texte, s):
+    """« Agence Sidi Maarouf » : un modèle NER isole parfois « Maarouf » et en fait une personne. Si le mot n'est
+    qu'un morceau d'un lieu connu à plusieurs mots, ce n'en est pas une. Même garde que `_que_des_lieux` : on ne
+    jette rien si un des mots est aussi un prénom ou un nom connu (« boulevard Moulay Youssef » reste masqué)."""
+    mots = [_normal(m) for m in _mots(s["valeur"])]
+    if not mots or any(m in listes.PRENOMS_SET or m in listes.NOMS_SET for m in mots):
+        return False
+    for m in listes.RE_LIEU_ICI.finditer(texte, max(0, s["debut"] - 40), min(len(texte), s["fin"] + 40)):
+        if m.start() <= s["debut"] and s["fin"] <= m.end() and m.end() - m.start() > s["fin"] - s["debut"]:
+            return True
+    return False
+
+
 def _plausible(mot, span_valeur, loin, apres_prenom=False):
     """Le mot voisin peut-il faire partie du nom ?  loin = caractère au-delà du mot, côté opposé au span."""
     n = _normal(mot)
@@ -163,8 +200,11 @@ def etendre(texte, span, occupe):
         mot, f2 = m.group(1), m.end(1)
         loin = texte[f2:].lstrip(" \t")[:1]
         dernier = _normal(_mots(texte[debut:fin])[-1])
+        # « kamilia chrbi m3akom » : le modèle n'a vu que « kamilia » ; le mot pris entre un nom et « m3akom » en fait partie.
+        suivant = _RE_APRES.match(texte, f2)
+        annonce_apres = suivant is not None and _normal(suivant.group(1)) in _ANNONCES_APRES
         if (_plausible(mot, texte[debut:fin], loin, apres_prenom=dernier in listes.PRENOMS_SET)
-                or (cue_avant_span and len(_mots(texte[debut:fin])) == 1 and _acceptable(mot))) \
+                or ((cue_avant_span or annonce_apres) and len(_mots(texte[debut:fin])) == 1 and _acceptable(mot))) \
                 and all(f2 <= d or fin >= f for d, f in occupe):
             fin = f2
     m = _RE_AVANT.search(texte, 0, debut)
@@ -188,7 +228,7 @@ def post_traiter(texte, spans_ner, reserve):
     out = []
     for s in fusionner(texte, spans_ner):
         s = rogner(texte, s)
-        if s is None:
+        if s is None or (s["type"] == "NOM" and (_que_des_lieux(s["valeur"]) or _morceau_de_lieu(texte, s))):
             continue
         if s["type"] == "NOM":
             s = etendre(texte, s, occupe)
@@ -211,3 +251,56 @@ def normaliser_casse(texte):
         t = mot[0].upper() + mot[1:].lower()
         return t if len(t) == len(mot) else mot
     return _RE_MOT_LATIN.sub(_titre, texte)
+
+
+# Mots après lesquels un nom est attendu. Plus large que listes.CUES_NOM : ici on ne décide rien,
+# on aide seulement le modèle NER à regarder le mot suivant.
+# « c » (« c'est » en style SMS), ajouté le 14 décembre 2026 : « c kamilia chrbi » n'était vu par aucun des deux modèles
+# en minuscules, et XLM-R donne 0,99 à « Kamilia ». Essayé avec les vrais modèles sur 15 phrases sans nom (« c bon »,
+# « c pas normal », « c urgent »…) : aucune fausse alerte. « hada » et « hadi » ont été essayés aussi et écartés : aucun
+# nom gagné, et « hadi lmerra tania » (la deuxième fois) donnait « Tania » à 0,96.
+_INDICES_CASSE = set(listes.CUES_NOM) | {"m3ak", "m3akom", "hna", "ici", "c'est", "cest", "signé", "signe", "mr", "mme",
+                                         "mlle", "monsieur", "madame", "si", "lalla", "khoya", "khti", "khouya", "sa7bi",
+                                         "c"}
+_ANNONCES_APRES = {"m3ak", "m3akom", "m3akoum"}
+_RE_MOT_ESPACE = re.compile(r"\S+")
+
+
+def casse_ciblee(texte):
+    """Copie du texte, de même longueur, où quelques mots seulement prennent une initiale majuscule :
+    - les deux mots qui suivent un indice de nom (« ana tijani » -> « ana Tijani ») ;
+    - les deux derniers mots du message après une ponctuation, là où l'on signe (« merci, othmane » -> « Othmane »).
+    XLM-R reconnaît « Tijani » et rate « tijani ». Mettre TOUT le texte en Initiales Majuscules (option --casse,
+    mesurée le 11 décembre) crée des fausses alertes sur les verbes darija ; ici on ne touche qu'aux endroits où
+    un nom est attendu, et jamais aux mots outils."""
+    mots = [(m.group(), m.start(), m.end()) for m in _RE_MOT_ESPACE.finditer(texte)]
+    cibles = set()
+    for i, (mot, _, fin) in enumerate(mots):
+        if _normal(mot.strip(",.;:!?")) in _INDICES_CASSE and mot[-1:] not in ",.;!?":
+            for j in (i + 1, i + 2):
+                if j < len(mots):
+                    cibles.add(j)
+                    if mots[j][0][-1:] in ",.;:!?":
+                        break
+    # « kamilia chrbi m3akom » : le nom vient AVANT « m3ak ». Sans mot devant lui, aucun des deux modèles ne le voit en
+    # minuscules (essai du 14 décembre 2026). Les deux mots qui précèdent prennent une majuscule ; le modèle décide.
+    for i, (mot, _, _) in enumerate(mots):
+        if _normal(mot.strip(",.;:!?")) in _ANNONCES_APRES:
+            for j in (i - 1, i - 2):
+                if j < 0 or mots[j][0][-1:] in ",.;:!?":
+                    break
+                cibles.add(j)
+    n = len(mots)
+    for nb in (1, 2):  # signature : un ou deux mots en fin de message, juste après une ponctuation ou un retour à la ligne
+        if n >= nb and (n == nb or mots[n - nb - 1][0][-1:] in ",.;:!?" or "\n" in texte[mots[n - nb - 1][2]:mots[n - nb][1]]):
+            cibles |= set(range(n - nb, n))
+            break
+    copie = list(texte)
+    for j in cibles:
+        mot, debut, _ = mots[j]
+        n = _normal(mot.strip(",.;:!?"))
+        if mot.islower() and mot[0].isalpha() and len(n) >= 3 and not _exclu(n) and _RE_LATIN.match(mot):
+            maj = mot[0].upper()
+            if len(maj) == 1:
+                copie[debut] = maj
+    return "".join(copie)

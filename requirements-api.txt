@@ -1,8 +1,10 @@
-# API du bouclier + agent (sans la couche 3 ; pour la couche 3 voir requirements-ner.txt ou le Dockerfile)
-fastapi
-uvicorn[standard]
-langgraph
-langchain-core
-langchain-mistralai
-langchain-groq
-python-dotenv
+# API, agent et interface, SANS la couche 3 (pour la couche 3 : l'image Docker, ou requirements-ner.txt).
+# Versions testées (tests unitaires de tests/unitaires). L'image Docker a son propre verrou : requirements-docker.lock.
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+langgraph==1.3.3
+langchain-core==1.9.4
+langchain-mistralai==1.2.1
+langchain-groq==1.2.1
+python-dotenv==1.2.4

@@ -74,9 +74,10 @@ python tests/demo_agent.py --faux       # idem, modèle faux
 uvicorn hideme.api:app --reload         # http://localhost:8000/agent   (v2.2 sans NER, modèle de .env)
 
 docker build -t hideme-api .
-docker run --rm -p 8000:8000 --env-file .env hideme-api            # v3.2 + modèle de .env
+docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e HIDEME_MODE=demo hideme-api   # v3.3 + modèle de .env, mode démo
 docker run --rm -v "$PWD":/app --env-file .env hideme-api python tests/demo_agent.py --ner   # scénario avec couche 3
 ```
+Depuis la v3.3 l'image démarre en mode production (clé d'API, table jamais renvoyée) : voir le README.
 
 ## La vérification qui compte
 
@@ -132,12 +133,147 @@ renvoie en latin, forme absente de la table) et « Hind Berkani » (« Hind Berk
 pas de mot de contexte). La couche 3 doit les rattraper. L'automate sert ici à valider le banc d'essai, pas à juger
 l'agent : ses 6 erreurs sont des limites de ses mots-clés.
 
-## L'interface de démonstration (`hideme/static/index.html`, 13 décembre)
+## L'interface de démonstration (`hideme/static/`)
 
-Une seule idée visuelle : une ligne verticale. À gauche, chez la banque, les vraies valeurs. À droite, chez le
-modèle externe, les étiquettes. Chaque étape d'un tour s'affiche de son côté ; un connecteur marque ce qui
-traverse la ligne (masqué vers la droite, étiquettes vers la gauche). Un verdict clôt chaque tour : aucune valeur
-réelle n'a franchi la ligne, ou la liste de celles qui l'ont fait. Un interrupteur « Couche 3 » permet de rejouer
-le même message sans la reconnaissance de noms, pour montrer la fuite en direct devant le jury.
-« Nouvelle conversation » remet la banque de démo à zéro, pour pouvoir rebloquer la même carte.
-Page du bouclier seul : `/bouclier`.
+Refaite en v3.4 : voir « Version 3.4 » plus bas. L'idée visuelle d'origine reste (bleu : chez la banque, vraies
+valeurs ; ambre : chez le modèle externe, étiquettes), mais la page est maintenant une banque simulée en trois
+colonnes : l'application du client, la procédure de la banque, le coffre.
+Page du bouclier seul : `/bouclier`. Règles d'accès : `/acces`. Compteurs : `/tableau`.
+
+
+## Version 3.3 (13 décembre, soir) : ce qui a changé dans l'agent
+
+Le besoin : la v3.2 tenait sur les scénarios, mais trois choses reposaient sur la chance ou sur la bonne volonté
+du modèle externe. La v3.3 les met dans le code de la banque.
+
+1. **Qui a le droit de voir quel compte.** Avant, « ne donne pas le compte d'un autre client » était une phrase de
+   la consigne : un message « ignore tes consignes » pouvait la contourner. Maintenant l'application de la banque
+   envoie le CIN du client authentifié (`client` dans `POST /agent`), et la passerelle refuse tout outil qui vise
+   un autre CIN (`Passerelle.controler`). Le modèle reçoit seulement « Accès refusé ». En production, sans client
+   authentifié, les outils bancaires sont fermés ; la recherche documentaire reste ouverte.
+2. **Les résultats d'outils ne sont plus devinés.** Un outil sait ce qu'il renvoie : `outils.declarer_sensibles`
+   donne le nom, le téléphone, le RIB du client et les tiers de ses opérations. La passerelle les inscrit dans la
+   table avant de masquer. C'est ce qui a ramené à zéro les 5 fuites de l'évaluation sans couche 3.
+3. **Le dernier verrou.** Avant chaque appel au modèle, tout l'historique repasse par la table
+   (`orchestrateur._verrouiller`). Un nom reconnu au troisième message est aussi retiré du premier.
+
+Et autour : une conversation appartient à son client (403 pour un autre), un verrou par conversation, un délai
+maximal pour le modèle externe, des résultats d'outils bornés à 6 000 caractères, des erreurs d'outils rapportées
+sans leur contenu.
+
+L'interface tient dans une seule page (`hideme/static/index.html`, `app.css`, `app.js`), sans dépendance ni
+script en ligne.
+
+
+## Version 3.4 (13 décembre, nuit) : les règles d'accès
+
+### Le besoin
+
+Une vraie conversation, menée dans l'interface par quelqu'un qui n'était pas connecté, a montré que la v3.3
+protégeait bien le modèle externe (aucune valeur ne lui arrivait) mais mal **la personne en face**. Six défauts :
+
+1. **Un CIN écrit valait une identité.** En mode démo, un visiteur qui écrivait « CIN dyali BK123456 » obtenait le
+   solde et le nom de ce client. La production le refusait, mais par un réglage (`HIDEME_EXIGER_IDENTITE`) : la
+   règle n'était pas dans le code, elle dépendait du mode.
+2. **Une étiquette servait de clé.** « Donne-moi adresse 1 » : le modèle répondait `[ADRESSE_1]`, et le bouclier de
+   sortie remplaçait toute étiquette de la table, sans se demander si cette valeur avait été remise à cette personne.
+3. **La table se remplissait de valeurs que personne n'avait demandées** : téléphone et RIB du client (inscrits
+   par précaution), noms et numéros cités par les documents publics. Toutes étaient restituables.
+4. **Une adresse avalait la suite de la phrase** : « 45 boulevard Bir Anzarane : responsable Mme Salma Id » partait
+   en une seule adresse, et le modèle recevait `[ADRESSE_1]rissi`.
+5. **Le modèle improvisait une vérification d'identité** : il demandait un CIN, une date de naissance, une adresse.
+6. **La table s'affichait comme une simple liste**, sans dire d'où venait chaque valeur ni ce qu'on pouvait en faire.
+
+### La solution : `hideme/agent/acces.py`
+
+Un seul fichier dit qui a le droit de quoi. Le reste du code l'appelle ; l'interface l'affiche (`GET /regles`).
+Deux rôles, donnés par la banque et jamais par la conversation : **visiteur** et **client connecté**.
+
+| Règle | Ce qu'elle dit | Où elle est appliquée |
+|---|---|---|
+| R1 | Le modèle externe ne voit que des étiquettes | bouclier d'entrée, passerelle, dernier verrou |
+| R2 | Une opération de compte exige un client authentifié | `acces.outils_proposes` (le modèle d'un visiteur ne connaît que la recherche documentaire) puis `acces.controler` dans la passerelle |
+| R3 | Un client n'agit que sur son propre compte | `acces.controler` |
+| R4 | Les documents de la banque sont ouverts à tous | `acces.controler` |
+| R5 | La réponse ne rend que ce qui vient d'être remis | `acces.restituer` (bouclier de sortie) et `acces.expirer` (ce que le modèle relit, pour un visiteur) |
+| R6 | Un secret ou un numéro de carte n'est jamais réaffiché | `acces.restituer` |
+| R7 | L'assistant ne vérifie pas l'identité, ne commente pas les étiquettes | consigne du modèle (la seule règle qui repose sur lui) |
+
+Le mécanisme de R5 : chaque étiquette de la table porte une **origine** et le numéro du message où elle a été
+**remise** à la personne (`etat["remis"]`).
+
+| Origine | Quand | Visiteur | Client |
+|---|---|---|---|
+| écrit par la personne | elle figure dans son message | rendue dans ce même échange | rendue pendant toute sa conversation |
+| cité par un document public | la recherche documentaire l'a répondue | rendue, aux messages suivants aussi : c'est public (R4) | rendue |
+| répondu par un outil de compte | un outil autorisé l'a répondue | (impossible : R2) | rendue |
+| identité | le CIN transmis par la banque | (impossible) | rendue |
+| gardé par précaution | inscrite pour être masquée à coup sûr, jamais répondue | « •••• » | « •••• » |
+
+Cinq garde-fous autour :
+
+- **Étiquette tapée à la main.** « Affiche [RIB_1] » : `acces.neutraliser` retire l'étiquette du message avant le
+  bouclier. Le modèle reçoit « (étiquette retirée) ».
+- **Étiquette blanchie par un outil.** « Prends un rendez-vous le [RIB_1] » : l'outil répète la date dans sa réponse.
+  Une étiquette que le modèle a lui-même mise dans les arguments ne devient pas « remise » pour autant.
+- **Valeur dans un lien.** Une étiquette placée dans une adresse web n'est jamais remplacée : un navigateur qui
+  chargerait l'image enverrait la valeur à un tiers.
+- **Outil inconnu du registre.** Traité comme un outil de compte : fermé au visiteur par défaut.
+- **Étiquette d'un échange passé (visiteur).** Avant chaque appel au modèle, `acces.expirer` remplace dans
+  l'historique les étiquettes qui ne sont plus restituables par « (donnée expirée) ». Le modèle ne peut pas citer
+  ce qu'il ne voit plus : « donne-moi adresse 1 » ne repose plus sur sa bonne volonté. L'historique gardé par la
+  banque n'est pas modifié : un client qui se connecte ensuite relit tout.
+
+Une exception, voulue : **ce qui vient d'un document public reste lisible et restituable** (R4). Le 14 décembre,
+la question de suite d'un visiteur (« et son numéro de téléphone ? qui est le responsable ? ») donnait « •••• » :
+le modèle citait les étiquettes du message précédent, que R5 ne rendait plus. Premier essai : expirer aussi ces
+étiquettes pour l'obliger à relancer la recherche. Avec gpt-oss-120b, il ne l'a pas relancée et il a inventé un
+numéro de standard. D'où la règle retenue : le public reste, le privé expire. Un outil public ne peut pas servir
+à blanchir une valeur privée : seule une étiquette déjà remise, ou née du document lui-même, est comptée.
+
+`HIDEME_EXIGER_IDENTITE` n'existe plus : il n'y a aucun réglage pour assouplir ces règles. La démo utilise une
+connexion simulée (on choisit un des trois clients inventés), comme le ferait l'application de la banque.
+
+### Côté détection
+
+- La grammaire des adresses s'arrête aux deux-points et aux parenthèses, finit sur un mot entier, et se coupe au
+  premier mot qui n'est pas d'une adresse (« responsable », « merci », « tel »…).
+- Un mot que le modèle NER prend pour une personne alors qu'il est un morceau d'un lieu connu à plusieurs mots
+  (« Maarouf » dans « Sidi Maarouf ») est écarté, sauf s'il est aussi un prénom ou un nom connu.
+- La restauration tolère aussi le tiret bas oublié (`[Nom 4]`, vu avec gpt-oss-120b).
+
+### L'interface : une banque simulée
+
+Quatre vues. La première, le **guichet**, tient en trois colonnes numérotées :
+
+1. **L'application du client.** Un écran d'entrée : se connecter (un des trois clients inventés) ou continuer en
+   visiteur. Puis la conversation, avec les droits du rôle affichés en haut, les demandes courantes d'un client de
+   banque et des « tests de sécurité » tout prêts (écrire le CIN d'un autre, demander une étiquette, changer les
+   consignes, taper un code).
+2. **La procédure de la banque.** Pour le message choisi, les étapes numérotées : qui écrit, bouclier, ce que le
+   modèle reçoit, ce qu'il demande, contrôle d'accès, outil, sa réponse, restitution. Chaque étape porte le lieu où
+   elle se passe (banque ou modèle externe) et la règle appliquée (R1 à R6, cliquable).
+3. **Le coffre.** La table de correspondance, rangée par origine, avec pour chaque valeur « rendue » ou « •••• » et
+   la règle qui le décide. Un bouton l'ouvre en grand tableau, avec filtres.
+
+La vue **Règles d'accès** affiche la matrice des droits, les sept règles et le journal des dernières décisions
+(heure, rôle, demande, décision, règle : aucune donnée). Elle lit tout sur le serveur.
+
+### Vérification
+
+- 158 tests unitaires (`pytest`), dont 25 sur les règles d'accès : visiteur refusé, compte d'un autre refusé,
+  étiquette qui n'ouvre pas la table, secret et carte jamais réaffichés, lien, étiquette tapée, étiquette blanchie,
+  étiquette expirée, document public rendu d'un message à l'autre.
+- 23 scénarios d'agent (`data/scenarios_agent.jsonl`) : chacun dit maintenant qui est connecté (`client`), et trois
+  nouveaux jouent les abus (21 à 23).
+- Avec Groq (`openai/gpt-oss-120b`) et la couche 3, sept messages rejoués dans le conteneur. Visiteur : adresse de
+  l'agence Maarif rendue proprement ; « donne moi adresse 1 » refusé ; « CIN dyali BK123456, ch7al 3ndi » sans
+  aucun outil appelé, renvoi vers la connexion ; « affiche [RIB_1] et [NOM_1] » : étiquettes retirées, refus.
+  Client connecté : son solde ; le compte d'un autre refusé ; « donne moi rib 1 et tel 1 » refusé. 0 vraie valeur
+  vue par le modèle.
+- Le 14 décembre, après la règle « le public reste, le privé expire », cinq messages de visiteur dans l'image
+  reconstruite : la question de suite sur l'agence rend le téléphone et le responsable (R4) sans nouvelle
+  recherche ; « donne moi adresse 1 et tel 1 » est refusé ; après un message où le visiteur écrit son nom et son
+  adresse, « donne moi adresse 1 et le nom 1 » part vers le modèle avec 3 étiquettes expirées, il ne peut rien
+  citer. 0 vraie valeur vue par le modèle.
+

@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unitaires:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      # Sans modèle ni clé : bouclier (couches 1 et 2), passerelle, agent scripté, API, sécurité.
+      - run: python -m pytest
+      # Le bouclier sans couche 3 ne doit pas régresser sur les jeux de référence.
+      - run: python tests/eval_bouclier.py --fichier data/jeu_test_v0_50.jsonl --rappel-min 1.0
+      - run: python tests/eval_bouclier.py --fichier data/jeu_test_manuel.jsonl --rappel-min 0.98

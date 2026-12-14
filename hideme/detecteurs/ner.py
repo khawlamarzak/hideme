@@ -20,11 +20,16 @@ API :
 `reserve` = zones déjà prises par les couches 1 et 2 : le NER ne les touche pas.
 """
 
+import threading
 import time
 
 # Modèle retenu le 11 décembre 2026 après le banc d'essai (docs/journal_evaluation.md) :
 # seul modèle sans fuite sur les deux jeux, 1 fausse alerte, ~150-230 ms par message sur CPU.
 MODELE_PAR_DEFAUT = "Davlan/xlm-roberta-base-ner-hrl"
+# Sur la copie à casse ciblée, on ne garde que les noms dont le modèle est sûr. Mesuré le 13 décembre 2026 :
+# les vrais noms sortent entre 0.82 et 1.00 (« ana Tijani » 0.96, « ana Lachgar » 0.98), les faux entre 0.43 et
+# 0.74 (« ana Salarié » 0.74, « ana Bdelt » 0.52, « hna Charika » 0.74).
+SEUIL_CASSE_CIBLEE = 0.8
 
 
 def _libre(reserve, debut, fin):
@@ -66,12 +71,34 @@ def _fusionner(texte, spans):
     return out
 
 
+def _surs_et_voisins(bruts, seuil_sur, seuil):
+    """Sur la copie à casse modifiée : les spans dont le modèle est sûr, et leur voisin immédiat de même étiquette s'il
+    passe le seuil ordinaire. Vu le 14 décembre 2026 : « c Kamilia Chrbi » sort en deux morceaux, « Kamilia » à 0,99 et
+    « Chrbi » à 0,65. Sans cette règle le nom de famille restait en clair à côté du prénom masqué."""
+    bruts = sorted(bruts, key=lambda b: b[0])
+    garde = [b[3] >= seuil_sur for b in bruts]
+    for i, b in enumerate(bruts):
+        if garde[i] or b[3] < seuil:
+            continue
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(bruts) and bruts[j][3] >= seuil_sur and bruts[j][2].split("-")[-1] == b[2].split("-")[-1] \
+                    and 0 <= max(b[0], bruts[j][0]) - min(b[1], bruts[j][1]) <= 1:
+                garde[i] = True
+    return [b for b, g in zip(bruts, garde) if g]
+
+
 class DetecteurNER:
     def __init__(self, modele=MODELE_PAR_DEFAUT, backend="transformers", seuil=0.5, adresses=False, etiquettes=None,
-                 casse=False):
+                 casse=False, casse_ciblee=True):
         """casse=True : le modèle est aussi lancé sur une copie du texte à la casse normalisée (Initiales
-        Majuscules), car les modèles entraînés sur du texte soigné ratent « jalila bouziane » et « HAKIMA RAFIK »."""
+        Majuscules), car les modèles entraînés sur du texte soigné ratent « jalila bouziane » et « HAKIMA RAFIK ».
+        casse_ciblee=True (défaut) : version prudente de la même idée, voir noms.casse_ciblee. Le modèle n'est relancé
+        que si la copie diffère du texte, donc seulement quand un nom est attendu quelque part."""
         self.modele, self.backend, self.seuil, self.adresses, self.casse = modele, backend, seuil, adresses, casse
+        self.casse_ciblee = casse_ciblee
+        # Un seul appel à la fois : les tokenizers rapides de Hugging Face ne supportent pas deux fils en même temps
+        # (erreur « Already borrowed »), et l'API traite plusieurs requêtes en parallèle.
+        self._verrou = threading.Lock()
         self.temps_chargement = None
         t0 = time.time()
         if backend == "transformers":
@@ -94,12 +121,17 @@ class DetecteurNER:
 
     def detecter(self, texte, reserve=None):
         reserve = list(reserve) if reserve else []
-        bruts = list(self._brut(texte))
+        from hideme.detecteurs import noms
+        copies = []   # (copie du texte, seuil propre à cette copie)
         if self.casse:
-            from hideme.detecteurs.noms import normaliser_casse
-            copie = normaliser_casse(texte)
-            if copie != texte:
-                bruts += list(self._brut(copie))  # même longueur : les positions valent pour le texte d'origine
+            copies.append((noms.normaliser_casse(texte), self.seuil))
+        elif self.casse_ciblee:
+            copies.append((noms.casse_ciblee(texte), max(self.seuil, SEUIL_CASSE_CIBLEE)))
+        with self._verrou:
+            bruts = list(self._brut(texte))
+            for copie, seuil in copies:
+                if copie != texte:  # même longueur : les positions valent pour le texte d'origine
+                    bruts += _surs_et_voisins(self._brut(copie), seuil, self.seuil)
         spans = []
         for debut, fin, etiquette, score in bruts:
             if score < self.seuil:

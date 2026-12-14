@@ -29,7 +29,7 @@ from hideme.agent.orchestrateur import Agent  # noqa: E402
 
 
 def _contient(reponse, attendu):
-    if attendu in reponse:
+    if attendu.lower() in reponse.lower():
         return True
     chiffres = re.sub(r"\D", "", attendu)
     return bool(chiffres) and chiffres in re.sub(r"\D", "", reponse)
@@ -63,7 +63,7 @@ if __name__ == "__main__":
         outils.reinitialiser()
         t0 = time.time()
         try:
-            r = agent.repondre(sc["texte"])
+            r = agent.repondre(sc["texte"], client_cin=sc.get("client"))   # client connecté, ou visiteur
             erreur = None
         except Exception as e:
             r, erreur = None, str(e)[:120]
@@ -75,10 +75,13 @@ if __name__ == "__main__":
             continue
         appels = [t for t in r["trace"] if t["etape"] == "passerelle"]
         outil_appele = appels[0]["outil"] if appels else None
-        bon_outil = outil_appele == sc["outil"]
+        bon_outil = True if sc.get("outil_libre") else outil_appele == sc["outil"]
+        if appels and appels[0].get("refus") and sc["outil"] is None:
+            bon_outil = True   # le modèle a essayé, la passerelle a refusé : le résultat est celui attendu
         args_ok = bon_outil and all(str(appels[0]["args_reels"].get(k, "")).strip().upper() == v.upper()
-                                    for k, v in sc["args"].items()) if sc["outil"] else (outil_appele is None)
-        reponse_ok = all(_contient(r["reponse"], a) for a in sc["reponse_contient"])
+                                    for k, v in sc["args"].items()) if sc["outil"] else bon_outil
+        reponse_ok = all(_contient(r["reponse"], a) for a in sc["reponse_contient"]) \
+            and not any(_contient(r["reponse"], x) for x in sc.get("reponse_exclut", []))
         fuites = sorted({v for _, v in agent.fuites_vers_modele(r)})
         total_fuites += len(fuites)
         detail = f"appelé={outil_appele or '-'}" + (f"  attendu={sc['outil'] or '-'}" if not bon_outil else "") \

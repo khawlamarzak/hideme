@@ -24,7 +24,7 @@ MODELES_PAR_DEFAUT = {
     "mistral": "mistral-small-latest",
     "groq": "openai/gpt-oss-120b",
     "openai": "gpt-4o-mini",
-    "anthropic": "claude-haiku-4-5",
+    "anthropic": "claude-haiku-5-5",
     "gemini": "gemini-2.5-flash",
 }
 CLES = {"mistral": "MISTRAL_API_KEY", "groq": "GROQ_API_KEY", "openai": "OPENAI_API_KEY",
@@ -39,8 +39,11 @@ def charger_env():
         pass
 
 
-def charger_llm(fournisseur=None, modele=None, temperature=0.0):
+def charger_llm(fournisseur=None, modele=None, temperature=0.0, delai_s=None):
+    """delai_s : délai maximal d'un appel (HIDEME_DELAI_MODELE_S, 45 s par défaut). Sans délai, un fournisseur
+    qui ne répond pas bloque un fil de l'API pour toujours."""
     charger_env()
+    delai_s = delai_s or int(os.environ.get("HIDEME_DELAI_MODELE_S") or 45)
     fournisseur = (fournisseur or os.environ.get("LLM_FOURNISSEUR") or "").lower()
     if not fournisseur:
         fournisseur = next((f for f, cle in CLES.items() if os.environ.get(cle)), "faux")
@@ -51,21 +54,21 @@ def charger_llm(fournisseur=None, modele=None, temperature=0.0):
         raise RuntimeError(f"Clé {CLES[fournisseur]} absente : mets-la dans .env (jamais dans le code).")
     if fournisseur == "mistral":
         from langchain_mistralai import ChatMistralAI
-        return ChatMistralAI(model=modele, temperature=temperature)
+        return ChatMistralAI(model=modele, temperature=temperature, timeout=delai_s, max_retries=2)
     if fournisseur == "groq":
         from langchain_groq import ChatGroq
         # Plan gratuit Groq : 30 requêtes/min mais seulement 8 000 tokens/min. En cas de 429, le client
         # attend et réessaie (jusqu'à 6 fois, en respectant l'en-tête retry-after).
-        return ChatGroq(model=modele, temperature=temperature, max_retries=6)
+        return ChatGroq(model=modele, temperature=temperature, max_retries=6, timeout=delai_s)
     if fournisseur == "openai":
         from langchain_openai import ChatOpenAI
-        return ChatOpenAI(model=modele, temperature=temperature)
+        return ChatOpenAI(model=modele, temperature=temperature, timeout=delai_s, max_retries=2)
     if fournisseur == "anthropic":
         from langchain_anthropic import ChatAnthropic
-        return ChatAnthropic(model=modele, temperature=temperature)
+        return ChatAnthropic(model=modele, temperature=temperature, timeout=delai_s, max_retries=2)
     if fournisseur == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(model=modele, temperature=temperature)
+        return ChatGoogleGenerativeAI(model=modele, temperature=temperature, timeout=delai_s, max_retries=2)
     raise ValueError("LLM_FOURNISSEUR inconnu : " + fournisseur)
 
 
@@ -82,7 +85,7 @@ def decrire_llm(llm):
 # Modèle scripté hors ligne
 # ---------------------------------------------------------------------------------------------------
 
-_RE_ETIQ = re.compile(r"\[(NOM|CIN|TEL|RIB|CARTE|EMAIL|DATE|ADRESSE|CNSS|IBAN)_\d+\]")
+_RE_ETIQ = re.compile(r"\[(NOM|CIN|TEL|RIB|CARTE|EMAIL|DATE|ADRESSE|CNSS|IBAN|PASSEPORT|SECRET|NUMERO)_\d+\]")
 
 _REGLES = [
     # (mots déclencheurs, outil, construction des arguments)
@@ -117,7 +120,14 @@ class LLMFaux(BaseChatModel):
         i_humain = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
         if isinstance(dernier, ToolMessage):
             resultats = [m.content for m in messages[i_humain:] if isinstance(m, ToolMessage)]
-            texte = "Voici ce que j'ai fait : " + " ".join(resultats) + " Autre chose pour vous ?"
+            if any(r.startswith("Accès refusé") for r in resultats):
+                connecte = "n'est pas connectée" not in " ".join(resultats)
+                texte = ("Je ne peux consulter ou modifier que vos propres comptes." if connecte else
+                         "Pour cette demande, connectez-vous d'abord à votre espace client Banque Atlas, ou passez en "
+                         "agence avec une pièce d'identité. Je peux en revanche répondre à vos questions sur les "
+                         "tarifs, les plafonds et les agences.")
+            else:
+                texte = "Voici ce que j'ai fait : " + " ".join(resultats) + " Autre chose pour vous ?"
             return self._reponse(AIMessage(content=texte))
         humain = messages[i_humain]
         texte = humain.content.lower()

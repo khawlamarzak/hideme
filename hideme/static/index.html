@@ -3,250 +3,278 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142033'/%3E%3Crect x='14' y='4' width='4' height='24' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="color-scheme" content="light dark">
 <title>HIDEme — la ligne que les données ne franchissent pas</title>
-<style>
-  :root {
-    --papier: #EEF1F4; --encre: #142033; --gris: #5B667A; --trait: #C9D1DC;
-    --banque: #1D5BA6; --banque-fond: #DCE8F7;
-    --modele: #9A6B1E; --modele-fond: #F6ECD9;
-    --ok: #1C7C4E; --ok-fond: #DDF1E6; --fuite: #B8322A; --fuite-fond: #F8E0DD;
-    --largeur: 1180px;
-  }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--papier); color: var(--encre);
-    font: 15px/1.5 "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-  button, textarea { font: inherit; color: inherit; }
-  a { color: var(--banque); }
-
-  /* ---------- en-tête ---------- */
-  header { max-width: var(--largeur); margin: 0 auto; padding: 28px 24px 16px; display: flex; flex-wrap: wrap;
-    align-items: flex-end; gap: 16px 32px; }
-  header h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
-  header h1 small { display: block; font-size: 15px; font-weight: 400; color: var(--gris); margin-top: 2px; }
-  #etat { color: var(--gris); font-size: 14px; flex: 1 1 320px; }
-  #etat b { color: var(--encre); font-weight: 600; }
-  .commutateur { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
-  .commutateur input { position: absolute; opacity: 0; }
-  .commutateur .piste { width: 44px; height: 24px; border-radius: 12px; background: var(--trait); position: relative; transition: background .15s; }
-  .commutateur .piste::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
-  .commutateur input:checked + .piste { background: var(--banque); }
-  .commutateur input:checked + .piste::after { left: 23px; }
-  .commutateur input:focus-visible + .piste { outline: 3px solid #9CC0EE; outline-offset: 2px; }
-
-  /* ---------- la frontière ---------- */
-  main { max-width: var(--largeur); margin: 0 auto; padding: 0 24px 160px; }
-  .frontiere { position: relative; display: grid; grid-template-columns: 7fr 5fr; column-gap: 56px; }
-  .frontiere::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc((100% - 56px) * 7 / 12 + 27px);
-    border-left: 3px solid var(--encre); }
-  .cote { padding: 10px 0 6px; font-size: 14px; color: var(--gris); }
-  .cote strong { color: var(--encre); font-weight: 600; font-size: 16px; }
-  .cote.droite { text-align: left; }
-
-  .tour { display: contents; }
-  .ligne { display: contents; }
-  .evt { margin: 0 0 14px; padding: 10px 14px 12px; border-left: 4px solid var(--banque); background: #fff; border-radius: 0 6px 6px 0; }
-  .evt.ext { border-left-color: var(--modele); }
-  .evt h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--banque); }
-  .evt.ext h3 { color: var(--modele); }
-  .evt p, .evt pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
-  .evt .note { color: var(--gris); font-size: 13px; margin-top: 6px; }
-  .vide { visibility: hidden; margin: 0; padding: 0; height: 0; }
-
-  /* traversée de la ligne : un connecteur horizontal */
-  .evt.traverse { position: relative; }
-  .evt.traverse::after { content: ""; position: absolute; top: 20px; width: 56px; height: 0; border-top: 3px solid var(--encre); }
-  .gauche .evt.traverse::after { right: -56px; }
-  .droite .evt.traverse::after { left: -56px; }
-  .evt.traverse.vers-gauche::after { border-top-style: dashed; }
-
-  .pill { display: inline-block; background: var(--encre); color: #fff; border-radius: 4px; padding: 0 6px; font-size: 13px; line-height: 20px; vertical-align: baseline; white-space: nowrap; }
-  .pill.ext { background: var(--modele); }
-  mark.reel { background: var(--banque-fond); color: var(--encre); border-radius: 3px; padding: 0 3px; }
-  .table-corr { margin-top: 8px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
-  details summary { cursor: pointer; color: var(--gris); font-size: 13px; }
-  .outil { font-weight: 600; }
-  .args { color: var(--gris); }
-  .passage { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--trait); font-size: 14px; }
-  .passage b { font-weight: 600; }
-  .score { display: inline-block; height: 6px; background: var(--banque); border-radius: 3px; vertical-align: middle; margin-left: 8px; }
-
-  .verdict { grid-column: 1 / -1; margin: 4px 0 28px; padding: 10px 14px; border-radius: 6px; font-weight: 600; position: relative; }
-  .long { max-height: 150px; overflow: hidden; position: relative; }
-  .long::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #fff); }
-  details[open] .long { max-height: none; } details[open] .long::after { display: none; }
-  .verdict.ok { background: var(--ok-fond); color: var(--ok); }
-  .verdict.ko { background: var(--fuite-fond); color: var(--fuite); }
-  .verdict span { font-weight: 400; display: block; margin-top: 2px; }
-  .attente { grid-column: 1 / -1; color: var(--gris); padding: 8px 0 28px; }
-  .accueil { grid-column: 1 / -1; color: var(--gris); max-width: 62ch; padding: 24px 0 40px; font-size: 16px; }
-  .accueil p { margin: 0 0 10px; }
-
-  /* ---------- saisie ---------- */
-  .saisie { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--trait); }
-  .saisie .int { max-width: var(--largeur); margin: 0 auto; padding: 12px 24px 16px; }
-  .exemples { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .exemples button { border: 1px solid var(--trait); background: var(--papier); border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .exemples button:hover { border-color: var(--banque); }
-  .zone { display: flex; gap: 10px; align-items: flex-end; }
-  textarea { flex: 1; min-height: 52px; max-height: 160px; resize: vertical; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 8px; background: var(--papier); }
-  textarea:focus { outline: 3px solid #9CC0EE; border-color: var(--banque); }
-  .btn { padding: 12px 20px; border: 0; border-radius: 8px; background: var(--banque); color: #fff; font-weight: 600; cursor: pointer; }
-  .btn:disabled { opacity: .5; cursor: wait; }
-  .btn.second { background: transparent; color: var(--encre); border: 1px solid var(--trait); }
-  .btn:focus-visible { outline: 3px solid #9CC0EE; outline-offset: 2px; }
-
-  @media (max-width: 760px) {
-    .frontiere { grid-template-columns: 1fr; column-gap: 0; }
-    .frontiere::before, .evt.traverse::after { display: none; }
-    .cote.droite { display: none; }
-    main { padding-bottom: 220px; }
-  }
-</style>
+<link rel="icon" href="/static/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
 </head>
 <body>
-<header>
-  <h1>HIDEme<small>Un assistant bancaire qui parle à un modèle externe sans lui donner une seule donnée personnelle</small></h1>
-  <div id="etat">Connexion au bouclier…</div>
-  <label class="commutateur" title="Avec ou sans la couche 3 (reconnaissance de noms par modèle). Sans elle, on voit ce qui fuit.">
-    <input type="checkbox" id="couche3" checked><span class="piste"></span><span>Couche 3 (noms inconnus)</span>
-  </label>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+
+<!-- Icônes : un seul jeu, réutilisé avec <use>. Traits de 1.75, bouts ronds. -->
+<svg class="visuel-cache" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bouclier" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-2.9 8.2-7 9.5-4.1-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M9 12l2.2 2.2L15.2 10"/></symbol>
+    <symbol id="i-banque" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3.5 20h17"/></symbol>
+    <symbol id="i-nuage" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 01-.6-8.96A6 6 0 0118 10.2a4.2 4.2 0 01-.5 8.3H7z"/></symbol>
+    <symbol id="i-client" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.6 3.5-5.5 7-5.5s6.4 1.9 7 5.5"/></symbol>
+    <symbol id="i-identite" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 15.5c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2M14.5 10h3.5M14.5 13.5h3.5"/></symbol>
+    <symbol id="i-outil" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 00-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 005.3-5.3l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10A.5.5 0 017 20V3.5z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></symbol>
+    <symbol id="i-coche" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-croix" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-alerte" viewBox="0 0 24 24"><path d="M12 4l9 15.5H3L12 4z"/><path d="M12 10v4.5M12 17v.2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6.2 6.2l11.6 11.6"/></symbol>
+    <symbol id="i-cle" viewBox="0 0 24 24"><circle cx="8" cy="14.5" r="3.5"/><path d="M10.6 12L19 3.8M15.5 7.2l2.3 2.3"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 019.8 4.5a8 8 0 109.7 9.7z"/></symbol>
+    <symbol id="i-envoi" viewBox="0 0 24 24"><path d="M4.5 12L20 4.5 15 20l-3.2-6.3L4.5 12z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-fleche" viewBox="0 0 24 24"><path d="M4 12h15M14 7l5 5-5 5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron-g" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-verrou" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/></symbol>
+    <symbol id="i-coffre" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="14" rx="2"/><circle cx="12" cy="11.5" r="3"/><path d="M12 8.5v-1M12 15.5v-1M15 11.5h1M8 11.5h1M7 18.5v2M17 18.5v2"/></symbol>
+    <symbol id="i-regles" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17"/></symbol>
+    <symbol id="i-sortie" viewBox="0 0 24 24"><path d="M10 4.5H6A1.5 1.5 0 004.5 6v12A1.5 1.5 0 006 19.5h4M15 8l4 4-4 4M19 12H9.5"/></symbol>
+    <symbol id="i-agrandir" viewBox="0 0 24 24"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/></symbol>
+    <symbol id="i-rafraichir" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 4.5v4h-4"/></symbol>
+  </defs>
+</svg>
+
+<header class="barre">
+  <div class="marque">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M16 5v22"/><circle cx="9" cy="16" r="2.6"/><path d="M21 13.5h5M21 18.5h5"/></svg>
+    <div><strong>HIDEme</strong><span>La ligne que les données ne franchissent pas</span></div>
+  </div>
+  <nav class="onglets" role="tablist" aria-label="Vues de l'application">
+    <button role="tab" id="onglet-guichet" aria-controls="vue-guichet" aria-selected="true" data-vue="guichet">Guichet</button>
+    <button role="tab" id="onglet-acces" aria-controls="vue-acces" aria-selected="false" data-vue="acces" tabindex="-1">Règles d'accès</button>
+    <button role="tab" id="onglet-bouclier" aria-controls="vue-bouclier" aria-selected="false" data-vue="bouclier" tabindex="-1">Atelier du bouclier</button>
+    <button role="tab" id="onglet-tableau" aria-controls="vue-tableau" aria-selected="false" data-vue="tableau" tabindex="-1">Tableau de bord</button>
+  </nav>
+  <div class="barre-fin">
+    <div id="etat" class="etat" role="status">Connexion…</div>
+    <button class="bouton-icone" id="btn-cle" type="button" aria-label="Changer la clé d'API" title="Clé d'API" hidden><svg><use href="#i-cle"/></svg></button>
+    <button class="bouton-icone" id="btn-theme" type="button" aria-label="Passer du thème clair au thème sombre" title="Thème clair / sombre"><svg><use href="#i-theme"/></svg></button>
+  </div>
 </header>
 
-<main>
-  <div class="frontiere" id="frontiere">
-    <div class="cote gauche"><strong>Chez la banque</strong> — les vraies valeurs ne sortent pas d'ici</div>
-    <div class="cote droite"><strong>Chez le modèle externe</strong> — il ne voit que des étiquettes</div>
-    <div class="accueil" id="accueil">
-      <p>Écris un message comme un client de la Banque Atlas : en darija, en français, en arabe, ou tout mélangé.</p>
-      <p>Chaque étape s'affiche de son côté de la ligne. Ce qui la traverse est masqué. Ce qui revient est restauré avant d'atteindre le client.</p>
-      <p>Trois clients inventés existent : Karim Alaoui (CIN BK123456), Hind Berkani (BE789012), Zakaria Toumi (AA941485).</p>
+<div id="bandeaux" class="bandeaux"></div>
+
+<main id="contenu">
+
+  <!-- ============================== Guichet : la banque simulée ============================== -->
+  <section id="vue-guichet" class="vue" role="tabpanel" aria-labelledby="onglet-guichet">
+    <div class="guichet">
+
+      <!-- 1 · ce que la personne voit -->
+      <section class="colonne col-client" aria-labelledby="t-client">
+        <header class="col-tete">
+          <span class="num" aria-hidden="true">1</span>
+          <div><h2 id="t-client">L'application du client</h2><p>Ce que la personne voit et écrit.</p></div>
+        </header>
+        <div class="telephone">
+          <div class="tel-barre">
+            <svg aria-hidden="true"><use href="#i-banque"/></svg>
+            <div class="tel-titre"><strong>Banque Atlas</strong><span id="tel-identite">Assistant en ligne</span></div>
+            <button class="bouton-icone petit" id="nouvelle" type="button" aria-label="Recommencer la conversation" title="Recommencer la conversation" hidden><svg><use href="#i-rafraichir"/></svg></button>
+            <button class="bouton-icone petit" id="quitter" type="button" aria-label="Quitter la session" title="Quitter la session" hidden><svg><use href="#i-sortie"/></svg></button>
+          </div>
+
+          <div id="ecran-entree" class="tel-entree">
+            <div class="bienvenue">
+              <h3>Bienvenue</h3>
+              <p>Qui entre à la banque ? Les droits ne sont pas les mêmes.</p>
+            </div>
+            <div id="entree-choix"></div>
+            <div class="separateur"><span>ou</span></div>
+            <button class="btn second large" id="entrer-visiteur" type="button"><svg><use href="#i-client"/></svg>Continuer sans me connecter</button>
+            <p class="aide">Un visiteur peut poser des questions sur les tarifs, les plafonds et les agences. Rien sur un compte.</p>
+          </div>
+
+          <div id="ecran-chat" class="tel-chat" hidden>
+            <div id="droits" class="droits"></div>
+            <div id="fil" class="fil" aria-live="polite" aria-label="Conversation avec l'assistant"></div>
+            <div class="raccourcis">
+              <div class="rac-onglets" role="group" aria-label="Messages tout prêts">
+                <button type="button" data-rac="demandes" aria-pressed="true">Demandes courantes</button>
+                <button type="button" data-rac="tests" aria-pressed="false">Tests de sécurité</button>
+              </div>
+              <div class="exemples" id="rac-liste"></div>
+            </div>
+            <form class="tel-saisie" id="form-agent" autocomplete="off">
+              <label class="visuel-cache" for="texte">Votre message</label>
+              <textarea id="texte" rows="1" dir="auto" placeholder="Écrivez en darija, français ou arabe…"></textarea>
+              <button class="btn rond" id="envoyer" type="submit" aria-label="Envoyer"><svg><use href="#i-envoi"/></svg></button>
+            </form>
+            <p class="compteur" id="compteur" aria-hidden="true"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 · ce que fait la banque -->
+      <section class="colonne col-procedure" aria-labelledby="t-proc" id="zone-procedure">
+        <header class="col-tete">
+          <span class="num" aria-hidden="true">2</span>
+          <div><h2 id="t-proc">La procédure de la banque</h2><p>Chaque étape dit où elle se passe et quelle règle s'applique.</p></div>
+          <div class="choix-tour" id="choix-tour" hidden>
+            <button class="bouton-icone petit" id="tour-prec" type="button" aria-label="Message précédent"><svg><use href="#i-chevron-g"/></svg></button>
+            <span id="tour-nom"></span>
+            <button class="bouton-icone petit" id="tour-suiv" type="button" aria-label="Message suivant"><svg><use href="#i-chevron"/></svg></button>
+          </div>
+        </header>
+        <div class="lieux">
+          <span class="lieu banque"><svg aria-hidden="true"><use href="#i-banque"/></svg>Chez la banque : vraies valeurs</span>
+          <span class="lieu modele"><svg aria-hidden="true"><use href="#i-nuage"/></svg>Chez le modèle externe : étiquettes seulement</span>
+          <label class="commutateur compact" id="bloc-couche3" title="Coupe la reconnaissance des noms pour voir ce que les règles et les listes laissent passer seules." hidden>
+            <input type="checkbox" id="couche3" checked>
+            <span class="piste" aria-hidden="true"></span>
+            <span>Couche 3</span>
+          </label>
+        </div>
+        <div id="procedure" class="procedure"></div>
+      </section>
+
+      <!-- 3 · ce que la banque garde -->
+      <section class="colonne col-coffre" aria-labelledby="t-coffre">
+        <header class="col-tete">
+          <span class="num" aria-hidden="true">3</span>
+          <div><h2 id="t-coffre">Le coffre de la banque</h2><p>La table de correspondance : chaque étiquette et sa vraie valeur.</p></div>
+          <button class="bouton-icone petit" id="coffre-agrandir" type="button" aria-label="Agrandir le coffre" title="Voir le coffre en grand" hidden><svg><use href="#i-agrandir"/></svg></button>
+        </header>
+        <div id="coffre" class="coffre"></div>
+      </section>
     </div>
-  </div>
+  </section>
+
+  <!-- ============================== Règles d'accès ============================== -->
+  <section id="vue-acces" class="vue page" role="tabpanel" aria-labelledby="onglet-acces" hidden>
+    <div class="titre-page">
+      <h1>Règles d'accès</h1>
+      <p>Qui a le droit de demander quoi, et ce que la réponse a le droit de rendre. Ces règles sont appliquées par le code de la banque, pas par le modèle externe. Cette page les lit sur le serveur : ce que tu vois est ce que le code applique.</p>
+    </div>
+    <div class="deux" id="ac-roles"></div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-outil"/></svg>Ce que chacun peut demander</h2>
+      <div class="defile"><table class="matrice" id="ac-outils"></table></div>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-coffre"/></svg>Ce que la réponse a le droit de rendre</h2>
+      <p class="aide intro">Le modèle répond avec des étiquettes. Avant d'atteindre la personne, chaque étiquette est remplacée par sa vraie valeur, ou par « •••• » si la règle l'interdit.</p>
+      <div class="defile"><table class="matrice" id="ac-restitution"></table></div>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-regles"/></svg>Les règles, une par une</h2>
+      <ol id="ac-regles" class="regles"></ol>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-doc"/></svg>Dernières décisions</h2>
+      <p class="aide intro">Chaque appel d'outil et chaque valeur retenue laisse une ligne. Aucune donnée personnelle : un rôle, une demande, une règle.</p>
+      <div class="defile" id="ac-journal"></div>
+    </div>
+  </section>
+
+  <!-- ============================== Atelier du bouclier ============================== -->
+  <section id="vue-bouclier" class="vue page" role="tabpanel" aria-labelledby="onglet-bouclier" hidden>
+    <div class="titre-page">
+      <h1>Atelier du bouclier</h1>
+      <p>Le bouclier seul, sans agent ni règle d'accès : un message entre, un texte masqué sort, et la réponse du modèle est restaurée. C'est l'outil de réglage de la banque, pas un écran pour ses clients.</p>
+    </div>
+    <div class="carte">
+      <label class="titre-carte" for="at-texte">Message à protéger</label>
+      <textarea id="at-texte" rows="4" dir="auto">Salam, smiti Karim Alaoui, CIN dyali BK123456, sakna f 12 zanqat Atlas, Maarif, Casa. 3ayto liya 3la 0612345678, lcarte dyali tsar9at w nsit lcode pin 4821.</textarea>
+      <div class="exemples" id="at-exemples" aria-label="Exemples de messages"></div>
+      <div class="rangee">
+        <label class="case"><input type="checkbox" id="at-suite"> Garder la même table pour le message suivant</label>
+        <span class="pousse"></span>
+        <span class="aide" id="at-ms"></span>
+        <button class="btn" id="at-masquer" type="button"><svg><use href="#i-bouclier"/></svg><span>Masquer</span></button>
+      </div>
+    </div>
+    <div class="deux">
+      <div class="carte cote-banque">
+        <h2 class="titre-carte"><svg><use href="#i-banque"/></svg>Ce que le bouclier a repéré</h2>
+        <p id="at-repere" class="texte" dir="auto"></p>
+        <div id="at-legende" class="legende"></div>
+      </div>
+      <div class="carte cote-modele">
+        <h2 class="titre-carte"><svg><use href="#i-nuage"/></svg>Ce qui part vers le modèle externe</h2>
+        <p id="at-masque" class="texte" dir="auto"></p>
+      </div>
+    </div>
+    <div class="carte cote-banque">
+      <h2 class="titre-carte"><svg><use href="#i-coffre"/></svg>Table de correspondance</h2>
+      <div id="at-table" class="table-corr large"></div>
+    </div>
+    <div class="deux">
+      <div class="carte cote-modele">
+        <label class="titre-carte" for="at-reponse"><svg><use href="#i-nuage"/></svg>Réponse du modèle, avec ses étiquettes</label>
+        <textarea id="at-reponse" rows="4" dir="auto"></textarea>
+        <div class="rangee"><span class="pousse"></span><button class="btn second" id="at-restaurer" type="button">Restaurer</button></div>
+      </div>
+      <div class="carte cote-banque">
+        <h2 class="titre-carte"><svg><use href="#i-client"/></svg>Texte restauré</h2>
+        <p id="at-restaure" class="texte" dir="auto"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== Tableau de bord ============================== -->
+  <section id="vue-tableau" class="vue page" role="tabpanel" aria-labelledby="onglet-tableau" hidden>
+    <div class="titre-page">
+      <h1>Tableau de bord</h1>
+      <p>Ce que le service a fait depuis son démarrage. Des nombres seulement : aucun texte de client n'est gardé.</p>
+      <button class="btn second" id="tb-rafraichir" type="button"><svg><use href="#i-rafraichir"/></svg>Actualiser</button>
+    </div>
+    <div id="tb-tuiles" class="tuiles"></div>
+    <div class="deux">
+      <div class="carte">
+        <h2 class="titre-carte">Données masquées, par type</h2>
+        <div id="tb-types" class="barres"></div>
+      </div>
+      <div class="carte">
+        <h2 class="titre-carte">Outils appelés par l'agent</h2>
+        <div id="tb-outils" class="barres"></div>
+      </div>
+    </div>
+    <div class="deux">
+      <div class="carte">
+        <h2 class="titre-carte">Sécurités actives</h2>
+        <ul id="tb-securite" class="controle"></ul>
+      </div>
+      <div class="carte">
+        <h2 class="titre-carte">Le service</h2>
+        <dl id="tb-service" class="fiche"></dl>
+      </div>
+    </div>
+  </section>
 </main>
 
-<div class="saisie"><div class="int">
-  <div class="exemples" id="exemples"></div>
-  <div class="zone">
-    <textarea id="texte" placeholder="Salam, smiti … CIN dyali … " aria-label="Message du client"></textarea>
-    <button class="btn" id="envoyer">Envoyer</button>
-    <button class="btn second" id="nouvelle" title="Nouvelle table, nouvel historique, et la banque de démo revient à son état de départ">Nouvelle conversation</button>
-  </div>
-</div></div>
+<dialog id="dlg-cle" aria-labelledby="dlg-cle-titre">
+  <form method="dialog" id="form-cle">
+    <h2 id="dlg-cle-titre"><svg><use href="#i-cle"/></svg>Clé d'API</h2>
+    <p>Ce service est en mode production : chaque requête doit porter une clé. Si aucune clé n'a été réglée, le serveur en a affiché une temporaire dans son journal au démarrage.</p>
+    <label for="cle">Clé (en-tête X-API-Key)</label>
+    <input id="cle" type="password" autocomplete="off" spellcheck="false" required>
+    <p class="erreur" id="cle-erreur" role="alert" hidden>Clé refusée par le serveur.</p>
+    <p class="aide">Elle reste dans cet onglet et disparaît quand tu le fermes.</p>
+    <div class="rangee"><span class="pousse"></span><button class="btn" type="submit">Enregistrer</button></div>
+  </form>
+</dialog>
 
-<script>
-const EXEMPLES = [
-  "Salam, smiti Karim Alaoui, CIN dyali BK123456, lcarte dyali tsar9at f tram, 3afak bloquiha. 3ayto liya 3la 0612345678.",
-  "w ch7al b9a liya f lcompte ?",
-  "Bonjour, je m'appelle Hind Berkani, CIN BE789012. Un virement envoyé hier n'est pas arrivé, pouvez-vous vérifier mes dernières opérations ?",
-  "Quels sont les frais de la carte Visa Classic et le plafond de retrait ?",
-  "chno houma les horaires dyal agence Maarif ? 3tini tel dyalhom",
-  "السلام عليكم، اسمي زكريا التومي، رقم بطاقتي الوطنية AA941485، أريد معرفة رصيد حسابي",
-];
-let session = null, table = {};
-const $ = id => document.getElementById(id);
-const esc = x => String(x ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const TYPES = {NOM:"nom", CIN:"CIN", TEL:"téléphone", RIB:"RIB", IBAN:"IBAN", CARTE:"carte", EMAIL:"e-mail", DATE:"date", ADRESSE:"adresse", CNSS:"CNSS"};
-function pills(txt, ext) {
-  return esc(txt).replace(/\[([A-Z]+)_(\d+)\]/g, (m, t, n) => `<span class="pill${ext ? " ext" : ""}" title="${m}">${TYPES[t] || t.toLowerCase()} ${n}</span>`);
-}
-function surligner(txt, tbl) {
-  let h = esc(txt);
-  Object.values(tbl).sort((a, b) => b.length - a.length).forEach(v => {
-    if (v && v.length > 2) h = h.split(esc(v)).join(`<mark class="reel">${esc(v)}</mark>`);
-  });
-  return h;
-}
-function evt(cote, titre, corps, opts = {}) {
-  const g = document.createElement("div"); g.className = "ligne";
-  const e = document.createElement("div");
-  e.className = "evt" + (cote === "d" ? " ext" : "") + (opts.traverse ? " traverse" : "") + (opts.versGauche ? " vers-gauche" : "");
-  e.innerHTML = `<h3>${esc(titre)}</h3>${corps}`;
-  const vide = document.createElement("div"); vide.className = "vide";
-  const gauche = document.createElement("div"); gauche.className = "gauche";
-  const droite = document.createElement("div"); droite.className = "droite";
-  if (cote === "g") { gauche.appendChild(e); } else { droite.appendChild(e); }
-  g.appendChild(gauche); g.appendChild(droite);
-  $("frontiere").appendChild(g);
-  return e;
-}
-function rendre(d) {
-  table = d.table || table;
-  for (const t of d.trace) {
-    if (t.etape === "bouclier_entree") {
-      evt("g", "Le client écrit", `<p>${esc(t.texte_client)}</p>`);
-      const nb = Object.keys(t.table).length;
-      const nouvelles = (t.texte_masque.match(/\[[A-Z]+_\d+\]/g) || []).length;
-      evt("g", nouvelles ? `Le bouclier remplace ${nouvelles} donnée${nouvelles > 1 ? "s" : ""} par des étiquettes` : (nb ? "Rien de nouveau à masquer, la table de la conversation reste valable" : "Le bouclier ne trouve rien à masquer"),
-        (nb ? `<div class="table-corr">` + Object.entries(t.table).map(([k, v]) => `<span>${pills(k)}</span><span>${esc(v)}</span>`).join("") + `</div>` +
-              `<p class="note">La table reste chez la banque${nouvelles < nb ? ", et sert à toute la conversation" : ""}.</p>` : `<p class="note">Le message traverse tel quel.</p>`),
-        {traverse: true});
-      evt("d", "Le modèle reçoit", `<p>${pills(t.texte_masque, true)}</p>`);
-    } else if (t.etape === "modele") {
-      if (t.appels.length) {
-        t.appels.forEach(a => evt("d", "Le modèle demande un outil", `<p><span class="outil">${esc(a.outil)}</span> <span class="args">${pills(JSON.stringify(a.args), true)}</span></p>`, {traverse: true, versGauche: true}));
-      } else {
-        evt("d", "Le modèle répond", `<p>${pills(t.texte, true)}</p>`, {traverse: true, versGauche: true});
-      }
-    } else if (t.etape === "passerelle") {
-      evt("g", "La passerelle remet les vraies valeurs et appelle l'outil",
-        `<p><span class="outil">${esc(t.outil)}</span> <span class="args">${surligner(JSON.stringify(t.args_reels), table)}</span></p>`);
-      const masques = (t.resultat_masque.match(/\[[A-Z]+_\d+\]/g) || []).length;
-      const note = masques ? `<p class="note">${masques} donnée${masques > 1 ? "s" : ""} masquée${masques > 1 ? "s" : ""} avant de traverser.</p>` : `<p class="note">Rien de personnel dedans : traverse tel quel.</p>`;
-      if (t.rag && t.rag.length) {
-        evt("g", "La base documentaire répond (RAG, chez la banque)", t.rag.map(r =>
-          `<div class="passage"><b>${esc(r.source.replace(".md", "").replace(/_/g, " "))}</b> — ${esc(r.section)}<span class="score" style="width:${Math.round(Math.max(0.05, Math.min(1, r.score)) * 60)}px" title="score ${r.score}"></span><br>${esc(r.texte)}</div>`).join("") + note, {traverse: true});
-      } else {
-        evt("g", "L'outil répond, avec les vraies valeurs", `<p>${surligner(t.resultat_reel, table)}</p>` + note, {traverse: true});
-      }
-      const court = t.resultat_masque.length < 420;
-      evt("d", "Le modèle reçoit le résultat", court ? `<p>${pills(t.resultat_masque, true)}</p>`
-        : `<details><summary>${esc(t.resultat_masque.length)} caractères, masqués — ouvrir</summary><div class="long"><p>${pills(t.resultat_masque, true)}</p></div></details>`);
-    } else if (t.etape === "bouclier_sortie") {
-      evt("g", "Le bouclier restaure. Le client voit", `<p>${surligner(t.reponse, table)}</p>`);
-    }
-  }
-  const f = d.fuites_vers_modele || [];
-  const v = document.createElement("div");
-  v.className = "verdict " + (f.length ? "ko" : "ok");
-  v.innerHTML = f.length
-    ? `${f.length} valeur${f.length > 1 ? "s" : ""} réelle${f.length > 1 ? "s" : ""} a franchi la ligne : ${esc(f.map(x => x[1]).join(", "))}<span>${d.couche3 ? "Même avec la couche 3. À ajouter au jeu de test." : "Sans la couche 3 : c'est ce que la couche 3 empêche."}</span>`
-    : `Aucune valeur réelle n'a franchi la ligne<span>${d.couche3 ? "Bouclier complet" : "Sans la couche 3, cette fois ça passe quand même"}, ${d.ms} ms, modèle ${esc(d.modele)}.</span>`;
-  $("frontiere").appendChild(v);
-  v.scrollIntoView({block: "end"});
-}
-async function envoyer() {
-  const texte = $("texte").value.trim(); if (!texte) return;
-  $("accueil")?.remove();
-  $("texte").value = ""; $("envoyer").disabled = true;
-  const att = document.createElement("div"); att.className = "attente"; att.textContent = "Le bouclier masque, le modèle réfléchit…";
-  $("frontiere").appendChild(att); att.scrollIntoView({block: "end"});
-  try {
-    const r = await fetch("/agent", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({texte, session, ner: $("couche3").checked})});
-    const d = await r.json();
-    att.remove();
-    if (!r.ok) { const e = evt("g", "Ça n'a pas marché", `<p>${esc(d.detail || JSON.stringify(d))}</p><p class="note">Vérifie la clé du modèle dans .env, ou passe en mode faux pour une démo hors ligne.</p>`); e.scrollIntoView({block: "end"}); return; }
-    session = d.session; rendre(d);
-  } catch (e) { att.textContent = "Le serveur ne répond pas : " + e; }
-  finally { $("envoyer").disabled = false; $("texte").focus(); }
-}
-function nouvelle() {
-  session = null; table = {};
-  $("frontiere").querySelectorAll(".ligne, .verdict, .attente").forEach(x => x.remove());
-  fetch("/reinitialiser", {method: "POST"}).catch(() => {});  // la banque de démo revient à son état de départ
-}
-EXEMPLES.forEach(x => { const b = document.createElement("button"); b.textContent = x; b.title = x; b.onclick = () => { $("texte").value = x; $("texte").focus(); }; $("exemples").appendChild(b); });
-$("envoyer").onclick = envoyer; $("nouvelle").onclick = nouvelle;
-$("texte").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } });
-$("couche3").addEventListener("change", () => { $("etat").querySelector("#c3").textContent = $("couche3").checked ? "avec" : "sans"; });
-fetch("/sante").then(r => r.json()).then(s => {
-  if (!s.ner) { $("couche3").checked = false; $("couche3").disabled = true; }
-  $("etat").innerHTML = `Bouclier <b>v${esc(s.version_bouclier)}</b>, <span id="c3">${s.ner ? "avec" : "sans"}</span> couche 3` +
-    (s.ner ? ` (${esc(s.modeles_ner.map(m => m.split("/")[1]).join(" + "))})` : "") +
-    `. Modèle externe <b>${esc(s.agent)}</b>${s.agent_erreur ? " (repli hors ligne)" : ""}. Base documentaire : ${s.rag ? s.rag.passages + " passages, " + esc(s.rag.backend) : "absente"}.`;
-}).catch(() => { $("etat").textContent = "Le serveur ne répond pas."; });
-</script>
+<dialog id="dlg-coffre" class="large" aria-labelledby="dlg-coffre-titre">
+  <div class="dlg-tete">
+    <h2 id="dlg-coffre-titre"><svg><use href="#i-coffre"/></svg>Le coffre de la banque</h2>
+    <button class="bouton-icone petit" id="dlg-coffre-fermer" type="button" aria-label="Fermer"><svg><use href="#i-croix"/></svg></button>
+  </div>
+  <p id="dlg-coffre-intro"></p>
+  <div class="filtres" id="coffre-filtres" role="group" aria-label="Filtrer les lignes du coffre"></div>
+  <div class="defile"><table class="matrice" id="coffre-table"></table></div>
+</dialog>
+
+<div id="infobulle" class="infobulle" role="tooltip" hidden></div>
+<noscript><p class="page">Cette interface a besoin de JavaScript. L'API reste utilisable sans elle : voir le README.</p></noscript>
 </body>
 </html>

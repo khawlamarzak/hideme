@@ -1,0 +1,10 @@
+[project]
+name = "hideme"
+version = "3.3.0"
+description = "Bouclier de données personnelles pour agents bancaires (darija, français, arabe)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unitaires"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]

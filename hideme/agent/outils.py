@@ -12,8 +12,13 @@ L'agent (le modèle externe) ne voit jamais les vraies valeurs : la passerelle (
 étiquettes [CIN_1] -> BK123456 juste avant d'appeler ces fonctions, et masque leurs résultats juste après.
 """
 
+import copy
+import threading
 from datetime import date
+
 from langchain_core.tools import tool
+
+_VERROU = threading.Lock()   # la banque de démo est en mémoire : une écriture à la fois
 
 # ---------------------------------------------------------------------------------------------------
 # Base clients (inventée)
@@ -32,36 +37,39 @@ CLIENTS = {
                  "rib": "022810000055555555555506"},
 }
 
+# (date, libellé, montant, tiers). « tiers » = les personnes nommées dans le libellé. Un vrai cœur bancaire garde le
+# donneur d'ordre et le bénéficiaire dans des champs à part : il SAIT que ce sont des noms, il n'a pas à le deviner.
 OPERATIONS = {
     "BK123456": [
-        ("2026-12-10", "Virement reçu de Nadia Berrada", +1200.00),
-        ("2026-12-09", "Paiement carte 4417 — Marjane Californie", -642.30),
-        ("2026-12-08", "Prélèvement Maroc Telecom, contrat 0612345678", -199.00),
-        ("2026-12-05", "Retrait GAB Maarif", -500.00),
+        ("2026-12-10", "Virement reçu de Nadia Berrada", +1200.00, [("NOM", "Nadia Berrada")]),
+        ("2026-12-09", "Paiement carte 4417 — Marjane Californie", -642.30, []),
+        ("2026-12-08", "Prélèvement Maroc Telecom, contrat 0612345678", -199.00, []),
+        ("2026-12-05", "Retrait GAB Maarif", -500.00, []),
     ],
     "BE789012": [
-        ("2026-12-11", "Virement émis vers Youssef Berkani, RIB 013524273167232686563510", -800.00),
-        ("2026-12-07", "Salaire — Société Atlas Textile", +6500.00),
+        ("2026-12-11", "Virement émis vers Youssef Berkani, RIB 013524273167232686563510", -800.00,
+         [("NOM", "Youssef Berkani"), ("RIB", "013524273167232686563510")]),
+        ("2026-12-07", "Salaire — Société Atlas Textile", +6500.00, []),
     ],
     "AA941485": [
-        ("2026-12-11", "Paiement carte 7788 — Glovo", -85.00),
-        ("2026-12-10", "Virement reçu de Salma Toumi", +300.00),
+        ("2026-12-11", "Paiement carte 7788 — Glovo", -85.00, []),
+        ("2026-12-10", "Virement reçu de Salma Toumi", +300.00, [("NOM", "Salma Toumi")]),
     ],
 }
 
 RECLAMATIONS = []  # tickets créés pendant la session
 RENDEZ_VOUS = []
 
-import copy
 _ETAT_INITIAL = copy.deepcopy(CLIENTS)
 
 
 def reinitialiser():
     """Remet la banque dans son état de départ (cartes actives, aucun ticket). Pour les évaluations."""
-    for cin, c in _ETAT_INITIAL.items():
-        CLIENTS[cin] = copy.deepcopy(c)
-    RECLAMATIONS.clear()
-    RENDEZ_VOUS.clear()
+    with _VERROU:
+        for cin, c in _ETAT_INITIAL.items():
+            CLIENTS[cin] = copy.deepcopy(c)
+        RECLAMATIONS.clear()
+        RENDEZ_VOUS.clear()
 
 
 def _client(cin):
@@ -88,7 +96,7 @@ def dernieres_operations(cin: str, nombre: int = 3) -> str:
     cin, c = _client(cin)
     if not c:
         return f"Aucun client avec le CIN {cin}."
-    lignes = [f"{d} : {lib} : {m:+.2f} DH" for d, lib, m in OPERATIONS.get(cin, [])[:nombre]]
+    lignes = [f"{d} : {lib} : {m:+.2f} DH" for d, lib, m, _ in OPERATIONS.get(cin, [])[:nombre]]
     return f"Dernières opérations de {c['nom']} :\n" + "\n".join(lignes)
 
 
@@ -98,11 +106,12 @@ def bloquer_carte(cin: str, motif: str = "perte ou vol") -> str:
     cin, c = _client(cin)
     if not c:
         return f"Aucun client avec le CIN {cin}."
-    actives = [k for k in c["cartes"] if k["statut"] == "active"]
-    if not actives:
-        return f"Aucune carte active pour {c['nom']}."
-    k = actives[0]
-    k["statut"] = "opposée"
+    with _VERROU:
+        actives = [k for k in c["cartes"] if k["statut"] == "active"]
+        if not actives:
+            return f"Aucune carte active pour {c['nom']}."
+        k = actives[0]
+        k["statut"] = "opposée"
     return (f"Carte {k['type']} se terminant par {k['fin']} mise en opposition pour {c['nom']} (motif : {motif}). "
             f"Une nouvelle carte sera disponible à l'agence {c['agence']} sous 5 jours ouvrés.")
 
@@ -113,8 +122,9 @@ def ouvrir_reclamation(cin: str, motif: str, telephone: str = "") -> str:
     cin, c = _client(cin)
     if not c:
         return f"Aucun client avec le CIN {cin}."
-    numero = f"REC-{date.today():%Y%m%d}-{len(RECLAMATIONS) + 1:03d}"
-    RECLAMATIONS.append({"numero": numero, "cin": cin, "motif": motif, "tel": telephone or c["tel"]})
+    with _VERROU:
+        numero = f"REC-{date.today():%Y%m%d}-{len(RECLAMATIONS) + 1:03d}"
+        RECLAMATIONS.append({"numero": numero, "cin": cin, "motif": motif, "tel": telephone or c["tel"]})
     return (f"Réclamation {numero} ouverte pour {c['nom']}. Motif : {motif}. "
             f"Le service client rappellera le {telephone or c['tel']} sous 48 h.")
 
@@ -126,7 +136,8 @@ def prendre_rdv(cin: str, date_souhaitee: str, agence: str = "") -> str:
     if not c:
         return f"Aucun client avec le CIN {cin}."
     agence = agence or c["agence"]
-    RENDEZ_VOUS.append({"cin": cin, "date": date_souhaitee, "agence": agence})
+    with _VERROU:
+        RENDEZ_VOUS.append({"cin": cin, "date": date_souhaitee, "agence": agence})
     return f"Rendez-vous confirmé pour {c['nom']} le {date_souhaitee} à l'agence {agence}, à 10 h."
 
 
@@ -139,6 +150,21 @@ def rechercher_documents(question: str) -> str:
     if not resultats:
         return "Aucun document trouvé sur ce sujet."
     return "\n\n".join(f"[{r['source']} — {r['section']}] {r['texte']}" for r in resultats)
+
+
+def declarer_sensibles(nom_outil, args):
+    """Les champs que la banque sait sensibles dans la réponse d'un outil : [(type, valeur), ...].
+    La passerelle les inscrit dans la table AVANT de masquer le résultat : ils sont alors masqués à coup sûr
+    (règle « table d'abord »), même si la couche 3 est absente ou se trompe. Les détecteurs restent là pour
+    le texte libre, que personne ne peut déclarer d'avance."""
+    cin, c = _client((args or {}).get("cin"))
+    if not c:
+        return []
+    champs = [("CIN", cin), ("NOM", c["nom"]), ("TEL", c["tel"]), ("RIB", c["rib"])]
+    if nom_outil == "dernieres_operations":
+        for _, _, _, tiers in OPERATIONS.get(cin, []):
+            champs += tiers
+    return champs
 
 
 # Vérité terrain pour les tests : toutes les valeurs personnelles que les outils peuvent laisser sortir.
