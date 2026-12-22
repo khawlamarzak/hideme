@@ -25,8 +25,10 @@ Lancer en local (sans NER si torch manque) :
 Lancer avec Docker (NER inclus) : voir Dockerfile.
 """
 
+import importlib.util
 import os
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -34,45 +36,52 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import Depends, FastAPI, HTTPException  # noqa: E402
 from fastapi.responses import HTMLResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from hideme import bouclier  # noqa: E402
+from hideme.securite import exiger_cle_api  # noqa: E402
 
-VERSION_BOUCLIER = "2.2"
+VERSION_BOUCLIER = "2.3"
 app = FastAPI(title="HIDEme — bouclier de données personnelles", version="0.1")
 
 NER = None
 MODELES_NER = []
 TABLES = {}          # id -> {"table": {...}, "t": heure de création}
 DUREE_TABLE_S = 3600
+MAX_TABLES = int(os.environ.get("HIDEME_MAX_TABLES", "500"))
+_VERROU_TABLES = threading.Lock()
 
 
 def _charger_ner():
     global NER, MODELES_NER, VERSION_BOUCLIER
     voulu = os.environ.get("HIDEME_NER")
     if voulu is None:
-        try:
-            import torch  # noqa: F401
-            voulu = "1"
-        except ImportError:
-            voulu = "0"
+        # Défaut : ne charger la couche 3 que si torch ET transformers sont installés.
+        # (Avant : torch seul suffisait → l'API plantait au démarrage sans transformers.)
+        pret = (importlib.util.find_spec("torch") is not None
+                and importlib.util.find_spec("transformers") is not None)
+        voulu = "1" if pret else "0"
     if voulu != "1":
         return
-    from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
-    seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
-    noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
-    if os.environ.get("HIDEME_NER_MODELE2"):
-        noms.append(os.environ["HIDEME_NER_MODELE2"])
-    detecteurs = []
-    for nom in noms:
-        d = DetecteurNER(nom, seuil=seuil)
-        print(f"[HIDEme] couche 3 chargée : {nom} en {d.temps_chargement:.1f} s", flush=True)
-        detecteurs.append(d)
-    NER = detecteurs if len(detecteurs) > 1 else detecteurs[0]
-    MODELES_NER = noms
-    VERSION_BOUCLIER = "3.1 (union)" if len(noms) > 1 else "3"
+    try:
+        from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
+        seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
+        noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
+        if os.environ.get("HIDEME_NER_MODELE2"):
+            noms.append(os.environ["HIDEME_NER_MODELE2"])
+        detecteurs = []
+        for nom in noms:
+            d = DetecteurNER(nom, seuil=seuil)
+            print(f"[HIDEme] couche 3 chargée : {nom} en {d.temps_chargement:.1f} s", flush=True)
+            detecteurs.append(d)
+        NER = detecteurs if len(detecteurs) > 1 else detecteurs[0]
+        MODELES_NER = noms
+        VERSION_BOUCLIER = "3.2 (union)" if len(noms) > 1 else "3.2"
+    except Exception as e:  # noqa: BLE001 - l'API doit rester utilisable sans NER
+        NER, MODELES_NER = None, []
+        print(f"[HIDEme] couche 3 non chargée : {type(e).__name__}: {e}", flush=True)
 
 
 @app.on_event("startup")
@@ -96,13 +105,13 @@ def _nettoyer_tables():
         del TABLES[k]
 
 
-@app.get("/sante")
+@app.get("/sante", dependencies=[Depends(exiger_cle_api)])
 def sante():
     return {"ok": True, "version_bouclier": VERSION_BOUCLIER, "ner": NER is not None,
             "modeles_ner": MODELES_NER, "tables_en_memoire": len(TABLES)}
 
 
-@app.post("/masquer")
+@app.post("/masquer", dependencies=[Depends(exiger_cle_api)])
 def masquer(m: Message):
     if not m.texte.strip():
         raise HTTPException(400, "texte vide")
@@ -110,8 +119,12 @@ def masquer(m: Message):
     entites = bouclier.detecter(m.texte, NER)
     texte_masque, table = bouclier.masquer_avec(m.texte, entites)
     ident = uuid.uuid4().hex[:12]
-    _nettoyer_tables()
-    TABLES[ident] = {"table": table, "t": time.time()}
+    with _VERROU_TABLES:
+        _nettoyer_tables()
+        if len(TABLES) >= MAX_TABLES:              # borne mémoire : on évince la plus ancienne
+            plus_ancienne = min(TABLES, key=lambda k: TABLES[k]["t"])
+            TABLES.pop(plus_ancienne, None)
+        TABLES[ident] = {"table": table, "t": time.time()}
     reponse = {
         "id": ident,
         "texte_masque": texte_masque,
@@ -124,12 +137,16 @@ def masquer(m: Message):
     return reponse
 
 
-@app.post("/restaurer")
+@app.post("/restaurer", dependencies=[Depends(exiger_cle_api)])
 def restaurer(r: Restauration):
     if r.table is not None:
         table = r.table
-    elif r.id and r.id in TABLES:
-        table = TABLES[r.id]["table"]
+    elif r.id:
+        with _VERROU_TABLES:
+            entree = TABLES.get(r.id)
+            table = dict(entree["table"]) if entree else None
+        if table is None:
+            raise HTTPException(404, "identifiant inconnu ou expiré ; fournis `id` ou `table`")
     else:
         raise HTTPException(404, "identifiant inconnu ou expiré ; fournis `id` ou `table`")
     return {"texte": bouclier.restaurer(r.texte, table)}

@@ -2,7 +2,9 @@
 .git/
 __pycache__/
 *.pyc
-docs/
+*.pyo
+runs/
 notebooks/
 .env
 .DS_Store
+*.log

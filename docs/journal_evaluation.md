@@ -17,6 +17,7 @@ Un message peut contenir plusieurs données. Les scores sont sur les données, p
 | 2026-12-10 | v2.2 | Khawla, série reformulée | 17 | 100 % | 100 % | 0 | 0 |
 | 2026-12-10 | v2.2 | rédigé par Claude, 43 msgs | 59 | 98 % | 100 % | 1 | 0 |
 | 2026-12-10 | v2.2 | généré v0, 50 msgs | 71 | 100 % | 100 % | 0 | 0 |
+| 2026-12-22 | **v2.3** (contexte fort + signature « ici », sans NER) | noms inconnus 45 msgs | 85 | **81 %** (69/85) | **100 %** | 16 noms | 0 |
 
 ## Ce que les messages bruts de Khawla ont révélé (v2.1 → 50 %)
 
@@ -85,3 +86,64 @@ Lecture : sans NER, le bouclier ne tient que par les listes et le contexte. Dès
 le prénom aussi (famille B), ou qu'il n'y a pas de mot de contexte (famille C), tout passe. C'est le cas réel
 d'une banque qui reçoit des clients aux noms rares. La couche 3 n'est pas un bonus : c'est elle qui tient la
 promesse « masquer les noms qu'on ne connaît pas ».
+
+## Plateforme multi-agents (22 décembre 2026)
+
+Mesure complète : `python tests/eval_plateforme.py --ner` — rapport `docs/eval_plateforme.md`.
+Modèle : `MockLLM` déterministe (hors ligne) + couche 3 XLM-R. 100 scénarios Banque Atlas, 50 questions RAG.
+
+| Mesure | Avec bouclier | Sans bouclier |
+|---|---|---|
+| Scénarios réussis | 100 / 100 | 100 / 100 |
+| Payloads contenant une valeur réelle | **0** | **213** |
+| Scénarios avec au moins une fuite | 0 | 73 |
+| Durée moyenne par message | 205,13 ms | 6,79 ms |
+| Durée p95 | 415,18 ms | 9,59 ms |
+| RAG : bon document en 1er / fidélité | 50/50 · 50/50 | — |
+
+Variante sans NER (`docs/eval_plateforme_sans_ner.md`) : mêmes 100/100 et 0 fuite, 10,34 ms de moyenne.
+L'objectif < 300 ms est tenu en moyenne avec le NER (205 ms), pas au p95 (415 ms) sur CPU.
+
+La baisse de réussite due au masquage est de 0 point (cible ≤ 5). Le MockLLM valide l'architecture
+(restauration des arguments, masquage des résultats d'outil et des documents RAG, absence de fuite),
+pas la qualité d'un vrai LLM : refaire la mesure avec `HIDEME_LLM=openai` avant de conclure.
+
+## Bouclier v2.3 — noms inconnus sans NER (22 décembre 2026)
+
+Deux règles ajoutées dans `hideme/detecteurs/listes.py`, sans modèle :
+1. **contexte fort** : après `smit…`, `je m'appelle`, `mon nom`, `اسمي`, etc., un nom inconnu
+   des listes (1 ou 2 mots plausibles) est masqué — familles A et B ;
+2. **signature « Prénom Nom ici »** : deux mots plausibles suivis de « ici » sont un nom.
+
+Mesure sur le jeu « noms inconnus » (45 messages, 85 données), sans couche 3 :
+
+| | v2.2 | v2.3 |
+|---|---|---|
+| Noms trouvés | 9 / 45 | **29 / 45** |
+| Rappel strict (toutes données) | 58 % | **81 %** (69/85) |
+| Précision | 100 % | 100 % |
+| Fuites | 36 noms | 16 noms |
+| Fausses alertes | 0 | 0 |
+
+Non-régression : généré 50 msgs = 71/71 ; manuel 62 msgs (86 données) = 85/86, 1 fuite
+(« Ettalbi Soufiane », famille C, sans contexte — reste le rôle du NER), 0 fausse alerte.
+Le détail des correctifs de sécurité est dans `docs/CORRECTIONS_2026-12-22.md`.
+
+## Bouclier v3.2 — v2.3 + XLM-R, mesuré sur cette machine (22 décembre 2026)
+
+Le 22/12 : `pip install -r requirements-ner.txt`, `pip install -U protobuf` (corrige l'erreur
+gencode 7.36 / runtime 6.33 du tokenizer SentencePiece), téléchargement de
+`Davlan/xlm-roberta-base-ner-hrl` (~1 Go). Filtre NER ajouté : `MOTS_NER_A_IGNORER` (Smiya, Ana…).
+
+| Jeu (v2.3 + XLM-R, seuil 0,5) | Rappel strict | Masquage | Précision | Fuites | FA |
+|---|---|---|---|---|---|
+| Généré, 50 msgs (71 données) | **100 %** (71/71) | 100 % | 100 % | 0 | 0 |
+| Manuel, 62 msgs (86 données) | **100 %** (86/86) | 100 % | 100 % | 0 | 0 |
+| Noms inconnus, 45 msgs (85 données) | **92 %** (78/85) | 91 % (77/85) | 98,7 % | 6 noms (2 partiels) | 0 |
+
+Rappel de la trace : v3 historique (sans les règles v2.3) = 80 % strict, 14 noms ratés, 2 FA.
+Restent 6 noms ratés : « salma chekkouri », « OMAR KARROUM » (après « carte de »),
+« RACHIDA JELLOUL », « HAKIMA ZERHOUNI », « زكريا ضايفي », « ZAKARIYA MOUTAOUAKKIL » (signatures).
+JSON : `docs/eval_bouclier_v3_2_*.json`, détail : `docs/details_v3_2_noms_inconnus.txt`.
+La couche 3 est désormais chargée par défaut si `torch` + `transformers` sont présents
+(`HIDEME_PLATEFORME_NER=0` ou `HIDEME_NER=0` pour la couper).

@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-22T15:09:15+00:00",
+  "modele": "mock-déterministe (hors ligne)",
+  "couche3_ner": false,
+  "nb_scenarios": 100,
+  "nb_questions_rag": 50,
+  "scenarios": {
+    "avec_bouclier": {
+      "n": 100,
+      "route_ok": 100,
+      "outil_ok": 100,
+      "arguments_ok": 100,
+      "source_ok": 100,
+      "reponse_ok": 100,
+      "succes": 100,
+      "fuites_payloads": 0,
+      "scenarios_avec_fuite": 0,
+      "sessions_fuite": 0,
+      "tokens_estimes": 27330,
+      "echecs": [],
+      "duree_moyenne_ms": 10.34,
+      "duree_p50_ms": 9.09,
+      "duree_p95_ms": 9.98,
+      "tokens_estimes_moyens": 273,
+      "taux_reussite": 1.0,
+      "par_langue": {
+        "fr": {
+          "n": 48,
+          "succes": 48
+        },
+        "darija": {
+          "n": 13,
+          "succes": 13
+        },
+        "arabizi": {
+          "n": 13,
+          "succes": 13
+        },
+        "ar": {
+          "n": 13,
+          "succes": 13
+        },
+        "mixte": {
+          "n": 13,
+          "succes": 13
+        }
+      }
+    },
+    "sans_bouclier": {
+      "n": 100,
+      "route_ok": 100,
+      "outil_ok": 100,
+      "arguments_ok": 100,
+      "source_ok": 100,
+      "reponse_ok": 100,
+      "succes": 100,
+      "fuites_payloads": 213,
+      "scenarios_avec_fuite": 73,
+      "sessions_fuite": 0,
+      "tokens_estimes": 27752,
+      "echecs": [],
+      "duree_moyenne_ms": 6.43,
+      "duree_p50_ms": 7.48,
+      "duree_p95_ms": 8.83,
+      "tokens_estimes_moyens": 278,
+      "taux_reussite": 1.0,
+      "par_langue": {
+        "fr": {
+          "n": 48,
+          "succes": 48
+        },
+        "darija": {
+          "n": 13,
+          "succes": 13
+        },
+        "arabizi": {
+          "n": 13,
+          "succes": 13
+        },
+        "ar": {
+          "n": 13,
+          "succes": 13
+        },
+        "mixte": {
+          "n": 13,
+          "succes": 13
+        }
+      }
+    }
+  },
+  "rag": {
+    "n": 50,
+    "hit@1": 50,
+    "hit@3": 50,
+    "fidelite": 50,
+    "fuites_payloads": 0,
+    "tokens_estimes": 15167,
+    "echecs": [],
+    "hit@1_taux": 1.0,
+    "hit@3_taux": 1.0,
+    "fidelite_taux": 1.0,
+    "tokens_estimes_moyens": 303
+  }
+}
