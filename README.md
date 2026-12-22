@@ -259,7 +259,10 @@ Documentation : [docs/GUIDE_HIDEME.md](docs/GUIDE_HIDEME.md),
 [docs/eval_plateforme.md](docs/eval_plateforme.md). Les mesures du bouclier principal à jour
 (v3.3–v3.5) sont dans [docs/journal_evaluation.md](docs/journal_evaluation.md).
 
-📄 **Rapport final du projet (33 pages, 13 figures, 12 tableaux)** :
+📄 **Rapport final du projet (53 pages, 13 figures, 20 tableaux), conforme au template PFA IADATA** :
 [docs/RAPPORT_FINAL_HIDEme.pdf](docs/RAPPORT_FINAL_HIDEme.pdf) (PDF) ·
-[docs/RAPPORT_FINAL_HIDEme.docx](docs/RAPPORT_FINAL_HIDEme.docx) (Word). Les captures et figures sont dans
+[docs/RAPPORT_FINAL_HIDEme.docx](docs/RAPPORT_FINAL_HIDEme.docx) (Word). Le rapport reprend la page de
+garde du template, la structure Dédicaces / Remerciements / Table des matières / Listes / Introduction
+générale / Chapitres 1–5 / Conclusion générale / Bibliographie et Nétographie / Annexes, et la mise en
+forme recommandée (Times New Roman 12, interligne 1,5, marges 2,5 cm). Les captures et figures sont dans
 `docs/figures/rapport/` ; le générateur est `docs/generer_rapport_final.py`.
