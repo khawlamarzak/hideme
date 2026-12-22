@@ -258,3 +258,8 @@ Documentation : [docs/GUIDE_HIDEME.md](docs/GUIDE_HIDEME.md),
 [docs/CORRECTIONS_2026-12-22.md](docs/CORRECTIONS_2026-12-22.md),
 [docs/eval_plateforme.md](docs/eval_plateforme.md). Les mesures du bouclier principal à jour
 (v3.3–v3.5) sont dans [docs/journal_evaluation.md](docs/journal_evaluation.md).
+
+📄 **Rapport final du projet (33 pages, 13 figures, 12 tableaux)** :
+[docs/RAPPORT_FINAL_HIDEme.pdf](docs/RAPPORT_FINAL_HIDEme.pdf) (PDF) ·
+[docs/RAPPORT_FINAL_HIDEme.docx](docs/RAPPORT_FINAL_HIDEme.docx) (Word). Les captures et figures sont dans
+`docs/figures/rapport/` ; le générateur est `docs/generer_rapport_final.py`.
