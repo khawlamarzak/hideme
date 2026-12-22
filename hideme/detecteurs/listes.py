@@ -798,6 +798,37 @@ def _contexte_prenom(texte, debut):
     return any(c in avant for c in CONTEXTE_PRENOM_SEUL) or bool(_RE_PRENOM_ANNONCE.search(avant))
 
 
+# Contextes « forts » : le nom qui suit est un nom de personne même s'il est
+# inconnu des listes (« smiti Nouhaila Lahbabi », « je m'appelle … », « mon nom … »).
+# Cela rattrape les familles A/B du jeu « noms inconnus » sans entraîner de modèle.
+_RE_FIN_CONTEXTE_FORT = re.compile(
+    r"(?:smit\w*|smiy\w*|je\s+m['’ ]?appelle|moi\s+c['’ ]?est|mon\s+nom|notre\s+nom|"
+    r"اسمي|سميتي|الاسم|sign[ée]|cordialement)\s*[:\-–,]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _contexte_nom_fort(texte, debut):
+    avant = texte[max(0, debut - 40):debut]
+    return _RE_FIN_CONTEXTE_FORT.search(avant) is not None
+
+
+def _lire_nom_apres_contexte_fort(mots, texte, i):
+    """Un ou deux mots plausibles comme nom, juste après un contexte fort."""
+    if not _ressemble_a_un_nom(mots[i][0]):
+        return None
+    if i + 1 < len(mots) and _colles(texte, mots[i][2], mots[i + 1][1]) \
+            and mots[i + 1][0] in PARTICULES and i + 2 < len(mots) \
+            and _colles(texte, mots[i + 1][2], mots[i + 2][1]) \
+            and _ressemble_a_un_nom(mots[i + 2][0]):
+        return i + 2
+    k = i
+    if i + 1 < len(mots) and _colles(texte, mots[i][2], mots[i + 1][1]) \
+            and _ressemble_a_un_nom(mots[i + 1][0]):
+        k = i + 1
+    return k
+
+
 def detecter_noms(texte, reserve):
     mots = [(norm(m.group()), m.start(), m.end()) for m in RE_MOT.finditer(texte)]
     trouves = _noms_apres_indice_fort(texte, reserve)
@@ -806,6 +837,30 @@ def detecter_noms(texte, reserve):
         debut_mot = mots[i][1]
         if not _libre(reserve, mots[i][1], mots[i][2]):
             i += 1
+            continue
+        # Contexte fort : « smiti X Y », « je m'appelle X Y », « اسمي X Y » — même inconnu des listes.
+        # On laisse les prénoms connus au parcours existant (il gère « sara el amrani », particules…).
+        if (mots[i][0] not in TITRES_SET and mots[i][0] not in PRENOMS_SET
+                and _contexte_nom_fort(texte, debut_mot)):
+            k_fort = _lire_nom_apres_contexte_fort(mots, texte, i)
+            if k_fort is not None and _libre(reserve, debut_mot, mots[k_fort][2]):
+                trouves.append({"debut": debut_mot, "fin": mots[k_fort][2], "type": "NOM",
+                                "valeur": texte[debut_mot:mots[k_fort][2]]})
+                reserve.append((debut_mot, mots[k_fort][2]))
+                i = k_fort + 1
+                continue
+        # Signature « Prénom Nom ici » : deux mots plausibles suivis de « ici »
+        # (« Bonjour, jalila bouziane ici. »). Les deux mots doivent être collés et
+        # le « ici » collé au second, ce qui limite les faux positifs.
+        if (i + 2 < len(mots) and mots[i + 2][0] == "ici"
+                and _ressemble_a_un_nom(mots[i][0]) and _ressemble_a_un_nom(mots[i + 1][0])
+                and _colles(texte, mots[i][2], mots[i + 1][1])
+                and _colles(texte, mots[i + 1][2], mots[i + 2][1])
+                and _libre(reserve, debut_mot, mots[i + 1][2])):
+            trouves.append({"debut": debut_mot, "fin": mots[i + 1][2], "type": "NOM",
+                            "valeur": texte[debut_mot:mots[i + 1][2]]})
+            reserve.append((debut_mot, mots[i + 1][2]))
+            i = i + 2
             continue
         # Titre + nom (ou prénom + nom) : "Mme Bennani", "Si Mohamed"
         if mots[i][0] in TITRES_SET and i + 1 < len(mots) and _colles(texte, mots[i][2], mots[i + 1][1]):

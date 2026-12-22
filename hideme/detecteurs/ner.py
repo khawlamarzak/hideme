@@ -36,6 +36,37 @@ def _libre(reserve, debut, fin):
     return all(fin <= d or debut >= f for d, f in reserve)
 
 
+# Mots de contexte que le NER prend parfois pour un prénom (« Smiya » dans
+# « Smiya dyal lcompte SALMA MAHBOUB »). Ce ne sont jamais des noms de personnes.
+MOTS_NER_A_IGNORER = {"smiya", "smiti", "smito", "smit", "smiy", "smia",
+                      "nom", "client", "titulaire", "compte", "salam", "bonjour", "ana", "salam"}
+
+
+def decouper_texte(texte, taille_max=1200, chevauchement=200):
+    """Fenêtres (debut, fin) pour un texte long, avec chevauchement et coupure sur un espace.
+
+    Le pipeline XLM-R tronque au-delà d'environ 512 tokens : sans découpage, les noms
+    situés à la fin d'un message long n'étaient jamais détectés. Chaque fenêtre est
+    analysée séparément puis les positions sont ramenées aux indices du texte entier.
+    """
+    n = len(texte)
+    if n <= taille_max:
+        return [(0, n)]
+    fenetres = []
+    debut = 0
+    while debut < n:
+        fin = min(n, debut + taille_max)
+        if fin < n:
+            coupe = texte.rfind(" ", debut + taille_max // 2, fin)
+            if coupe > debut:
+                fin = coupe
+        fenetres.append((debut, fin))
+        if fin >= n:
+            break
+        debut = max(debut + 1, fin - chevauchement)
+    return fenetres
+
+
 def _type_hideme(etiquette, adresses):
     """PER / PERS / PERSON / person -> NOM ; LOC / address -> ADRESSE (si activé) ; sinon None."""
     e = etiquette.upper()
@@ -119,6 +150,14 @@ class DetecteurNER:
         res = self.model.predict_entities(texte, self.etiquettes, threshold=self.seuil)
         return [(r["start"], r["end"], r["label"], float(r["score"])) for r in res]
 
+    def _bruts_decoupes(self, texte):
+        """Comme _brut, mais par fenêtres pour les textes longs (le pipeline tronque vers 512 tokens)."""
+        bruts = []
+        for d, f in decouper_texte(texte):
+            for debut, fin, etiquette, score in self._brut(texte[d:f]):
+                bruts.append((debut + d, fin + d, etiquette, score))
+        return bruts
+
     def detecter(self, texte, reserve=None):
         reserve = list(reserve) if reserve else []
         from hideme.detecteurs import noms
@@ -128,10 +167,10 @@ class DetecteurNER:
         elif self.casse_ciblee:
             copies.append((noms.casse_ciblee(texte), max(self.seuil, SEUIL_CASSE_CIBLEE)))
         with self._verrou:
-            bruts = list(self._brut(texte))
+            bruts = list(self._bruts_decoupes(texte))
             for copie, seuil in copies:
                 if copie != texte:  # même longueur : les positions valent pour le texte d'origine
-                    bruts += _surs_et_voisins(self._brut(copie), seuil, self.seuil)
+                    bruts += _surs_et_voisins(self._bruts_decoupes(copie), seuil, self.seuil)
         spans = []
         for debut, fin, etiquette, score in bruts:
             if score < self.seuil:
@@ -143,6 +182,8 @@ class DetecteurNER:
             if borne is None:
                 continue
             debut, fin = borne
+            if texte[debut:fin].strip().lower() in MOTS_NER_A_IGNORER:
+                continue
             spans.append({"debut": debut, "fin": fin, "type": type_, "valeur": texte[debut:fin], "score": score})
         trouves = []
         for s in _fusionner(texte, spans):

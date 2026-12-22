@@ -434,3 +434,33 @@ par 85 tests unitaires de plus (243 en tout) et par ces phrases rejouées avec l
 - Ces essais portent sur une quarantaine de phrases écrites par nous. Pour un nom ou un lieu « dans n'importe
   quelle phrase », il faut un modèle entraîné sur ce genre de messages (darija en lettres latines, minuscules,
   noms et adresses). C'est la prochaine étape proposée.
+
+---
+
+## Annexe — plateforme Streamlit et console de démonstration (notre variante)
+
+Cette annexe documente la seconde implémentation (`hideme/plateforme/` + `app/streamlit_app.py`),
+qui s'appuie sur le même bouclier (`hideme/bouclier.py`). Elle a été développée en parallèle sur
+une base antérieure (v2.2 → v2.3, puis v3.2 = v2.3 + XLM-R) ; ses chiffres historiques sont
+conservés dans `docs/eval_plateforme.md`, `docs/eval_plateforme_sans_ner.md`,
+`docs/eval_plateforme.json` et `docs/CORRECTIONS_2026-12-22.md`.
+
+Ce qu'elle apporte au projet :
+
+- une **console Streamlit en 9 vues** pour tester toutes les fonctionnalités (bouclier en direct,
+  agent, RAG, outils MCP, scénarios, sécurité, journal, évaluation) ;
+- une implémentation **LangGraph + MCP stdio + RAG TF-IDF** de l'orchestrateur et des deux agents ;
+- la **provenance des étiquettes** (`user` / `outil` / `rag`) : un jeton issu d'un document n'est
+  jamais restauré dans la réponse finale, et la passerelle ne restaure que les jetons du client ;
+- la neutralisation des **jetons forgés** (`[CIN_1]` tapé à la main) ;
+- la **liste des coordonnées publiques** de la banque (le numéro d'opposition et l'e-mail du
+  service client ne sont pas des données personnelles et ne sont plus masqués) ;
+- un **découpage NER des textes longs** (fenêtres de 1200 caractères, chevauchement 200) pour
+  éviter la troncature vers 512 tokens ;
+- deux règles de rappel **sans NER** (contexte fort `smit…` / `je m'appelle` / `اسمي`, signature
+  « Prénom Nom ici »), fusionnées avec les règles v3.x de `listes.py` ;
+- une clé d'API optionnelle (`HIDEME_API_KEY`, en-tête `X-API-Key`) pour sa propre API.
+
+Les scores du bouclier principal à jour sont ceux des sections v3.3 à v3.5 ci-dessus ; l'évaluation
+de la plateforme Streamlit (100 scénarios avec/sans bouclier, 50 questions RAG) se relance avec
+`python tests/eval_plateforme.py --ner` et s'écrit dans `docs/eval_plateforme.*`.

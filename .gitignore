@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .env
 .DS_Store
+runs/
+*.log
+.pytest_cache/

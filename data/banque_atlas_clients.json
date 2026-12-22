@@ -1,0 +1,138 @@
+{
+  "banque": "Banque Atlas (fictive)",
+  "devise": "MAD",
+  "clients": [
+    {
+      "id": "C01",
+      "nom": "Karim Alaoui",
+      "cin": "BK123456",
+      "telephone": "0612345678",
+      "email": "karim.alaoui@example.ma",
+      "adresse": "12 zanqat Atlas, Maarif, Casa",
+      "rib": "011780000000000000000150",
+      "solde": 12450.5,
+      "devise": "MAD"
+    },
+    {
+      "id": "C02",
+      "nom": "Fatima Zahra Bennani",
+      "cin": "AA941485",
+      "telephone": "0661234567",
+      "email": "fz.bennani@example.ma",
+      "adresse": "45 rue Ibn Sina, Agdal, Rabat",
+      "rib": "011780000000000000000247",
+      "solde": 785.25,
+      "devise": "MAD"
+    },
+    {
+      "id": "C03",
+      "nom": "Youssef El Idrissi",
+      "cin": "BE445566",
+      "telephone": "0701122334",
+      "email": "youssef.elidrissi@example.com",
+      "adresse": "8 Hay Riad, Rabat",
+      "rib": "011780000000000000000344",
+      "solde": 23000.0,
+      "devise": "MAD"
+    },
+    {
+      "id": "C04",
+      "nom": "Khadija Tazi",
+      "cin": "CD243667",
+      "telephone": "0522334455",
+      "email": "khadija.tazi@example.ma",
+      "adresse": "3 avenue Hassan II, Gueliz, Marrakech",
+      "rib": "011780000000000000000441",
+      "solde": 3400.75,
+      "devise": "MAD"
+    },
+    {
+      "id": "C05",
+      "nom": "Salma Chraibi",
+      "cin": "J456789",
+      "telephone": "0677889900",
+      "email": "salma.chraibi@example.ma",
+      "adresse": "22 bd Zerktouni, Maarif, Casablanca",
+      "rib": "011780000000000000000538",
+      "solde": 15600.1,
+      "devise": "MAD"
+    },
+    {
+      "id": "C06",
+      "nom": "Amine Berrada",
+      "cin": "AB98765",
+      "telephone": "0600112233",
+      "email": "amine.berrada@example.com",
+      "adresse": "5 rue 12, Agdal, Rabat",
+      "rib": "011780000000000000000635",
+      "solde": 980.0,
+      "devise": "MAD"
+    },
+    {
+      "id": "C07",
+      "nom": "Omar Amrani",
+      "cin": "S533532",
+      "telephone": "0709988776",
+      "email": "omar.amrani@example.ma",
+      "adresse": "17 hay Salam, Sale",
+      "rib": "011780000000000000000732",
+      "solde": 41250.3,
+      "devise": "MAD"
+    },
+    {
+      "id": "C08",
+      "nom": "Hajar Kettani",
+      "cin": "BL550400",
+      "telephone": "0655443322",
+      "email": "hajar.kettani@example.ma",
+      "adresse": "9 zanqa 3, Hay Hassani, Casa",
+      "rib": "011780000000000000000829",
+      "solde": 2150.0,
+      "devise": "MAD"
+    },
+    {
+      "id": "C09",
+      "nom": "Mehdi Ouazzani",
+      "cin": "AA275989",
+      "telephone": "0622334455",
+      "email": "mehdi.ouazzani@example.com",
+      "adresse": "31 derb Ghallef, Maarif, Casablanca",
+      "rib": "011780000000000000000926",
+      "solde": 6700.45,
+      "devise": "MAD"
+    },
+    {
+      "id": "C10",
+      "nom": "Zineb Lahlou",
+      "cin": "V441704",
+      "telephone": "0711223344",
+      "email": "zineb.lahlou@example.ma",
+      "adresse": "2 avenue Mohammed V, Gueliz, Marrakech",
+      "rib": "011780000000000000001023",
+      "solde": 18900.9,
+      "devise": "MAD"
+    },
+    {
+      "id": "C11",
+      "nom": "Rachid Bouazza",
+      "cin": "K123456",
+      "telephone": "0533445566",
+      "email": "rachid.bouazza@example.ma",
+      "adresse": "14 rue 5, Temara",
+      "rib": "011780000000000000001120",
+      "solde": 505.05,
+      "devise": "MAD"
+    },
+    {
+      "id": "C12",
+      "nom": "Imane Saidi",
+      "cin": "AA829022",
+      "telephone": "0644556677",
+      "email": "imane.saidi@example.ma",
+      "adresse": "7 lotissement Al Amal, Ain Sebaa, Casablanca",
+      "rib": "011780000000000000001217",
+      "solde": 33000.0,
+      "devise": "MAD"
+    }
+  ]
+}

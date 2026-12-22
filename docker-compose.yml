@@ -1,0 +1,31 @@
+# HIDEme — démo Streamlit (8501) + API de la plateforme (8001).
+#   docker compose up --build
+#   -> http://localhost:8501   et   http://localhost:8001/docs
+#
+# Le bouclier avec la couche 3 (NER, modèle XLM-R) reste dans le Dockerfile principal :
+#   docker build -t hideme-api .
+#   docker run --rm -p 8000:8000 hideme-api
+
+services:
+  demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.plateforme
+    ports:
+      - "8501:8501"
+    environment:
+      HIDEME_JOURNAL: /app/runs/journal.jsonl
+    volumes:
+      - ./runs:/app/runs
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.plateforme
+    command: ["uvicorn", "hideme.plateforme.api_plateforme:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    environment:
+      HIDEME_JOURNAL: /app/runs/journal.jsonl
+    volumes:
+      - ./runs:/app/runs

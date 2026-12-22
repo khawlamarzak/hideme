@@ -229,3 +229,32 @@ tests/unitaires/       pytest, sans modèle
 tests/eval_*.py        mesures du bouclier et de l'agent
 docs/                  journal d'évaluation, choix techniques
 ```
+
+---
+
+## Variante « plateforme Streamlit + console de démonstration »
+
+En plus du service principal (`hideme/agent`, interface sur `/`), cette branche intègre une seconde
+implémentation de démonstration autonome : `hideme/plateforme/` + `app/streamlit_app.py`. Elle
+utilise le même bouclier (`hideme/bouclier.py` : règles + listes + NER XLM-R) et les mêmes données
+fictives (Banque Atlas), avec :
+
+- orchestrateur **LangGraph** (route FAQ / action), agent FAQ (**RAG** TF-IDF sur 20 documents),
+  agent actions (**3 outils MCP stdio** : `consulter_solde`, `changer_telephone`, `ouvrir_reclamation`),
+  passerelle (restaure les arguments, masque les résultats) et journal JSONL ;
+- **provenance des étiquettes** (`user` / `outil` / `rag`) : les données d'un autre client trouvées
+  dans un document RAG ne sont jamais restaurées dans la réponse ;
+- **console Streamlit en 9 vues** : vue d'ensemble, bouclier (labo), agent, RAG, outils MCP, scénarios
+  & sécurité, journal, évaluation, à propos ;
+- 23 tests (`python -m unittest tests.test_plateforme`) et une évaluation dédiée
+  (`python tests/eval_plateforme.py --ner`).
+
+Lancement Windows en un clic : double-clique **`lancer_demo.bat`** (ou `streamlit run app/streamlit_app.py`
+→ http://localhost:8501). API de cette plateforme : `uvicorn hideme.plateforme.api_plateforme:app --port 8001`.
+Docker léger : `docker compose up --build` (8501 = console Streamlit, 8001 = API plateforme ; l'image
+principale avec NER reste celle du `Dockerfile` à la racine).
+
+Documentation : [docs/GUIDE_HIDEME.md](docs/GUIDE_HIDEME.md),
+[docs/CORRECTIONS_2026-12-22.md](docs/CORRECTIONS_2026-12-22.md),
+[docs/eval_plateforme.md](docs/eval_plateforme.md). Les mesures du bouclier principal à jour
+(v3.3–v3.5) sont dans [docs/journal_evaluation.md](docs/journal_evaluation.md).
