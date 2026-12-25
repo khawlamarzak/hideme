@@ -10,3 +10,6 @@ notebooks/
 .env
 .DS_Store
 *.log
+
+# le modèle entraîné est monté au lancement, pas copié dans l image
+modeles/

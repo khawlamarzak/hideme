@@ -1,10 +1,10 @@
 /* HIDEme — interface. JavaScript simple, sans dépendance, servi par l'API elle-même.
-   Quatre vues :
-     guichet   la banque simulée, en trois colonnes : l'application du client, la procédure de la banque étape
-               par étape, le coffre (la table de correspondance) ;
-     acces     les règles d'accès, lues sur le serveur (GET /regles), et les dernières décisions ;
-     bouclier  l'atelier : le bouclier seul, sans agent ;
-     tableau   les compteurs d'exploitation.
+   Cinq vues :
+     guichet     la conversation avec la banque simulée, et à côté ce qui se passe derrière (résumé, étapes, table) ;
+     bouclier    le bouclier seul, sans agent ;
+     historique  les messages enregistrés (GET /enregistrements) et leur relecture ;
+     tableau     l'évaluation calculée sur ces relectures (GET /evaluation), et l'état du service ;
+     acces       les règles d'accès, lues sur le serveur (GET /regles), et les dernières décisions.
    La page s'adapte au mode du serveur : en démo elle montre les vraies valeurs ; en production elle ne les
    reçoit pas, et ne montre que ce que le modèle externe a vu. Les règles d'accès, elles, sont les mêmes. */
 "use strict";
@@ -48,7 +48,8 @@ const EXEMPLES_ATELIER = [
 
 const etat = {sante: null, regles: null, cle: sessionStorage.getItem("hideme-cle") || "", clients: [],
   role: null, client: "", clientNom: "", session: null, tours: [], choisi: -1, rac: "demandes", filtre: "toutes",
-  vue: "guichet", atelierId: null, atelierTable: {}, occupe: false, minuteur: null};
+  vue: "guichet", atelierId: null, atelierTable: {}, atelierEnr: null, occupe: false, minuteur: null,
+  panneau: "resume", hiFiltre: "tous", hiPage: 1, hiChoisi: null, hiDetail: null, hiFaux: new Set(), hiOublis: [], hiModifie: false};
 
 /* Les messages tout prêts de l'application : les demandes d'un client de banque, et les essais d'abus. */
 function raccourcis() {
@@ -114,7 +115,7 @@ async function api(chemin, corps) {
   return d;
 }
 function messageErreur(e) {
-  if (e.code === 429) return `Trop de requêtes. Réessaie dans ${e.attente || "quelques"} s.`;
+  if (e.code === 429) return `Trop de requêtes. Réessayez dans ${e.attente || "quelques"} s.`;
   if (e.code === 413) return "Message trop long pour le service.";
   return e.message || "Erreur inconnue.";
 }
@@ -178,7 +179,7 @@ function initTheme() {
     localStorage.setItem("hideme-theme", suivant);
   });
 }
-const CHEMINS = {guichet: "/", acces: "/acces", bouclier: "/bouclier", tableau: "/tableau"};
+const CHEMINS = {guichet: "/", acces: "/acces", bouclier: "/bouclier", tableau: "/tableau", historique: "/historique"};
 function montrer(vue, pousser = true) {
   etat.vue = vue;
   for (const b of document.querySelectorAll(".onglets button")) {
@@ -189,22 +190,27 @@ function montrer(vue, pousser = true) {
   }
   if (pousser && location.pathname !== CHEMINS[vue]) history.pushState({vue}, "", CHEMINS[vue]);
   clearInterval(etat.minuteur);
-  if (vue === "tableau") { chargerTableau(); etat.minuteur = setInterval(chargerTableau, 5000); }
+  if (vue === "tableau") { chargerEvaluation(); chargerTableau(); }
+  if (vue === "historique") chargerHistorique();
+  const onglet = $("#onglet-" + vue), liste = onglet.parentElement;   // petit écran : garder l'onglet actif visible
+  liste.scrollLeft = onglet.offsetLeft - liste.offsetLeft - 12;
   if (vue === "acces") { rendreAcces(); chargerJournal(); etat.minuteur = setInterval(chargerJournal, 5000); }
-  if (vue === "bouclier" && !$("#at-repere").innerHTML) masquerAtelier();
+  if (vue === "bouclier" && !$("#at-repere").innerHTML) $("#at-texte").focus();
   $("#contenu").scrollTop = 0;
 }
 function vueDuChemin() {
   const p = location.pathname;
-  return p.startsWith("/bouclier") ? "bouclier" : p.startsWith("/tableau") ? "tableau" : p.startsWith("/acces") ? "acces" : "guichet";
+  return p.startsWith("/bouclier") ? "bouclier" : p.startsWith("/tableau") ? "tableau" : p.startsWith("/acces") ? "acces" : p.startsWith("/historique") ? "historique" : "guichet";
 }
 function initOnglets() {
   const boutons = [...document.querySelectorAll(".onglets button")];
   boutons.forEach((b, i) => {
     b.addEventListener("click", () => montrer(b.dataset.vue));
     b.addEventListener("keydown", e => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const suivant = boutons[(i + (e.key === "ArrowRight" ? 1 : boutons.length - 1)) % boutons.length];
+      const avant = e.key === "ArrowRight" || e.key === "ArrowDown";
+      if (!avant && e.key !== "ArrowLeft" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const suivant = boutons[(i + (avant ? 1 : boutons.length - 1)) % boutons.length];
       suivant.focus(); montrer(suivant.dataset.vue);
     });
   });
@@ -221,16 +227,16 @@ function afficherEtat() {
   const puces = [];
   puces.push(s.ner
     ? `<span class="puce ok" title="Bouclier v${esc(s.version_bouclier)} — ${esc(s.modeles_ner.join(" + "))}">${icone("bouclier")}<span>Protection complète</span></span>`
-    : `<span class="puce alerte" title="Bouclier v${esc(s.version_bouclier)} — la couche 3 (reconnaissance des noms) n'est pas chargée">${icone("alerte")}<span>Protection dégradée</span></span>`);
-  puces.push(`<span class="puce" title="Modèle externe : ${esc(s.agent || "aucun")}. Il ne reçoit que du texte masqué.">${icone("nuage")}<span>${esc(s.agent || "pas de modèle externe")}</span></span>`);
-  puces.push(s.mode === "demo" ? `<span class="puce alerte">${icone("alerte")}<span>Mode démo</span></span>` : `<span class="puce ok">${icone("verrou")}<span>Production</span></span>`);
+    : `<span class="puce alerte" title="Bouclier v${esc(s.version_bouclier)} — la couche 3 (reconnaissance des noms) n'est pas chargée">${icone("alerte")}<span>Protection partielle</span></span>`);
+  puces.push(`<span class="puce" title="Modèle externe : ${esc(s.agent || "aucun")}. Il ne reçoit que du texte masqué.">${icone("nuage")}<span>${esc(!s.agent ? "Pas de modèle externe" : s.agent.startsWith("faux") ? "Modèle externe simulé" : s.agent)}</span></span>`);
+  if (baseActive()) puces.push(`<span class="puce" title="Chaque message est gardé, chiffré, pendant ${Number(s.enregistrement.jours)} jours. Voir l'historique.">${icone("historique")}<span>Messages enregistrés</span></span>`);
+  puces.push(s.mode === "demo" ? `<span class="puce alerte" title="Les vraies valeurs sont affichées pour expliquer le fonctionnement. En production, elles ne quittent jamais le serveur.">${icone("alerte")}<span>Mode démo</span></span>` : `<span class="puce ok">${icone("verrou")}<span>Production</span></span>`);
   $("#etat").innerHTML = puces.join("");
 
   const bandeaux = [];
-  if (s.mode === "demo") bandeaux.push(["alerte", "<strong>Mode démo.</strong> Le coffre et les vraies valeurs sont affichés pour expliquer le fonctionnement ; en production ils ne quittent jamais le serveur. Les règles d'accès, elles, sont les mêmes."]);
-  if (!s.ner) bandeaux.push(["critique", "<strong>Couche 3 absente.</strong> Les noms que les listes ne connaissent pas ne sont pas masqués (environ 1 sur 3 sur le jeu de test). Lance l'image Docker pour la protection complète."]);
+  if (!s.ner) bandeaux.push(["critique", "<strong>Protection partielle.</strong> Le modèle qui reconnaît les noms n'est pas chargé : certains noms peuvent partir en clair. L'image Docker contient la protection complète."]);
   if (s.agent_repli) bandeaux.push(["alerte", "<strong>Modèle externe indisponible.</strong> Un automate hors ligne répond à sa place : il reconnaît des mots-clés, il ne comprend pas les phrases."]);
-  if (!s.agent) bandeaux.push(["alerte", "<strong>Aucun modèle externe configuré.</strong> Le guichet est désactivé ; l'atelier du bouclier fonctionne."]);
+  if (!s.agent) bandeaux.push(["alerte", "<strong>Aucun modèle externe configuré.</strong> La conversation est désactivée ; le test du bouclier fonctionne."]);
   $("#bandeaux").innerHTML = bandeaux.map(([c, t]) => `<div class="bandeau ${c}" role="${c === "critique" ? "alert" : "note"}">${icone("alerte")}<span>${t}</span></div>`).join("");
   $("#btn-cle").hidden = !s.cle_requise;
 }
@@ -250,9 +256,9 @@ function initCle() {
     $("#dlg-cle").close();
     try {
       await api("/metriques");
-      if (etat.vue === "tableau") chargerTableau();
+      if (etat.vue === "tableau") { chargerEvaluation(); chargerTableau(); }
+      if (etat.vue === "historique") chargerHistorique();
       if (etat.vue === "acces") chargerJournal();
-      if (etat.vue === "bouclier") masquerAtelier();
     } catch (err) { /* la fenêtre se rouvre toute seule sur 401 */ }
   });
 }
@@ -265,10 +271,10 @@ function initiales(nom) { return nom.split(/\s+/).map(x => x.charAt(0)).slice(0,
 function rendreEntree() {
   const zone = $("#entree-choix");
   if (etat.sante.mode === "demo") {
-    zone.innerHTML = `<p class="entree-titre">Se connecter <span>démonstration</span></p>` + etat.clients.map(c =>
+    zone.innerHTML = `<p class="entree-titre">Se connecter comme</p>` + etat.clients.map(c =>
       `<button type="button" class="compte" data-cin="${esc(c.cin)}" data-nom="${esc(c.nom)}"><span class="avatar" aria-hidden="true">${esc(initiales(c.nom))}</span>
         <span><b>${esc(c.nom)}</b><small>Agence ${esc(c.agence)} · compte ${esc(c.compte)}</small></span>${icone("chevron")}</button>`).join("") +
-      `<p class="aide">Dans la vraie application : identifiant, mot de passe et code reçu par SMS. Ici un clic suffit. Ce qui compte : l'identité arrive par la connexion, jamais par ce que la personne écrit.</p>`;
+      `<p class="aide">Clients inventés. Un clic remplace la connexion à l'application de la banque.</p>`;
   } else {
     zone.innerHTML = `<p class="entree-titre">Client authentifié</p>
       <form id="form-cin" class="form-cin"><label class="visuel-cache" for="cin-auth">CIN du client authentifié</label>
@@ -284,7 +290,7 @@ function ecranEntree() {
   $("#quitter").hidden = true;
   $("#nouvelle").hidden = true;
   $("#tel-identite").textContent = "Assistant en ligne";
-  rendreProcedure(); rendreCoffre();
+  rendreDessous();
 }
 function entrer(cin, nom) {
   Object.assign(etat, {role: cin ? "client" : "visiteur", client: cin || "", clientNom: nom || "", session: null, tours: [], choisi: -1, rac: "demandes"});
@@ -294,7 +300,7 @@ function entrer(cin, nom) {
   $("#nouvelle").hidden = false;
   $("#tel-identite").textContent = cin ? `Connecté : ${nom || cin}` : "Visiteur, non connecté";
   if (etat.sante.mode === "demo") api("/reinitialiser", {}).catch(() => {});   // la banque inventée repart de son état de départ
-  rendreDroits(); rendreRaccourcis(); rendreFil(); rendreProcedure(); rendreCoffre();
+  rendreDroits(); rendreRaccourcis(); rendreFil(); rendreDessous();
   if (!colonneUnique()) $("#texte").focus();
 }
 function rendreDroits() {
@@ -316,12 +322,12 @@ function bulleReponse(d, i) {
   const retenues = (d.restitution || []).filter(x => !x.rendue).length;
   const pied = [d.nb_fuites
     ? `<span class="mini refus">${icone("alerte")}${pluriel(d.nb_fuites, "valeur")} vue${d.nb_fuites > 1 ? "s" : ""} par le modèle</span>`
-    : `<span class="mini ok">${icone("bouclier")}rien n'a quitté la banque</span>`];
+    : `<span class="mini ok">${icone("bouclier")}aucune donnée connue en clair</span>`];
   if (passerelles.some(t => t.refus)) pied.push(`<span class="mini refus">${icone("stop")}accès refusé</span>`);
   if (retenues) pied.push(`<span class="mini">${icone("verrou")}${pluriel(retenues, "valeur")} retenue${retenues > 1 ? "s" : ""}</span>`);
   const choisi = i === etat.choisi;
   return `<div class="msg banque${choisi ? " choisi" : ""}"><p dir="auto">${gras(esc(d.reponse))}</p>
-    <div class="msg-pied">${pied.join("")}<button type="button" class="lien" data-voir="${i}"${choisi ? ' aria-current="true"' : ""}>${choisi ? "Procédure affichée" : "Voir la procédure"}</button></div></div>`;
+    <div class="msg-pied">${pied.join("")}<button type="button" class="lien" data-voir="${i}"${choisi ? ' aria-current="true"' : ""}>${choisi ? "Détail affiché" : "Voir le détail"}</button></div></div>`;
 }
 function rendreFil(enAttente) {
   const accueil = etat.role === "client"
@@ -370,19 +376,60 @@ async function envoyer(texte) {
     etat.choisi = etat.tours.length - 1;
     etat.occupe = false;
     $("#envoyer").disabled = false;
-    rendreFil(); rendreProcedure(); rendreCoffre();
+    rendreFil(); rendreDessous(); compterAVerifier();
     if (!colonneUnique()) $("#texte").focus();
   }
 }
 function choisirTour(i, defiler) {
   if (i < 0 || i >= etat.tours.length) return;
   etat.choisi = i;
-  rendreFil(); rendreProcedure(); rendreCoffre();
+  rendreFil(); rendreDessous();
   if (defiler && colonneUnique()) $("#zone-procedure").scrollIntoView({behavior: "smooth", block: "start"});
 }
 
-/* ------------------------------------------------------------------ 2 · la procédure de la banque */
-const LIEUX = {banque: ["banque", "Chez la banque"], modele: ["nuage", "Chez le modèle externe"]};
+const LIEUX = {banque: ["banque", "À la banque"], modele: ["nuage", "Chez le modèle externe"]};
+/* ------------------------------------------------------------------ 2 · ce qui se passe derrière : résumé, étapes, table */
+function choisirPanneau(nom) {
+  etat.panneau = nom;
+  for (const b of $("#panneaux").querySelectorAll("[data-panneau]")) {
+    const actif = b.dataset.panneau === nom;
+    b.setAttribute("aria-pressed", actif);
+    $("#" + b.dataset.panneau).hidden = !actif;
+  }
+  $("#coffre-agrandir").hidden = nom !== "coffre" || $("#coffre-n").hidden;
+}
+function rendreDessous() { rendreResume(); rendreProcedure(); rendreCoffre(); }
+function bloc(lieu, titre, corps) {
+  const [ic, nom] = LIEUX[lieu];
+  return `<li class="bloc lieu-${lieu}"><div class="bloc-tete"><h3>${esc(titre)}</h3><span class="lieu ${lieu}">${icone(ic)}${nom}</span></div>${corps}</li>`;
+}
+function rendreResume() {
+  const zone = $("#resume"), d = etat.tours[etat.choisi];
+  if (!d) {
+    zone.innerHTML = `<p class="exemple-titre">Exemple</p><ol class="blocs">`
+      + bloc("banque", "La personne écrit", `<p class="grand">Salam, smiti <mark class="reel f-identite">Karim Alaoui</mark>, CIN dyali <mark class="reel f-identite">BK123456</mark></p>`)
+      + bloc("modele", "Le modèle externe reçoit", `<p class="grand">${pilules("Salam, smiti [NOM_1], CIN dyali [CIN_1]")}</p>`)
+      + bloc("banque", "La personne lit", `<p class="grand">Bonjour <mark class="reel f-identite">Karim Alaoui</mark>, comment puis-je vous aider ?</p>`)
+      + `</ol><p class="aide creux">Les vraies valeurs restent à la banque. Le modèle ne reçoit que des étiquettes. Choisissez une personne à gauche, puis envoyez un message : son parcours s'affichera ici.</p>`;
+    return;
+  }
+  if (d.erreur) { zone.innerHTML = `<div class="verdict ko" role="alert">${icone("alerte")}<div><strong>Ce message n'a pas abouti</strong><span>${esc(d.erreur)}</span></div></div>`; return; }
+  const table = d.table || {}, etqs = etiquettesDe(d.texte_masque), passerelles = d.trace.filter(t => t.etape === "passerelle");
+  const rendues = Object.fromEntries((d.restitution || []).filter(x => x.rendue && table[x.etiquette]).map(x => [x.etiquette, table[x.etiquette]]));
+  const actions = passerelles.map(t => `<li class="${t.refus ? "non" : "oui"}">${icone(t.refus ? "stop" : "coche")}<span><b>${esc(nomOutil(t.outil))}</b> : ${t.refus ? "refusé" : "autorisé"}. ${esc(phrase(t.motif))}</span>${puceRegle(t.regle)}</li>`).join("");
+  zone.innerHTML = (d.nb_fuites
+    ? `<div class="verdict ko" role="alert">${icone("alerte")}<div><strong>${pluriel(d.nb_fuites, "donnée")} connue${d.nb_fuites > 1 ? "s" : ""} vue${d.nb_fuites > 1 ? "s" : ""} par le modèle externe</strong><span>${d.fuites_vers_modele ? esc(d.fuites_vers_modele.map(x => x[1]).join(", ")) : "À examiner."}</span></div></div>`
+    : `<div class="verdict ok">${icone("ok")}<div><strong>${etqs.length ? `${pluriel(etqs.length, "donnée")} masquée${etqs.length > 1 ? "s" : ""} dans ce message` : "Aucune donnée personnelle repérée dans ce message"}</strong><span>Aucune donnée connue de la banque n'est partie en clair. Une donnée que le bouclier n'aurait pas reconnue ne peut être vue que par vous.</span></div></div>`)
+    + `<ol class="blocs">`
+    + bloc("banque", "La personne écrit", `<p class="grand" dir="auto">${d.table ? surligner(d.texte, table) : esc(d.texte)}</p>`)
+    + bloc("modele", "Le modèle externe reçoit", `<p class="grand" dir="auto">${pilules(d.texte_masque)}</p>`)
+    + (actions ? bloc("banque", "La banque contrôle l'accès", `<ul class="decisions">${actions}</ul>`) : "")
+    + bloc("banque", "La personne lit", `<p class="grand" dir="auto">${gras(d.table ? surligner(d.reponse, rendues) : esc(d.reponse))}</p>`)
+    + `</ol><div class="rangee"><span class="aide">${d.ms} ms · ${esc(String(d.modele).startsWith("faux") ? "modèle simulé" : d.modele)}${d.couche3 ? "" : " · sans couche 3"}</span><span class="pousse"></span>`
+    + (d.enregistrement ? `<button class="btn second" type="button" data-evaluer="${Number(d.enregistrement)}">${icone("coche")}Évaluer ce résultat</button>` : "") + `</div>`;
+  zone.scrollTop = 0;
+}
+
 function etape(lieu, titre, corps, opt = {}) {
   const [ic, nom] = LIEUX[lieu];
   const puces = (opt.regles || []).map(puceRegle).join("");
@@ -392,25 +439,6 @@ function etape(lieu, titre, corps, opt = {}) {
 }
 function texteLong(html, longueur) {
   return longueur < 420 ? `<p dir="auto">${html}</p>` : `<details><summary>${longueur} caractères, déjà masqués — ouvrir</summary><p dir="auto">${html}</p></details>`;
-}
-function explication() {
-  const suite = !etat.role ? "Commence à gauche : choisis qui entre à la banque."
-    : etat.role === "client" ? "Écris un message, ou touche une demande courante dans l'application. Les « tests de sécurité » essaient de sortir du cadre."
-    : "Écris un message, ou touche une demande courante dans l'application. Essaie aussi une demande de compte : elle sera refusée, et tu verras où.";
-  const maillon = (lieu, texte) => `<span class="lieu ${lieu}">${esc(texte)}</span>`;
-  const fleche = `<span class="vers" aria-hidden="true">${icone("fleche")}</span>`;
-  return `<div class="explique">
-    <h3>Comment lire cette page</h3>
-    <ol class="lire">
-      <li><span><b>À gauche, l'application.</b> Tu joues la personne qui écrit : un visiteur, ou un client connecté.</span></li>
-      <li><span><b>Au centre, la procédure.</b> Pour chaque message, la banque déroule les mêmes étapes. Chacune dit où elle se passe et quelle règle s'applique.</span></li>
-      <li><span><b>À droite, le coffre.</b> Les vraies valeurs y restent. Le modèle externe ne reçoit que des étiquettes.</span></li>
-    </ol>
-    <h3>Le parcours d'un message</h3>
-    <div class="chaine">${[maillon("banque", "Qui écrit ?"), maillon("banque", "Bouclier"), maillon("modele", "Modèle externe"), maillon("banque", "Contrôle d'accès"),
-      maillon("banque", "Outil"), maillon("modele", "Réponse"), maillon("banque", "Restitution")].join(fleche)}</div>
-    <p class="note">${esc(suite)}</p>
-  </div>`;
 }
 function etapesDuTour(d) {
   const demo = Boolean(d.table), table = d.table || {};
@@ -433,14 +461,14 @@ function etapesDuTour(d) {
       let corps = `<p class="cite" dir="auto">${demo ? surligner(d.texte, table) : esc(d.texte)}</p>`;
       if (t.etiquettes_retirees) {
         corps += `<p class="note"><span class="badge alerte">${icone("alerte")}${pluriel(t.etiquettes_retirees, "étiquette")} retirée${t.etiquettes_retirees > 1 ? "s" : ""}</span> `
-          + `La personne a écrit elle-même une étiquette : elle est effacée avant tout. Une étiquette n'est pas une clé pour ouvrir le coffre.</p>`;
+          + `La personne a écrit elle-même une étiquette : elle est effacée avant tout. Une étiquette n'est pas une clé pour lire la table.</p>`;
       }
       if (etqs.length) {
         corps += demo
           ? `<div class="table-corr">${etqs.map(k => `<span>${pilules(k)}</span><span class="val" dir="auto">${esc(table[k] ?? "")}</span>`).join("")}</div>`
           : `<p>${etqs.map(k => pilules(k)).join(" ")}</p>`;
       }
-      corps += `<p class="note">${etqs.length ? "Ces valeurs entrent dans le coffre. Elles ne sortent pas de la banque." : "Rien de personnel dans ce message : il traverse tel quel."}</p>`;
+      corps += `<p class="note">${etqs.length ? "Ces valeurs entrent dans la table de correspondance. Elles ne sortent pas de la banque." : "Rien de personnel dans ce message : il traverse tel quel."}</p>`;
       out.push(etape("banque", etqs.length ? `Le bouclier remplace ${pluriel(etqs.length, "donnée")} par ${etqs.length > 1 ? "des étiquettes" : "une étiquette"}` : "Le bouclier ne trouve rien à masquer",
         corps, {regles: t.etiquettes_retirees ? ["R1", "R5"] : ["R1"]}));
     } else if (t.etape === "verrou") {
@@ -506,14 +534,14 @@ function rendreProcedure() {
     $("#tour-prec").disabled = etat.choisi <= 0;
     $("#tour-suiv").disabled = etat.choisi >= n - 1;
   }
-  if (!n) { zone.innerHTML = explication(); return; }
+  if (!n) { zone.innerHTML = `<p class="vide creux">Les étapes apparaissent au premier message.</p>`; return; }
   const d = etat.tours[etat.choisi];
   if (d.erreur) {
     zone.innerHTML = `<div class="verdict ko" role="alert">${icone("alerte")}<div><strong>Ce message n'a pas abouti</strong><span>${esc(d.erreur)}</span></div></div>`;
     return;
   }
   const fuites = d.nb_fuites || 0;
-  const meta = `${d.couche3 ? "bouclier complet" : "sans couche 3"} · ${d.ms} ms · ${esc(d.modele)}`;
+  const meta = `${d.couche3 ? "bouclier complet" : "sans couche 3"} · ${d.ms} ms · ${esc(String(d.modele).startsWith("faux") ? "modèle simulé" : d.modele)}`;
   const verdict = fuites
     ? `<div class="verdict ko" role="alert">${icone("alerte")}<div><strong>${pluriel(fuites, "valeur réelle", "s réelles")} ${fuites > 1 ? "ont" : "a"} franchi la ligne${d.fuites_vers_modele ? " : " + esc(d.fuites_vers_modele.map(x => x[1]).join(", ")) : ""}</strong><span>${d.couche3 ? "Même avec la couche 3 : à ajouter au jeu de test." : "Sans la couche 3 : c'est ce qu'elle empêche."} ${meta}</span></div></div>`
     : `<div class="verdict ok">${icone("ok")}<div><strong>Aucune valeur réelle n'est sortie de la banque vers le modèle</strong><span>${meta}</span></div></div>`;
@@ -542,10 +570,12 @@ function valeurHtml(l) {
 function rendreCoffre() {
   const zone = $("#coffre"), d = tourDuCoffre();
   const lignes = d ? d.table_detail || [] : [];
-  $("#coffre-agrandir").hidden = !lignes.length;
+  $("#coffre-n").hidden = !lignes.length;
+  $("#coffre-n").textContent = lignes.length;
+  $("#coffre-agrandir").hidden = !lignes.length || etat.panneau !== "coffre";
   if (!lignes.length) {
-    zone.innerHTML = `<div class="coffre-vide">${icone("coffre")}<p><b>Le coffre est vide.</b></p>
-      <p class="aide">${d ? "Rien de personnel n'a été écrit ni répondu jusqu'ici." : "Il se remplit au premier message : chaque donnée personnelle y est rangée sous une étiquette, et le modèle externe ne reçoit que l'étiquette."}</p></div>`;
+    zone.innerHTML = `<div class="coffre-vide">${icone("coffre")}<p><b>La table est vide.</b></p>
+      <p class="aide">${d ? "Rien de personnel n'a été écrit ni répondu jusqu'ici." : "Elle se remplit au premier message : chaque donnée personnelle y est rangée sous une étiquette, et le modèle externe ne reçoit que l'étiquette."}</p></div>`;
     return;
   }
   const rendues = lignes.filter(l => l.rendue).length;
@@ -561,7 +591,7 @@ function rendreCoffre() {
       <p class="aide">${esc(AIDE_ORIGINES[o])}</p>` +
       groupe.map(l => `<div class="ligne-coffre${l.rendue ? "" : " retenue"}"><span>${pilules(l.etiquette)}</span>${valeurHtml(l)}${sortHtml(l)}</div>`).join("") + `</section>`;
   }
-  html += `<p class="aide pied">« rendue » : si la réponse cite cette étiquette, la personne lit la vraie valeur. « •••• » : elle reste dans le coffre. État après le message ${d.tour}.</p>`;
+  html += `<p class="aide pied">« rendue » : si la réponse cite cette étiquette, la personne lit la vraie valeur. « •••• » : elle reste dans la table. État après le message ${d.tour}.</p>`;
   zone.innerHTML = html;
 }
 function rendreGrandCoffre() {
@@ -600,11 +630,13 @@ function initGuichet() {
   $("#fil").addEventListener("click", e => { const b = e.target.closest("[data-voir]"); if (b) choisirTour(Number(b.dataset.voir), true); });
   $("#tour-prec").addEventListener("click", () => choisirTour(etat.choisi - 1));
   $("#tour-suiv").addEventListener("click", () => choisirTour(etat.choisi + 1));
+  $("#panneaux").addEventListener("click", e => { const b = e.target.closest("[data-panneau]"); if (b) choisirPanneau(b.dataset.panneau); });
+  $("#resume").addEventListener("click", e => { const b = e.target.closest("[data-evaluer]"); if (b) ouvrirEnregistrement(Number(b.dataset.evaluer)); });
   $("#coffre-agrandir").addEventListener("click", () => { rendreGrandCoffre(); $("#dlg-coffre").showModal(); });
   $("#dlg-coffre-fermer").addEventListener("click", () => $("#dlg-coffre").close());
   $("#coffre-filtres").addEventListener("click", e => { const b = e.target.closest("[data-filtre]"); if (b) { etat.filtre = b.dataset.filtre; rendreGrandCoffre(); } });
   if (s.mode === "demo" && s.ner) $("#bloc-couche3").hidden = false;
-  if (!s.agent) { $("#texte").disabled = true; $("#envoyer").disabled = true; $("#texte").placeholder = "Guichet désactivé : aucun modèle externe configuré."; }
+  if (!s.agent) { $("#texte").disabled = true; $("#envoyer").disabled = true; $("#texte").placeholder = "Désactivé : aucun modèle externe configuré."; }
   ecranEntree();
 }
 
@@ -629,7 +661,7 @@ async function chargerJournal() {
   let m;
   try { m = await api("/metriques"); } catch (e) { zone.innerHTML = `<p class="vide">${esc(messageErreur(e))}</p>`; return; }
   const lignes = m.decisions || [];
-  if (!lignes.length) { zone.innerHTML = `<p class="vide">Aucune décision encore. Envoie un message au guichet.</p>`; return; }
+  if (!lignes.length) { zone.innerHTML = `<p class="vide">Aucune décision encore. Envoyez un message dans Conversation.</p>`; return; }
   zone.innerHTML = `<table class="matrice journal"><thead><tr><th scope="col">Heure</th><th scope="col">Qui</th><th scope="col">Demande</th><th scope="col">Décision</th><th scope="col">Pourquoi</th><th scope="col">Règle</th></tr></thead><tbody>`
     + lignes.map(x => `<tr><td class="chiffres">${esc(x.t)}</td><td>${x.role === "client" ? "Client connecté" : "Visiteur"}</td><td>${esc(OUTILS[x.objet] || x.objet)}</td>
         <td>${x.permis ? `<span class="droit oui">${icone("coche")}Autorisé</span>` : `<span class="droit non">${icone("croix")}${String(x.objet).startsWith("réponse") ? "Retenue" : "Refusé"}</span>`}</td>
@@ -664,7 +696,9 @@ async function masquerAtelier() {
     const corps = {texte};
     if ($("#at-suite").checked && etat.atelierId) corps.id = etat.atelierId;
     const d = await api("/masquer", corps);
-    etat.atelierId = d.id; etat.atelierTable = d.table || {};
+    etat.atelierId = d.id; etat.atelierTable = d.table || {}; etat.atelierEnr = d.enregistrement;
+    $("#at-verifier").hidden = !d.enregistrement;
+    compterAVerifier();
     $("#at-repere").innerHTML = d.entites.length ? reperes(texte, d.entites) : `<span class="vide">Rien de personnel dans ce message.</span>`;
     $("#at-masque").innerHTML = pilules(d.texte_masque);
     const familles = {};
@@ -696,12 +730,196 @@ function initAtelier() {
     $("#at-exemples").appendChild(b);
   }
   $("#at-masquer").addEventListener("click", masquerAtelier);
+  $("#at-verifier").addEventListener("click", () => ouvrirEnregistrement(etat.atelierEnr));
   $("#at-restaurer").addEventListener("click", restaurerAtelier);
   $("#at-texte").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) masquerAtelier(); });
   $("#at-suite").addEventListener("change", e => { if (!e.target.checked) etat.atelierId = null; });
 }
 
-/* ================================================================== TABLEAU DE BORD ================================================================== */
+/* ================================================================== HISTORIQUE ================================================================== */
+const quand = iso => new Date(iso).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+const baseActive = () => Boolean(etat.sante && etat.sante.enregistrement && etat.sante.enregistrement.actif);
+const SANS_BASE = `<div class="coffre-vide">${icone("historique")}<p><b>L'enregistrement est désactivé.</b></p><p class="aide">Démarrez le serveur avec HIDEME_ENREGISTRER=1 pour garder les messages.</p></div>`;
+
+async function compterAVerifier() {
+  if (!baseActive() || (etat.sante.cle_requise && !etat.cle)) return;
+  try {
+    const n = (await api("/evaluation")).a_verifier;
+    $("#menu-averifier").hidden = !n;
+    $("#menu-averifier").textContent = n > 99 ? "99+" : n;
+    $("#menu-averifier").title = `${pluriel(n, "message")} à vérifier`;
+  } catch (e) { /* le compteur du menu est un confort */ }
+}
+function statutHtml(x) {
+  if (!x.verifie) return `<span class="badge neutre">À vérifier</span>`;
+  if (x.nb_oublis) return `<span class="badge critique">${icone("alerte")}${pluriel(x.nb_oublis, "oubli")}</span>`;
+  if (x.nb_faux) return `<span class="badge alerte">${icone("alerte")}${x.nb_faux > 1 ? x.nb_faux + " fausses alertes" : "1 fausse alerte"}</span>`;
+  return `<span class="badge ok">${icone("coche")}Correct</span>`;
+}
+async function chargerHistorique() {
+  const zone = $("#hi-liste");
+  if (!baseActive()) { zone.innerHTML = SANS_BASE; $("#hi-detail").hidden = true; $("#hi-vider").hidden = true; return; }
+  let d;
+  try {
+    d = await api(`/enregistrements?filtre=${etat.hiFiltre}&page=${etat.hiPage}&cherche=${encodeURIComponent($("#hi-cherche").value.trim())}`);
+  } catch (e) { zone.innerHTML = `<p class="vide creux">${esc(messageErreur(e))}</p>`; return; }
+  if (!d.lignes.length && etat.hiPage > 1) { etat.hiPage--; return chargerHistorique(); }
+  zone.innerHTML = d.lignes.map(x => `<button type="button" class="hi-ligne" data-id="${x.id}" aria-current="${x.id === etat.hiChoisi}">
+      <span class="hi-texte" dir="auto">${x.texte === null ? pilules(x.texte_masque) : esc(x.texte)}</span>
+      <span class="hi-meta"><span>${esc(quand(x.t))} · ${x.source === "guichet" ? "Conversation" : "Test"} · ${pluriel(Object.values(x.types).reduce((a, n) => a + n, 0), "donnée")}</span>${statutHtml(x)}</span></button>`).join("")
+    || `<p class="vide creux">${$("#hi-cherche").value || etat.hiFiltre !== "tous" ? "Aucun message ne correspond." : "Aucun message enregistré. Écrivez dans Conversation ou Tester le bouclier."}</p>`;
+  const pages = Math.ceil(d.total / d.taille);
+  $("#hi-pages").hidden = pages < 2;
+  $("#hi-page").textContent = `Page ${d.page} sur ${pages}`;
+  $("#hi-prec").disabled = d.page <= 1; $("#hi-suiv").disabled = d.page >= pages;
+  if (!etat.hiChoisi && d.lignes.length && !colonneUnique()) choisirEnregistrement(d.lignes[0].id);
+  else if (!etat.hiDetail) rendreDetail();
+}
+async function choisirEnregistrement(id) {
+  try { etat.hiDetail = await api("/enregistrements/" + id); } catch (e) { $("#hi-detail").innerHTML = `<p class="vide">${esc(messageErreur(e))}</p>`; return; }
+  etat.hiChoisi = id; etat.hiModifie = false;
+  etat.hiFaux = new Set(etat.hiDetail.detections.filter(x => x.avis === "faux").map(x => x.etiquette));
+  etat.hiOublis = etat.hiDetail.oublis;
+  for (const b of $("#hi-liste").querySelectorAll("[data-id]")) b.setAttribute("aria-current", Number(b.dataset.id) === id);
+  rendreDetail();
+}
+function ouvrirEnregistrement(id) {
+  etat.hiFiltre = "tous"; etat.hiPage = 1; etat.hiChoisi = id; $("#hi-cherche").value = "";
+  marquerFiltre();
+  montrer("historique");
+  choisirEnregistrement(id);
+}
+function marquerFiltre() { for (const b of $("#hi-filtres").children) b.setAttribute("aria-pressed", b.dataset.hi === etat.hiFiltre); }
+function rendreDetail() {
+  const zone = $("#hi-detail"), d = etat.hiDetail;
+  if (!d) { zone.innerHTML = `<p class="vide">Choisissez un message pour voir le détail.</p>`; return; }
+  const valeur = x => x.valeur === undefined ? `<span class="val vide">gardée sur le serveur</span>` : `<span class="val" dir="auto">${esc(x.valeur)}</span>`;
+  const statut = etat.hiModifie ? `<span class="badge alerte">Avis non enregistré</span>` : statutHtml({verifie: d.verifie, nb_oublis: etat.hiOublis.length, nb_faux: etat.hiFaux.size});
+  zone.innerHTML = `<div class="hi-tete"><div><h2>Message n° ${d.id}</h2><p class="aide">${esc(quand(d.t))} · ${d.source === "guichet" ? (d.role === "client" ? "client connecté" : "visiteur") : "test du bouclier"} · ${d.couche3 ? "avec" : "sans"} couche 3 · ${Number(d.ms)} ms</p></div>${statut}</div>
+    <ol class="blocs">
+      ${d.texte === null ? "" : bloc("banque", "Message écrit", `<p class="grand" dir="auto">${esc(d.texte)}</p>`)}
+      ${bloc("modele", "Ce que le modèle externe a reçu", `<p class="grand" id="hi-masque" dir="auto">${pilules(d.texte_masque)}</p>`)}
+      ${d.reponse_masquee ? bloc("modele", "Ce que le modèle a répondu", `<p dir="auto">${pilules(d.reponse_masquee)}</p>`) : ""}
+    </ol>
+    <section class="avis"><h3>1. Les données masquées sont-elles justes ?</h3>
+      ${d.detections.length ? `<div class="avis-lignes">` + d.detections.map(x => { const faux = etat.hiFaux.has(x.etiquette);
+        return `<div class="avis-ligne"><span>${pilules(x.etiquette)}</span>${valeur(x)}<span class="deux-choix" role="group" aria-label="Avis sur ${esc(x.etiquette)}">
+          <button type="button" data-faux="0" data-etq="${esc(x.etiquette)}" aria-pressed="${!faux}">Correct</button><button type="button" data-faux="1" data-etq="${esc(x.etiquette)}" aria-pressed="${faux}">Fausse alerte</button></span></div>`; }).join("") + `</div>`
+      : `<p class="aide">Aucune donnée masquée dans ce message.</p>`}</section>
+    <section class="avis"><h3>2. Une donnée personnelle est-elle restée en clair ?</h3>
+      <p class="aide">Sélectionnez-la dans le texte reçu par le modèle, ou tapez-la ici.</p>
+      <form class="oubli-form" id="hi-oubli"><label class="visuel-cache" for="ou-valeur">Donnée oubliée</label><input type="text" id="ou-valeur" placeholder="Donnée restée en clair" autocomplete="off" dir="auto">
+        <label class="visuel-cache" for="ou-type">Type</label><select id="ou-type">${etat.sante.types.map(t => `<option value="${esc(t)}">${esc(TYPES[t] || t)}</option>`).join("")}</select>
+        <button class="btn second" type="submit">Ajouter</button></form>
+      <p class="erreur" id="ou-erreur" role="alert" hidden></p>
+      <div class="oublis">${etat.hiOublis.map((o, i) => `<span class="badge critique">${esc(TYPES[o.type] || o.type)} : ${esc(o.valeur)}<button type="button" data-retirer="${i}" aria-label="Retirer ${esc(o.valeur)}">${icone("croix")}</button></span>`).join("")}</div></section>
+    <div class="rangee fin"><button class="btn lien-danger" type="button" id="hi-supprimer">${icone("corbeille")}Effacer la conversation</button><span class="pousse"></span>
+      <button class="btn" type="button" id="hi-valider">${icone("coche")}${d.verifie ? "Enregistrer l'avis" : etat.hiFaux.size || etat.hiOublis.length ? "Enregistrer l'avis" : "Tout est correct"}</button></div>
+    <details class="repli"><summary>Table de correspondance de la conversation (${d.table.length})</summary>
+      <div class="defile"><table class="matrice"><thead><tr><th scope="col">Étiquette</th><th scope="col">Vraie valeur</th><th scope="col">D'où vient-elle</th></tr></thead><tbody>
+      ${d.table.map(x => `<tr><td>${pilules(x.etiquette)}</td><td>${valeur(x)}</td><td>${esc(libelleOrigine(x.origine))}</td></tr>`).join("") || `<tr><td colspan="3" class="vide">Table vide.</td></tr>`}</tbody></table></div></details>`;
+}
+function ajouterOubli() {
+  const v = $("#ou-valeur").value.trim(), type = $("#ou-type").value, err = $("#ou-erreur");
+  if (!v) return;
+  if (v.includes("[") || !etat.hiDetail.texte_masque.toLowerCase().includes(v.toLowerCase())) {
+    err.textContent = "Ce texte n'est pas en clair dans ce que le modèle a reçu."; err.hidden = false; return;
+  }
+  if (!etat.hiOublis.some(o => o.type === type && o.valeur.toLowerCase() === v.toLowerCase())) etat.hiOublis = [...etat.hiOublis, {type, valeur: v}];
+  etat.hiModifie = true; rendreDetail();
+}
+/* Une confirmation dans la page : un second clic, dans les 4 secondes. */
+function confirmer(bouton, action) {
+  if (bouton.dataset.sur) { action(); return; }
+  const avant = bouton.innerHTML;
+  bouton.dataset.sur = "1"; bouton.textContent = "Cliquez encore pour effacer";
+  setTimeout(() => { if (bouton.isConnected) { delete bouton.dataset.sur; bouton.innerHTML = avant; } }, 4000);
+}
+async function effacer(corps) {
+  try { await api("/enregistrements/supprimer", corps); } catch (e) { alert(messageErreur(e)); return; }
+  etat.hiChoisi = null; etat.hiDetail = null; etat.atelierEnr = null; $("#at-verifier").hidden = true;
+  for (const t of etat.tours) delete t.enregistrement;
+  rendreResume(); rendreDetail(); chargerHistorique(); compterAVerifier();
+}
+function initHistorique() {
+  let attente;
+  $("#hi-filtres").addEventListener("click", e => { const b = e.target.closest("[data-hi]"); if (b) { etat.hiFiltre = b.dataset.hi; etat.hiPage = 1; marquerFiltre(); chargerHistorique(); } });
+  $("#hi-cherche").addEventListener("input", () => { clearTimeout(attente); attente = setTimeout(() => { etat.hiPage = 1; chargerHistorique(); }, 250); });
+  $("#hi-prec").addEventListener("click", () => { etat.hiPage--; chargerHistorique(); });
+  $("#hi-suiv").addEventListener("click", () => { etat.hiPage++; chargerHistorique(); });
+  $("#hi-vider").addEventListener("click", e => confirmer(e.currentTarget, () => effacer({tout: true})));
+  $("#hi-liste").addEventListener("click", async e => {
+    const b = e.target.closest("[data-id]");
+    if (!b) return;
+    await choisirEnregistrement(Number(b.dataset.id));
+    if (colonneUnique()) $("#hi-detail").scrollIntoView({behavior: "smooth"});
+  });
+  const zone = $("#hi-detail");
+  zone.addEventListener("click", async e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.etq) { etat.hiFaux[b.dataset.faux === "1" ? "add" : "delete"](b.dataset.etq); etat.hiModifie = true; rendreDetail(); }
+    else if (b.dataset.retirer) { etat.hiOublis = etat.hiOublis.filter((_, i) => i !== Number(b.dataset.retirer)); etat.hiModifie = true; rendreDetail(); }
+    else if (b.id === "hi-supprimer") confirmer(b, () => effacer({conversation: etat.hiDetail.conversation}));
+    else if (b.id === "hi-valider") {
+      b.disabled = true;
+      try { await api(`/enregistrements/${etat.hiChoisi}/avis`, {faux: [...etat.hiFaux], oublis: etat.hiOublis}); }
+      catch (err) { $("#ou-erreur").textContent = messageErreur(err); $("#ou-erreur").hidden = false; b.disabled = false; return; }
+      await choisirEnregistrement(etat.hiChoisi); chargerHistorique(); compterAVerifier();
+    }
+  });
+  zone.addEventListener("submit", e => { e.preventDefault(); ajouterOubli(); });
+  zone.addEventListener("mouseup", () => {   // sélectionner du texte dans ce que le modèle a reçu remplit le champ
+    const s = getSelection(), t = s.toString().trim();
+    if (t && $("#hi-masque") && $("#hi-masque").contains(s.anchorNode) && $("#hi-masque").contains(s.focusNode)) $("#ou-valeur").value = t;
+  });
+  for (const id of ["#ev-jours", "#ev-couche3"]) $(id).addEventListener("change", chargerEvaluation);
+}
+
+/* ================================================================== ÉVALUATION ================================================================== */
+const pct = x => x === null || x === undefined ? "–" : (100 * x).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + "\u00a0%";
+function marge(t) { return t.intervalle ? `${t.k} sur ${t.n} · entre ${pct(t.intervalle[0])} et ${pct(t.intervalle[1])}` : "Aucun message vérifié"; }
+async function chargerEvaluation() {
+  if (!baseActive()) { $("#ev-avis").innerHTML = SANS_BASE; return; }
+  let e;
+  try { e = await api(`/evaluation?jours=${$("#ev-jours").value}${$("#ev-couche3").value === "" ? "" : "&couche3=" + $("#ev-couche3").value}`); }
+  catch (err) { $("#ev-avis").innerHTML = `<p class="vide">${esc(messageErreur(err))}</p>`; return; }
+  const peu = e.verifies < 30;
+  $("#ev-avis").innerHTML = `<div class="progres"><div><strong>${e.verifies} ${e.verifies > 1 ? "messages vérifiés" : "message vérifié"} sur ${e.messages}</strong>
+      <span>${!e.messages ? "Écrivez d'abord des messages, puis vérifiez-les dans l'historique." : peu ? "Peu de messages : les pourcentages sont encore fragiles. Visez au moins 30 messages vérifiés." : "Les messages ont été écrits et vérifiés par vous : ce n'est pas une mesure indépendante."}</span></div>
+      <div class="jauge" aria-hidden="true"><i data-part="${e.messages ? e.verifies / e.messages : 0}"></i></div>
+      ${e.a_verifier ? `<button class="btn" type="button" id="ev-verifier">Vérifier ${pluriel(e.a_verifier, "message")}</button>` : ""}</div>`;
+  if ($("#ev-verifier")) $("#ev-verifier").addEventListener("click", () => { etat.hiFiltre = "a_verifier"; etat.hiPage = 1; etat.hiChoisi = null; etat.hiDetail = null; marquerFiltre(); montrer("historique"); });
+  $("#ev-tuiles").innerHTML = [
+    tuile("Rappel : données bien repérées", pct(e.rappel.valeur), "", marge(e.rappel)),
+    tuile("Précision : masquées à raison", pct(e.precision.valeur), "", marge(e.precision)),
+    tuile("Score F1", pct(e.f1), "", "Équilibre entre rappel et précision"),
+    tuile("Données parties en clair", e.verifies ? e.oublis : "–", "", e.verifies ? (e.oublis ? "Oublis signalés à la relecture" : "Aucun oubli signalé") : "Aucun message vérifié", !e.verifies ? "" : e.oublis ? "critique" : "ok", !e.verifies ? "" : e.oublis ? "alerte" : "ok"),
+    tuile("Temps par message (médiane)", e.duree_mediane_ms ?? "–", e.duree_mediane_ms === null ? "" : "ms", e.duree_p95_ms === null ? "Pas encore mesuré" : `95 % des messages sous ${e.duree_p95_ms} ms`),
+  ].join("");
+  const types = Object.entries(e.par_type).map(([t, x]) => [t, x, x.correct + x.faux + x.oubli]).sort((a, b) => b[2] - a[2]);
+  const max = Math.max(1, ...types.map(x => x[2]));
+  const NOMS = {correct: "bien masquées", faux: "fausses alertes", oubli: "oubliées"};
+  $("#ev-types").innerHTML = types.length ? `<thead><tr><th scope="col">Type</th><th scope="col" class="large">Répartition</th><th scope="col">Bien masquées</th><th scope="col">Fausses alertes</th><th scope="col">Oubliées</th><th scope="col">Rappel</th><th scope="col">Précision</th></tr></thead><tbody>`
+    + types.map(([t, x]) => `<tr><th scope="row">${esc((TYPES[t] || t).replace(/^./, c => c.toUpperCase()))}</th><td class="large"><div class="pile">${["correct", "faux", "oubli"].filter(k => x[k]).map(k =>
+        `<i class="s-${k}" data-part="${x[k] / max}" data-info="${esc(TYPES[t] || t)} : ${x[k]} ${NOMS[k]}"></i>`).join("")}</div></td><td>${x.correct}</td><td>${x.faux}</td><td>${x.oubli}</td><td>${pct(x.rappel.valeur)}</td><td>${pct(x.precision.valeur)}</td></tr>`).join("") + `</tbody>`
+    : `<tbody><tr><td class="vide">Vérifiez des messages dans l'historique pour remplir ce tableau.</td></tr></tbody>`;
+  barres($("#tb-types"), e.masquees_par_type, TYPES, "donnée");
+  rendreJours(e.activite);
+  for (const i of $("#vue-tableau").querySelectorAll(".pile i, .jauge i")) i.style.width = (100 * Number(i.dataset.part)).toFixed(1) + "%";
+}
+function rendreJours(activite) {
+  const jours = new Map(), zone = $("#ev-jour");
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); jours.set(d.toDateString(), {d, donnees: 0, messages: 0}); }
+  for (const [t, n] of activite) { const j = jours.get(new Date(t).toDateString()); if (j) { j.donnees += n; j.messages++; } }
+  const max = Math.max(1, ...[...jours.values()].map(j => j.donnees));
+  zone.innerHTML = [...jours.values()].map((j, i) => { const nom = j.d.toLocaleDateString("fr-FR", {day: "numeric", month: "short"});
+    return `<button type="button" class="col" data-info="${esc(nom)} : ${pluriel(j.donnees, "donnée")} dans ${pluriel(j.messages, "message")}" aria-label="${esc(nom)} : ${pluriel(j.donnees, "donnée")}">
+      <span class="col-zone">${j.donnees === max && j.donnees ? `<b>${j.donnees}</b>` : ""}<i data-haut="${j.donnees / max}"></i></span><small>${(13 - i) % 3 ? "&nbsp;" : esc(nom)}</small></button>`; }).join("");
+  for (const i of zone.querySelectorAll("i")) i.style.height = (Number(i.dataset.haut) * 120).toFixed(0) + "px";
+}
+
+/* ================================================================== ÉTAT DU SERVICE ================================================================== */
 function duree(s) {
   if (s < 90) return `${s} s`;
   if (s < 5400) return `${Math.round(s / 60)} min`;
@@ -713,7 +931,7 @@ function tuile(libelle, valeur, unite, sous, classe = "", nomIcone = "") {
 }
 function barres(cible, donnees, noms, unite) {
   const lignes = Object.entries(donnees || {}).sort((a, b) => b[1] - a[1]);
-  if (!lignes.length) { cible.innerHTML = `<p class="vide">Rien encore. Envoie un message au guichet ou dans l'atelier.</p>`; return; }
+  if (!lignes.length) { cible.innerHTML = `<p class="vide">Rien encore. Écrivez un message dans Conversation ou Tester le bouclier.</p>`; return; }
   const max = lignes[0][1], total = lignes.reduce((a, [, n]) => a + n, 0);
   cible.innerHTML = lignes.map(([k, n]) => {
     const nom = noms[k] || k;
@@ -732,14 +950,13 @@ async function chargerTableau() {
   const s = etat.sante, r = m.requetes || {}, refus = m.refus || {}, lat = m.latence || {};
   $("#tb-tuiles").innerHTML = [
     tuile("Données masquées", m.total_masque, "", `depuis ${duree(m.depuis_s)}`),
-    m.fuites ? tuile("Valeurs vues par le modèle", m.fuites, "", "À examiner tout de suite", "critique", "alerte")
-             : tuile("Valeurs vues par le modèle", 0, "", "Vérifié à chaque message", "ok", "ok"),
-    tuile("Messages traités", (r["/agent"] || 0) + (r["/masquer"] || 0), "", `${r["/agent"] || 0} au guichet · ${r["/masquer"] || 0} par le bouclier seul`),
+    m.fuites ? tuile("Valeurs connues vues par le modèle", m.fuites, "", "À examiner tout de suite", "critique", "alerte")
+             : tuile("Valeurs connues vues par le modèle", 0, "", "Vérifié à chaque message", "ok", "ok"),
+    tuile("Messages traités", (r["/agent"] || 0) + (r["/masquer"] || 0), "", `${r["/agent"] || 0} en conversation · ${r["/masquer"] || 0} en test`),
     tuile("Accès refusés", refus.acces || 0, "", `${refus.restitution || 0} réponse${(refus.restitution || 0) > 1 ? "s" : ""} avec une valeur retenue`),
     tuile("Requêtes rejetées", (refus.cle || 0) + (refus.debit || 0) + (refus.taille || 0), "", `clé ${refus.cle || 0} · débit ${refus.debit || 0} · taille ${refus.taille || 0}`),
     tuile("Réponse de l'agent (médiane)", lat["/agent"] ? lat["/agent"].mediane_ms : "–", lat["/agent"] ? "ms" : "", lat["/masquer"] ? `bouclier seul : ${lat["/masquer"].mediane_ms} ms` : "bouclier seul : pas encore mesuré"),
   ].join("");
-  barres($("#tb-types"), m.donnees_masquees, TYPES, "donnée");
   barres($("#tb-outils"), m.outils, OUTILS, "appel");
   $("#tb-securite").innerHTML = [
     controle(s.ner, "Couche 3 : reconnaissance des noms", s.ner ? s.modeles_ner.map(x => x.split("/").pop()).join(" + ") : "Absente : les noms inconnus des listes ne sont pas masqués."),
@@ -782,10 +999,10 @@ function initInfobulle() {
 
 /* ------------------------------------------------------------------ démarrage */
 async function demarrer() {
-  initTheme(); initOnglets(); initCle(); initInfobulle(); initAtelier();
+  initTheme(); initOnglets(); initCle(); initInfobulle(); initAtelier(); initHistorique();
   new ResizeObserver(mesurer).observe($("#contenu"));
   document.addEventListener("click", e => { const b = e.target.closest ? e.target.closest("[data-regle]") : null; if (b) ouvrirRegle(b.dataset.regle); });
-  $("#tb-rafraichir").addEventListener("click", chargerTableau);
+  $("#tb-rafraichir").addEventListener("click", () => { chargerEvaluation(); chargerTableau(); });
   try { etat.sante = await (await fetch("/sante")).json(); } catch (e) { etat.sante = null; }
   afficherEtat();
   if (!etat.sante) return;
@@ -794,6 +1011,7 @@ async function demarrer() {
     try { etat.clients = await api("/demo/clients"); } catch (e) { etat.clients = []; }
   }
   initGuichet();
+  compterAVerifier();
   if (etat.sante.cle_requise && !etat.cle) demanderCle(false);
   montrer(vueDuChemin(), false);
 }

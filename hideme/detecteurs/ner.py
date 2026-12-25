@@ -20,6 +20,8 @@ API :
 `reserve` = zones déjà prises par les couches 1 et 2 : le NER ne les touche pas.
 """
 
+import os
+import re
 import threading
 import time
 
@@ -30,6 +32,15 @@ MODELE_PAR_DEFAUT = "Davlan/xlm-roberta-base-ner-hrl"
 # les vrais noms sortent entre 0.82 et 1.00 (« ana Tijani » 0.96, « ana Lachgar » 0.98), les faux entre 0.43 et
 # 0.74 (« ana Salarié » 0.74, « ana Bdelt » 0.52, « hna Charika » 0.74).
 SEUIL_CASSE_CIBLEE = 0.8
+# Le modèle entraîné sur place est très sûr de lui sur les vrais noms. Mesuré le 24 décembre 2026 sur les quatre jeux :
+# les 147 vrais noms sortent entre 0,89 et 1,00 ; quatre fausses alertes sur onze sortent sous 0,8 (« nefhem » 0,57,
+# « liha » 0,76, « mazal » 0,79). On lui demande donc 0,8, quel que soit le seuil des autres modèles.
+SEUIL_ENTRAINE = 0.8
+
+
+def entraine_sur_place(modele):
+    """Vrai pour un modèle fabriqué par entrainement/entrainer.py (le dossier contient entrainement.json)."""
+    return os.path.isfile(os.path.join(str(modele), "entrainement.json"))
 
 
 def _libre(reserve, debut, fin):
@@ -87,6 +98,40 @@ def _nettoyer(texte, debut, fin):
     return (debut, fin) if fin > debut else None
 
 
+def _fragment_de_mot(texte, debut, fin):
+    """Vrai si la zone couvre moins de la moitié du ou des mots qu'elle touche.
+
+    Vu le 24 décembre 2026 avec le modèle entraîné sur place : dans « lcarte dyali tsar9at », il n'étiquette que le
+    « t » de « tsar9at » (score 0,85). Le reste du bouclier étend ensuite la zone au mot entier, et « tsar9at »
+    (volée) est masqué. Un vrai nom, lui, est étiqueté en entier : un fragment trahit une hésitation du modèle."""
+    d, f = debut, fin
+    while d > 0 and texte[d - 1].isalnum():
+        d -= 1
+    while f < len(texte) and texte[f].isalnum():
+        f += 1
+    return (fin - debut) < 0.5 * (f - d)
+
+
+# Un possessif de darija (« dyali », « dyalha », « ديالي »…) et le mot qui le précède.
+RE_POSSESSIF = re.compile(r"(\S+)\s+(?:d[iy]al(?:i|ek|k|o|ou|ha|na|kom|hom)|ديال(?:ي|ك|و|ها|نا|كم|هم))[\s,:]*$", re.IGNORECASE)
+_ROLE = (r"(?:l?conseill[eè]re?|l?agent|l?modir|l?directeur|l?directrice|l?mowddaf|l?patron|l?garant|l?associ[ée]e?"
+         r"|l?b[ée]n[ée]ficiaire|chrik|chriki|المدير|الموظف|المستشار)")
+
+
+def _apres_possessif_d_objet(texte, debut):
+    """Vrai si la zone suit « <objet> dyali » : « lcarte dyali tsar9at », « lcompte dyali khawi ».
+
+    En darija, ce qui suit dit alors quelque chose de l'objet (volée, vide, bloquée) : ce n'est pas un nom. Vu le
+    24 décembre 2026 : le modèle entraîné sur place masquait « tsar9at », « khawi », « trefuza » à cette place.
+    Si le mot d'avant est une personne (« khoya dyali ouissal », « lconseiller dyali… »), un nom reste possible :
+    la règle ne s'applique pas. « smiya dyali X » est traité avant, par la couche 2."""
+    m = RE_POSSESSIF.search(texte[:debut])
+    if not m:
+        return False
+    from hideme.detecteurs import listes
+    return not re.fullmatch(listes._PROCHE + "|" + _ROLE, m.group(1), re.IGNORECASE)
+
+
 def _fusionner(texte, spans):
     """Fusionne deux spans voisins du même type séparés par un seul espace ("Ettalbi" + "Soufiane")."""
     spans = sorted(spans, key=lambda s: s["debut"])
@@ -119,14 +164,22 @@ def _surs_et_voisins(bruts, seuil_sur, seuil):
 
 
 class DetecteurNER:
+    sur_place = False   # vrai seulement pour le modèle entraîné sur place (voir __init__)
+
     def __init__(self, modele=MODELE_PAR_DEFAUT, backend="transformers", seuil=0.5, adresses=False, etiquettes=None,
-                 casse=False, casse_ciblee=True):
+                 casse=False, casse_ciblee=None):
         """casse=True : le modèle est aussi lancé sur une copie du texte à la casse normalisée (Initiales
         Majuscules), car les modèles entraînés sur du texte soigné ratent « jalila bouziane » et « HAKIMA RAFIK ».
-        casse_ciblee=True (défaut) : version prudente de la même idée, voir noms.casse_ciblee. Le modèle n'est relancé
-        que si la copie diffère du texte, donc seulement quand un nom est attendu quelque part."""
+        casse_ciblee=True : version prudente de la même idée, voir noms.casse_ciblee. Le modèle n'est relancé
+        que si la copie diffère du texte, donc seulement quand un nom est attendu quelque part.
+        casse_ciblee=None (défaut) : oui pour un modèle du commerce, non pour le modèle entraîné sur place. Celui-ci a
+        appris les noms en minuscules : la copie ne lui apporte rien, et elle lui fait voir un nom dans « ana Mrid »
+        (mesuré le 24 décembre 2026 : « mrid », « vraiment déçu » masqués à tort avec la copie, pas sans)."""
         self.modele, self.backend, self.seuil, self.adresses, self.casse = modele, backend, seuil, adresses, casse
-        self.casse_ciblee = casse_ciblee
+        sur_place = self.sur_place = backend == "transformers" and entraine_sur_place(modele)
+        self.casse_ciblee = (not sur_place) if casse_ciblee is None else casse_ciblee
+        if sur_place:
+            self.seuil = max(seuil, SEUIL_ENTRAINE)
         # Un seul appel à la fois : les tokenizers rapides de Hugging Face ne supportent pas deux fils en même temps
         # (erreur « Already borrowed »), et l'API traite plusieurs requêtes en parallèle.
         self._verrou = threading.Lock()
@@ -183,6 +236,8 @@ class DetecteurNER:
                 continue
             debut, fin = borne
             if texte[debut:fin].strip().lower() in MOTS_NER_A_IGNORER:
+                continue
+            if self.sur_place and (_fragment_de_mot(texte, debut, fin) or _apres_possessif_d_objet(texte, debut)):
                 continue
             spans.append({"debut": debut, "fin": fin, "type": type_, "valeur": texte[debut:fin], "score": score})
         trouves = []

@@ -1,0 +1,11 @@
+# Messages écrits par des personnes extérieures à l'équipe. Voir LISEZ-MOI.md.
+# Une ligne = un message, collé tel quel (fautes comprises).
+# [TYPE:valeur] = donnée à masquer.   {TYPE:valeur} = à ne PAS masquer (ville seule, montant, référence...).
+# Avant chaque groupe de lignes : qui a écrit, puis le domaine et la langue.
+#
+# Exemple (à supprimer) :
+#   ## auteur participant01
+#   ## banque darija
+#   salam ana [NOM:prénom nom inventés] bghit nchouf lcompte, rqm dyali [TEL:06XXXXXXXX]
+#   wach lagence dyal {VILLE_SEULE:Sale} khdama ghedda ?
+

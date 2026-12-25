@@ -11,6 +11,8 @@ class Etat(TypedDict, total=False):
     session_id: str
     tour: int
     avec_bouclier: bool
+    session: object        # BouclierSession de cette personne
+    client_cin: str        # client connecté (donné par la banque), vide pour un visiteur ; jamais envoyé au modèle
     # texte masqué (ou brut si avec_bouclier=False) — seul texte vu par le modèle
     question: str
     route: str
@@ -25,6 +27,7 @@ class Etat(TypedDict, total=False):
     # réponse
     reponse_masquee: str
     erreur: str
+    refus: str             # règle d'accès qui a refusé l'action
     # traçabilité
     payloads: Annotated[list, operator.add]
     evenements: Annotated[list, operator.add]
@@ -44,9 +47,10 @@ def construire_graphe(plateforme):
     g.add_conditional_edges("router", lambda s: s.get("route", "faq"),
                             {"faq": "rag", "action": "decider", "erreur": "erreur"})
     g.add_edge("rag", END)
-    g.add_conditional_edges("decider", lambda s: "erreur" if s.get("erreur") else "outil",
-                            {"outil": "outil", "erreur": "erreur"})
-    g.add_edge("outil", "reponse")
+    g.add_conditional_edges("decider", lambda s: "refus" if s.get("refus") else "erreur" if s.get("erreur") else "outil",
+                            {"outil": "outil", "erreur": "erreur", "refus": END})
+    g.add_conditional_edges("outil", lambda s: "refus" if s.get("refus") else "reponse",
+                            {"reponse": "reponse", "refus": END})
     g.add_edge("reponse", END)
     g.add_edge("erreur", END)
     return g.compile()

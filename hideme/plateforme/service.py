@@ -7,15 +7,22 @@ import os
 import threading
 import time
 
+from hideme.agent import acces
 from hideme.plateforme.client_mcp import ClientMCP, OutilsDirects
 from hideme.plateforme.config import Config
 from hideme.plateforme.graphe import construire_graphe
 from hideme.plateforme.journal import Journal
 from hideme.plateforme.llm import MockLLM, OpenAICompatibleLLM
 from hideme.plateforme.outils import SCHEMA_OUTILS
-from hideme.plateforme.passerelle import Passerelle
+from hideme.plateforme.passerelle import AccesRefuse, Passerelle
 from hideme.plateforme.rag import BaseRAG
 from hideme.plateforme.session_bouclier import BouclierSession
+
+
+MESSAGES_REFUS = {
+    "R2": "Pour cette opération, connectez-vous à votre espace client. Un CIN écrit dans un message ne suffit pas.",
+    "R3": "Vous ne pouvez consulter ou modifier que votre propre compte.",
+}
 
 
 def _charger_ner():
@@ -68,7 +75,7 @@ class Platform:
     def _session_etat(self, state: dict):
         if not state.get("avec_bouclier"):
             return None
-        return self._session(state["session_id"])
+        return state["session"]
 
     def _journaliser(self, state: dict, evenement: str, **donnees) -> dict:
         return self.journal.enregistrer(state["session_id"], state["tour"], evenement, **donnees)
@@ -111,7 +118,14 @@ class Platform:
         return {"docs": docs_masques, "source": source, "reponse_masquee": reponse,
                 "payloads": [contexte + "\n\nQuestion : " + state["question"]], "evenements": [rec]}
 
+    def _refuser(self, state: dict, regle: str) -> dict:
+        rec = self._journaliser(state, "refus", regle=regle, outil=state.get("outil"))
+        return {"refus": regle, "reponse_masquee": MESSAGES_REFUS.get(regle, MESSAGES_REFUS["R3"]),
+                "payloads": [], "evenements": [rec]}
+
     def noeud_decider(self, state: dict) -> dict:
+        if not state.get("client_cin"):
+            return self._refuser(state, "R2")      # visiteur : aucun outil n'est proposé au modèle
         try:
             decision = self.llm.choisir_outil(state["question"], SCHEMA_OUTILS)
         except Exception:  # noqa: BLE001
@@ -133,9 +147,11 @@ class Platform:
 
     def noeud_outil(self, state: dict) -> dict:
         session = self._session_etat(state)
-        passerelle = Passerelle(self.outils, session)
+        passerelle = Passerelle(self.outils, session, state.get("client_cin"))
         try:
             r = passerelle.executer(state["outil"], state.get("arguments_modele") or {})
+        except AccesRefuse as e:
+            return self._refuser(state, e.regle)
         except Exception as e:  # noqa: BLE001
             rec = self._journaliser(state, "outil", outil=state["outil"], ok=False, erreur=type(e).__name__)
             return {"erreur": f"outil: {e}", "reponse_masquee": "Désolé, le service est momentanément indisponible.",
@@ -165,13 +181,22 @@ class Platform:
     # ------------------------------------------------------------------ #
     # API publique
     # ------------------------------------------------------------------ #
-    def chat(self, session_id: str, message: str, avec_bouclier: bool = True) -> dict:
-        """Un tour de conversation. Renvoie la réponse finale et toute la trace."""
+    def chat(self, session_id: str, message: str, avec_bouclier: bool = True,
+             client_cin: str | None = None) -> dict:
+        """Un tour de conversation. Renvoie la réponse finale et toute la trace.
+
+        client_cin : CIN du client connecté, transmis par la banque. None = visiteur (documents seulement).
+        """
+        if not avec_bouclier and not isinstance(self.llm, MockLLM):
+            raise ValueError("Le mode sans bouclier est réservé au modèle simulé : rien ne part en clair.")
         with self._verrou:
             t0 = time.perf_counter()
-            session = self._session(session_id)
-            tour = self.tours.get(session_id, 0) + 1
-            self.tours[session_id] = tour
+            # La table appartient à une identité : deux personnes avec le même session_id ne la partagent pas.
+            # Un visiteur a une table neuve à chaque message (R5).
+            cle = f"{client_cin or ''}|{session_id}"
+            session = self._session(cle) if client_cin else BouclierSession(self.ner)
+            tour = self.tours.get(cle, 0) + 1
+            self.tours[cle] = tour
 
             if avec_bouclier:
                 question, nouvelles = session.masquer(message)
@@ -185,11 +210,17 @@ class Platform:
                     session_id, tour, "entree", mode="sans_bouclier", longueur=len(message))
 
             etat = {"session_id": session_id, "tour": tour, "avec_bouclier": avec_bouclier,
+                    "client_cin": client_cin or "", "session": session,
                     "question": question, "payloads": [], "evenements": []}
             sortie = self.graphe.invoke(etat)
 
             reponse_masquee = sortie.get("reponse_masquee", "")
-            reponse = session.restaurer_reponse(reponse_masquee) if avec_bouclier else reponse_masquee
+            reponse = reponse_masquee
+            if avec_bouclier:
+                for et, valeur in session.table.items():      # R6 : code secret et carte jamais réaffichés
+                    if acces._type(et) in acces.JAMAIS_RENDUS:
+                        reponse = reponse.replace(et, acces._cache(acces._type(et), valeur))
+                reponse = session.restaurer_reponse(reponse)
             rec_sortie = self.journal.enregistrer(session_id, tour, "sortie",
                                                   longueur=len(reponse), restauree=avec_bouclier)
             evenements = [rec_entree] + list(sortie.get("evenements", [])) + [rec_sortie]
@@ -209,7 +240,7 @@ class Platform:
                 "table": session.instantane()["table"] if avec_bouclier else {},
                 "origines": session.instantane()["origines"] if avec_bouclier else {},
                 "duree_ms": round((time.perf_counter() - t0) * 1000, 2),
-                "erreur": sortie.get("erreur"),
+                "erreur": sortie.get("erreur"), "refus": sortie.get("refus"),
             }
 
     def reset(self) -> dict:

@@ -6,3 +6,6 @@ __pycache__/
 runs/
 *.log
 .pytest_cache/
+
+# modèle de noms entraîné sur place (1 Go) : se refabrique avec `make entrainer`
+modeles/

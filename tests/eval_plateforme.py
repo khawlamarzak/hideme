@@ -74,7 +74,9 @@ def evaluer_scenarios(plateforme, lignes, avec_bouclier, pii, details=False):
     par_langue = defaultdict(lambda: {"n": 0, "succes": 0})
     for s in lignes:
         a = s["attendu"]
-        r = plateforme.chat(session_id, s["message"], avec_bouclier=avec_bouclier)
+        # le client du scénario est connecté ; une question de FAQ est posée en visiteur
+        r = plateforme.chat(session_id, s["message"], avec_bouclier=avec_bouclier,
+                            client_cin=a.get("arguments", {}).get("cin"))
         route_ok = r.get("route") == a["route"]
         if a["route"] == "action":
             outil_ok = r.get("outil") == a.get("outil")

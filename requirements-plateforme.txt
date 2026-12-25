@@ -1,9 +1,7 @@
 # Plateforme multi-agents HIDEme (démo Streamlit + API + MCP + RAG).
 # Le bouclier lui-même n'a besoin d'aucune dépendance (stdlib).
-fastapi
-uvicorn[standard]
-langgraph
-mcp
-streamlit
-scikit-learn
-numpy
+-r requirements-api.txt
+mcp==1.27.1
+streamlit==1.57.0
+scikit-learn==1.7.2
+numpy==2.3.5

@@ -21,7 +21,7 @@ ENV PYTHONUNBUFFERED=1 \
     HIDEME_LLM=mock \
     HIDEME_JOURNAL=/app/runs/journal.jsonl
 
-COPY requirements-plateforme.txt ./
+COPY requirements-api.txt requirements-plateforme.txt ./
 RUN pip install --no-cache-dir -r requirements-plateforme.txt
 
 COPY . .

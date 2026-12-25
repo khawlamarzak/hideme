@@ -13,6 +13,12 @@ Routes :
     GET  /regles         les règles d'accès appliquées par le code (public : ce sont des règles, pas des données)
     GET  /metriques      compteurs d'exploitation et dernières décisions d'accès (aucune donnée personnelle)
     GET  /               l'interface (conversation, atelier du bouclier, tableau de bord)
+  Si l'enregistrement est actif (HIDEME_ENREGISTRER, actif en démo ; détail dans base.py) :
+    GET  /enregistrements                 les messages gardés (?filtre=tous|a_verifier|verifies&cherche=&page=)
+    GET  /enregistrements/{n}             un message, sa table de correspondance, les avis
+    POST /enregistrements/{n}/avis        {"faux": ["[NOM_1]"], "oublis": [{"type", "valeur"}]} : relecture humaine
+    POST /enregistrements/supprimer       {"conversation": n} ou {"tout": true}
+    GET  /evaluation                      rappel, précision, F1 sur les messages relus (?jours=7&couche3=1)
   En mode démo seulement :
     GET  /demo/clients   les clients inventés de la Banque Atlas
     POST /reinitialiser  banque de démo remise à zéro, conversations oubliées
@@ -30,6 +36,8 @@ Couche 3 (modèles NER locaux) :
     HIDEME_NER=1|0              charger la couche 3 (demande torch + transformers). Défaut : 1 si torch est importable.
     HIDEME_NER_MODELE           modèle Hugging Face (défaut : Davlan/xlm-roberta-base-ner-hrl)
     HIDEME_NER_MODELE2          second modèle, en union (ex. Oelbourki/ner-DarijaBERT-arabizi)
+    HIDEME_NER_MODELE3          troisième modèle, en union : le modèle entraîné sur place (dossier modeles/ner-hideme,
+                                fabriqué par `make entrainer`). Un dossier absent est ignoré avec un avertissement.
     HIDEME_NER_SEUIL            seuil de confiance (défaut 0.5 ; le Dockerfile met 0.3)
     HIDEME_NER_CASSE=1          ancienne expérience : relance le NER sur tout le texte en Initiales Majuscules
 
@@ -64,7 +72,7 @@ from pydantic import BaseModel  # noqa: E402
 from hideme import bouclier, config as configuration  # noqa: E402
 from hideme.magasin import Compteurs, LimiteDebit, Magasin  # noqa: E402
 
-VERSION = "3.5"
+VERSION = "3.7"
 STATIQUE = Path(__file__).resolve().parent / "static"
 TAILLE_MAX_CORPS = 256 * 1024          # octets : aucune requête légitime n'approche cette taille
 MAX_ENTREES_TABLE = 500                # table fournie par l'appelant à /restaurer
@@ -104,6 +112,21 @@ class MessageAgent(BaseModel):
     ner: bool | None = None     # démo seulement : False = bouclier sans couche 3, pour voir la différence
 
 
+class Oubli(BaseModel):
+    type: str
+    valeur: str
+
+
+class Avis(BaseModel):
+    faux: list[str] = []
+    oublis: list[Oubli] = []
+
+
+class Suppression(BaseModel):
+    conversation: int | None = None
+    tout: bool = False
+
+
 # ---------------------------------------------------------------------------------------------------
 # État du service
 # ---------------------------------------------------------------------------------------------------
@@ -124,12 +147,15 @@ class Service:
         self.debit = LimiteDebit(cfg.limite_par_minute)
         self.echecs = LimiteDebit(ECHECS_DE_CLE_PAR_MINUTE)
         self.compteurs = Compteurs()
+        self.base = None
+        self.base_erreur = None
 
     @property
     def version(self):
         if self.ner is None:
             return f"{VERSION} sans couche 3"
-        return f"{VERSION} ({'union de deux modèles' if len(self.modeles_ner) > 1 else 'un modèle'} + post-traitement)"
+        n = len(self.modeles_ner)
+        return f"{VERSION} ({'un modèle' if n == 1 else f'union de {n} modèles'} + post-traitement)"
 
     def charger_ner(self):
         voulu = os.environ.get("HIDEME_NER")
@@ -144,8 +170,16 @@ class Service:
         from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
         seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
         noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
-        if os.environ.get("HIDEME_NER_MODELE2"):
-            noms.append(os.environ["HIDEME_NER_MODELE2"])
+        for variable in ("HIDEME_NER_MODELE2", "HIDEME_NER_MODELE3"):
+            nom = os.environ.get(variable)
+            if not nom:
+                continue
+            # Un chemin (le modèle entraîné sur place) doit exister. Sinon on démarre sans lui : les autres modèles
+            # protègent déjà, et un dossier oublié ne doit pas empêcher le service de se lancer.
+            if nom.startswith(("/", ".")) and not os.path.isfile(os.path.join(nom, "config.json")):
+                journal.warning(f"[HIDEme] {variable} : dossier de modèle introuvable ({nom}), modèle ignoré")
+                continue
+            noms.append(nom)
         detecteurs = []
         for nom in noms:
             d = DetecteurNER(nom, seuil=seuil, casse=os.environ.get("HIDEME_NER_CASSE", "0") == "1")
@@ -174,6 +208,29 @@ class Service:
         self.rag = rag.base()
         journal.info(f"[HIDEme] base documentaire : {len(self.rag.passages)} passages, {self.rag.backend}")
 
+    def ouvrir_base(self):
+        cfg = self.config
+        if not cfg.enregistrer:
+            return
+        try:
+            from hideme.base import Base
+            self.base = Base(cfg.base, cfg.cle_base, cfg.conservation_jours)
+            journal.info(f"[HIDEme] enregistrement actif : {cfg.base} (chiffré, gardé {cfg.conservation_jours or '∞'} jours)")
+        except Exception as e:   # dossier interdit en écriture, clé invalide… : le bouclier marche sans la base
+            self.base_erreur = type(e).__name__
+            journal.warning(f"[HIDEme] enregistrement désactivé : {type(e).__name__} sur {cfg.base}")
+
+    def garder(self, *args, **champs):
+        """Enregistre un échange. Un échec ici ne doit jamais empêcher de répondre au client."""
+        if self.base is None:
+            return None
+        try:
+            return self.base.enregistrer(*args, **champs)
+        except Exception as e:
+            self.compteurs.erreur()
+            journal.error(f"[HIDEme] échange non enregistré : {type(e).__name__}")
+            return None
+
     def demarrer(self):
         cfg = self.config
         journal.info(f"[HIDEme] mode {cfg.mode}, bouclier v{VERSION}, filet {'actif' if cfg.filet else 'inactif'}")
@@ -194,6 +251,7 @@ class Service:
         if self.ner is None:
             journal.warning("[HIDEme] ATTENTION : couche 3 absente, protection dégradée (noms inconnus non masqués).")
         self.charger_agent()
+        self.ouvrir_base()
         self.pret = True
 
 
@@ -233,6 +291,12 @@ def garde(request: Request):
 def demo_seulement(svc: Service = Depends(garde)):
     if not svc.config.demo:
         raise HTTPException(404, "route réservée au mode démo")
+    return svc
+
+
+def avec_base(svc: Service = Depends(garde)):
+    if svc.base is None:
+        raise HTTPException(404, "enregistrement désactivé (HIDEME_ENREGISTRER)")
     return svc
 
 
@@ -296,6 +360,8 @@ def creer_app(cfg=None):
     async def vie(app):
         svc.demarrer()
         yield
+        if svc.base is not None:
+            svc.base.fermer()
 
     app = FastAPI(title="HIDEme — bouclier de données personnelles", version=VERSION, lifespan=vie,
                   docs_url="/docs" if cfg.demo else None, redoc_url=None,
@@ -343,6 +409,7 @@ def creer_app(cfg=None):
             "protection": "complète" if svc.ner is not None else "dégradée",
             "filet": cfg.filet, "cle_requise": bool(cfg.cle_api), "identite_exigee": True,
             "table_visible": cfg.renvoyer_table,
+            "enregistrement": {"actif": svc.base is not None, "jours": cfg.conservation_jours, "erreur": svc.base_erreur},
             "agent": decrire_llm(svc.agent.llm) if svc.agent else None,
             "agent_repli": bool(svc.agent_erreur) and svc.agent is not None,
             "rag": {"passages": len(svc.rag.passages), "backend": svc.rag.backend} if svc.rag else None,
@@ -382,7 +449,9 @@ def creer_app(cfg=None):
         ms = round((time.time() - t0) * 1000)
         svc.compteurs.compter("/masquer", ms, entites=[e["type"] for e in entites])
         _auditer("/masquer", table=_empreinte(ident), ms=ms, masque=dict(Counter(e["type"] for e in entites)))
-        reponse = {"id": ident, "texte_masque": texte_masque, "entites": entites,
+        enregistre = svc.garder("atelier", _empreinte(ident), texte_masque, table, version=svc.version,
+                                couche3=svc.ner is not None, ms=ms)
+        reponse = {"id": ident, "enregistrement": enregistre, "texte_masque": texte_masque, "entites": entites,
                    "types": dict(Counter(e["type"] for e in entites)), "version": svc.version, "ms": ms}
         if cfg.renvoyer_table:
             reponse["table"] = table
@@ -459,7 +528,11 @@ def creer_app(cfg=None):
         if fuites:
             journal.error(f"[HIDEme] ALERTE : {len(fuites)} valeur(s) de la table visible(s) par le modèle externe "
                           f"(session {_empreinte(ident)})")
-        reponse = {"session": ident, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
+        enregistre = svc.garder("guichet", _empreinte(ident), r["texte_masque"], r["table"],
+                                origines={l["etiquette"]: l["origine"] for l in r["table_detail"]},
+                                reponse_masquee=r["reponse_masquee"], role=r["role"], modele=r["modele"], version=svc.version,
+                                couche3=choisi.ner is not None, ms=ms, fuites=len(fuites), refus=refus)
+        reponse = {"session": ident, "enregistrement": enregistre, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
                    "reponse_masquee": r["reponse_masquee"], "modele": r["modele"],
                    "couche3": choisi.ner is not None, "client_connecte": client is not None,
                    "role": r["role"], "tour": r["tour"], "restitution": r["restitution"],
@@ -471,6 +544,45 @@ def creer_app(cfg=None):
             reponse["table_detail"] = [{k: v for k, v in ligne.items() if k != "valeur"} for ligne in r["table_detail"]]
             reponse["trace"] = _trace_publique(r["trace"])
         return reponse
+
+    # -- enregistrements et évaluation ----------------------------------------------------------------
+
+    @app.get("/enregistrements")
+    def enregistrements(filtre: str = "tous", cherche: str = "", page: int = 1, svc: Service = Depends(avec_base)):
+        return svc.base.lister(cfg.renvoyer_table, filtre, cherche[:100], max(1, page))
+
+    @app.get("/enregistrements/{n}")
+    def enregistrement(n: int, svc: Service = Depends(avec_base)):
+        d = svc.base.detail(n, cfg.renvoyer_table)
+        if d is None:
+            raise HTTPException(404, "enregistrement inconnu")
+        return d
+
+    @app.post("/enregistrements/supprimer")
+    def supprimer(s: Suppression, svc: Service = Depends(avec_base)):
+        if s.conversation is None and not s.tout:
+            raise HTTPException(400, "donne `conversation`, ou `tout: true`")
+        return {"supprimees": svc.base.supprimer(None if s.tout else s.conversation)}
+
+    @app.post("/enregistrements/{n}/avis")
+    def avis(n: int, a: Avis, svc: Service = Depends(avec_base)):
+        masque = svc.base.texte_masque(n)
+        if masque is None:
+            raise HTTPException(404, "enregistrement inconnu")
+        oublis = {}
+        for o in a.oublis[:50]:
+            valeur = o.valeur.strip()
+            if o.type not in TYPES_CONNUS:
+                raise HTTPException(400, "type de donnée inconnu")
+            if not valeur or "[" in valeur or valeur.casefold() not in masque.casefold():   # un oubli est resté en clair
+                raise HTTPException(400, "cette donnée n'est pas en clair dans le message envoyé au modèle")
+            oublis[(o.type, valeur.casefold())] = (o.type, valeur)
+        svc.base.evaluer(n, a.faux[:200], list(oublis.values()))
+        return {"ok": True}
+
+    @app.get("/evaluation")
+    def evaluation(jours: int = 0, couche3: int | None = None, svc: Service = Depends(avec_base)):
+        return svc.base.evaluation(min(max(0, jours), 3650), None if couche3 is None else bool(couche3))
 
     # -- démo ---------------------------------------------------------------------------------------
 
@@ -496,7 +608,7 @@ def creer_app(cfg=None):
     def page():
         return FileResponse(STATIQUE / "index.html", media_type="text/html; charset=utf-8")
 
-    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces"):
+    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces", "/historique"):
         app.add_api_route(chemin, page, methods=["GET"], include_in_schema=False)
 
     return app

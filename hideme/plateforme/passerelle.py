@@ -12,11 +12,23 @@ restauré ni masqué : c'est exactement ce que verrait un agent non protégé.
 
 import copy
 
+from hideme.agent import acces
+
+
+class AccesRefuse(Exception):
+    """Appel refusé par les règles d'accès (R2, R3). `regle` va au journal ; aucune valeur réelle ici."""
+
+    def __init__(self, regle, motif):
+        super().__init__(motif)
+        self.regle, self.motif = regle, motif
+
 
 class Passerelle:
-    def __init__(self, client_outils, session=None):
+    # client_cin : CIN du client connecté, donné par la banque, jamais lu dans le message. None = visiteur.
+    def __init__(self, client_outils, session=None, client_cin=None):
         self.client = client_outils
         self.session = session
+        self.client_cin = client_cin
 
     def restaurer_arguments(self, arguments: dict) -> dict:
         if self.session is None:
@@ -30,6 +42,10 @@ class Passerelle:
     def executer(self, nom: str, arguments_modele: dict) -> dict:
         """Appelle l'outil et renvoie tout ce qui doit être journalisé."""
         arguments_reels = self.restaurer_arguments(arguments_modele)
+        # Mêmes règles que le service principal (hideme/agent/acces.py), avec ou sans bouclier.
+        decision = acces.controler(nom, arguments_reels, self.client_cin)
+        if not decision["permis"]:
+            raise AccesRefuse(decision["regle"], decision["motif"])
         brut = self.client.appeler(nom, copy.deepcopy(arguments_reels))
         if self.session is None:
             return {"arguments_reels": arguments_reels, "resultat_brut": brut,

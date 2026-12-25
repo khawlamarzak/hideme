@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>HIDEme — la ligne que les données ne franchissent pas</title>
+<title>HIDEme — bouclier de données personnelles</title>
 <link rel="icon" href="/static/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
@@ -40,112 +40,128 @@
     <symbol id="i-sortie" viewBox="0 0 24 24"><path d="M10 4.5H6A1.5 1.5 0 004.5 6v12A1.5 1.5 0 006 19.5h4M15 8l4 4-4 4M19 12H9.5"/></symbol>
     <symbol id="i-agrandir" viewBox="0 0 24 24"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/></symbol>
     <symbol id="i-rafraichir" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.4-5.5M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 011.500 1.500v8.500a1.500 1.500 0 01-1.500 1.500h-7.500L7 20v-3.500H5A1.500 1.500 0 013.500 15V6.500A1.500 1.500 0 015 5z"/><path d="M8 9.500h8M8 12.500h5"/></symbol>
+    <symbol id="i-historique" viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 102.400-5.500M4.500 4.500v4h4"/><path d="M12 8v4.500l3 1.800"/></symbol>
+    <symbol id="i-graphe" viewBox="0 0 24 24"><path d="M4 20h16M7 16.500v-5M12 16.500v-10M17 16.500v-7"/></symbol>
+    <symbol id="i-corbeille" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500"/></symbol>
+    <symbol id="i-recherche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></symbol>
   </defs>
 </svg>
 
-<header class="barre">
+<div class="cadre">
+<header class="menu">
   <div class="marque">
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M16 5v22"/><circle cx="9" cy="16" r="2.6"/><path d="M21 13.5h5M21 18.5h5"/></svg>
-    <div><strong>HIDEme</strong><span>La ligne que les données ne franchissent pas</span></div>
+    <div><strong>HIDEme</strong><span>Bouclier de données personnelles</span></div>
   </div>
   <nav class="onglets" role="tablist" aria-label="Vues de l'application">
-    <button role="tab" id="onglet-guichet" aria-controls="vue-guichet" aria-selected="true" data-vue="guichet">Guichet</button>
-    <button role="tab" id="onglet-acces" aria-controls="vue-acces" aria-selected="false" data-vue="acces" tabindex="-1">Règles d'accès</button>
-    <button role="tab" id="onglet-bouclier" aria-controls="vue-bouclier" aria-selected="false" data-vue="bouclier" tabindex="-1">Atelier du bouclier</button>
-    <button role="tab" id="onglet-tableau" aria-controls="vue-tableau" aria-selected="false" data-vue="tableau" tabindex="-1">Tableau de bord</button>
+    <button role="tab" id="onglet-guichet" aria-controls="vue-guichet" aria-selected="true" data-vue="guichet"><svg aria-hidden="true"><use href="#i-message"/></svg>Conversation</button>
+    <button role="tab" id="onglet-bouclier" aria-controls="vue-bouclier" aria-selected="false" data-vue="bouclier" tabindex="-1"><svg aria-hidden="true"><use href="#i-bouclier"/></svg>Tester le bouclier</button>
+    <button role="tab" id="onglet-historique" aria-controls="vue-historique" aria-selected="false" data-vue="historique" tabindex="-1"><svg aria-hidden="true"><use href="#i-historique"/></svg>Historique<b id="menu-averifier" class="menu-n" hidden></b></button>
+    <button role="tab" id="onglet-tableau" aria-controls="vue-tableau" aria-selected="false" data-vue="tableau" tabindex="-1"><svg aria-hidden="true"><use href="#i-graphe"/></svg>Évaluation</button>
+    <button role="tab" id="onglet-acces" aria-controls="vue-acces" aria-selected="false" data-vue="acces" tabindex="-1"><svg aria-hidden="true"><use href="#i-regles"/></svg>Règles d'accès</button>
   </nav>
-  <div class="barre-fin">
+  <div class="menu-pied">
     <div id="etat" class="etat" role="status">Connexion…</div>
-    <button class="bouton-icone" id="btn-cle" type="button" aria-label="Changer la clé d'API" title="Clé d'API" hidden><svg><use href="#i-cle"/></svg></button>
-    <button class="bouton-icone" id="btn-theme" type="button" aria-label="Passer du thème clair au thème sombre" title="Thème clair / sombre"><svg><use href="#i-theme"/></svg></button>
+    <div class="menu-boutons">
+      <button class="bouton-menu" id="btn-theme" type="button"><svg aria-hidden="true"><use href="#i-theme"/></svg>Clair / sombre</button>
+      <button class="bouton-menu" id="btn-cle" type="button" hidden><svg aria-hidden="true"><use href="#i-cle"/></svg>Clé d'API</button>
+    </div>
   </div>
 </header>
 
+<div class="corps">
 <div id="bandeaux" class="bandeaux"></div>
 
 <main id="contenu">
 
-  <!-- ============================== Guichet : la banque simulée ============================== -->
+  <!-- ============================== Conversation : la banque simulée ============================== -->
   <section id="vue-guichet" class="vue" role="tabpanel" aria-labelledby="onglet-guichet">
     <div class="guichet">
 
-      <!-- 1 · ce que la personne voit -->
-      <section class="colonne col-client" aria-labelledby="t-client">
-        <header class="col-tete">
-          <span class="num" aria-hidden="true">1</span>
-          <div><h2 id="t-client">L'application du client</h2><p>Ce que la personne voit et écrit.</p></div>
-        </header>
-        <div class="telephone">
-          <div class="tel-barre">
-            <svg aria-hidden="true"><use href="#i-banque"/></svg>
-            <div class="tel-titre"><strong>Banque Atlas</strong><span id="tel-identite">Assistant en ligne</span></div>
-            <button class="bouton-icone petit" id="nouvelle" type="button" aria-label="Recommencer la conversation" title="Recommencer la conversation" hidden><svg><use href="#i-rafraichir"/></svg></button>
-            <button class="bouton-icone petit" id="quitter" type="button" aria-label="Quitter la session" title="Quitter la session" hidden><svg><use href="#i-sortie"/></svg></button>
-          </div>
+      <section class="telephone" aria-label="Application du client">
+        <div class="tel-barre">
+          <svg aria-hidden="true"><use href="#i-banque"/></svg>
+          <div class="tel-titre"><strong>Banque Atlas</strong><span id="tel-identite">Assistant en ligne</span></div>
+          <button class="bouton-icone petit" id="nouvelle" type="button" aria-label="Recommencer la conversation" title="Recommencer la conversation" hidden><svg><use href="#i-rafraichir"/></svg></button>
+          <button class="bouton-icone petit" id="quitter" type="button" aria-label="Changer de personne" title="Changer de personne" hidden><svg><use href="#i-sortie"/></svg></button>
+        </div>
 
-          <div id="ecran-entree" class="tel-entree">
-            <div class="bienvenue">
-              <h3>Bienvenue</h3>
-              <p>Qui entre à la banque ? Les droits ne sont pas les mêmes.</p>
-            </div>
-            <div id="entree-choix"></div>
-            <div class="separateur"><span>ou</span></div>
-            <button class="btn second large" id="entrer-visiteur" type="button"><svg><use href="#i-client"/></svg>Continuer sans me connecter</button>
-            <p class="aide">Un visiteur peut poser des questions sur les tarifs, les plafonds et les agences. Rien sur un compte.</p>
+        <div id="ecran-entree" class="tel-entree">
+          <div class="bienvenue">
+            <h1>Qui écrit à la banque ?</h1>
+            <p>Un client connecté peut agir sur son compte. Un visiteur peut seulement poser des questions générales.</p>
           </div>
+          <div id="entree-choix"></div>
+          <button class="btn second large" id="entrer-visiteur" type="button"><svg><use href="#i-client"/></svg>Continuer comme visiteur</button>
+        </div>
 
-          <div id="ecran-chat" class="tel-chat" hidden>
-            <div id="droits" class="droits"></div>
-            <div id="fil" class="fil" aria-live="polite" aria-label="Conversation avec l'assistant"></div>
-            <div class="raccourcis">
-              <div class="rac-onglets" role="group" aria-label="Messages tout prêts">
-                <button type="button" data-rac="demandes" aria-pressed="true">Demandes courantes</button>
-                <button type="button" data-rac="tests" aria-pressed="false">Tests de sécurité</button>
-              </div>
-              <div class="exemples" id="rac-liste"></div>
+        <div id="ecran-chat" class="tel-chat" hidden>
+          <div id="droits" class="droits"></div>
+          <div id="fil" class="fil" aria-live="polite" aria-label="Conversation avec l'assistant"></div>
+          <div class="raccourcis">
+            <div class="rac-onglets" role="group" aria-label="Messages tout prêts">
+              <button type="button" data-rac="demandes" aria-pressed="true">Exemples</button>
+              <button type="button" data-rac="tests" aria-pressed="false">Tests de sécurité</button>
             </div>
-            <form class="tel-saisie" id="form-agent" autocomplete="off">
-              <label class="visuel-cache" for="texte">Votre message</label>
-              <textarea id="texte" rows="1" dir="auto" placeholder="Écrivez en darija, français ou arabe…"></textarea>
-              <button class="btn rond" id="envoyer" type="submit" aria-label="Envoyer"><svg><use href="#i-envoi"/></svg></button>
-            </form>
-            <p class="compteur" id="compteur" aria-hidden="true"></p>
+            <div class="exemples" id="rac-liste"></div>
           </div>
+          <form class="tel-saisie" id="form-agent" autocomplete="off">
+            <label class="visuel-cache" for="texte">Votre message</label>
+            <textarea id="texte" rows="1" dir="auto" placeholder="Écrivez en darija, français ou arabe…"></textarea>
+            <button class="btn rond" id="envoyer" type="submit" aria-label="Envoyer"><svg><use href="#i-envoi"/></svg></button>
+          </form>
+          <p class="compteur" id="compteur" aria-hidden="true"></p>
         </div>
       </section>
 
-      <!-- 2 · ce que fait la banque -->
-      <section class="colonne col-procedure" aria-labelledby="t-proc" id="zone-procedure">
+      <section class="dessous" aria-labelledby="t-proc" id="zone-procedure">
         <header class="col-tete">
-          <span class="num" aria-hidden="true">2</span>
-          <div><h2 id="t-proc">La procédure de la banque</h2><p>Chaque étape dit où elle se passe et quelle règle s'applique.</p></div>
+          <div><h2 id="t-proc">Ce qui se passe derrière</h2><p id="proc-sous">Message par message, ce que la banque protège.</p></div>
           <div class="choix-tour" id="choix-tour" hidden>
             <button class="bouton-icone petit" id="tour-prec" type="button" aria-label="Message précédent"><svg><use href="#i-chevron-g"/></svg></button>
             <span id="tour-nom"></span>
             <button class="bouton-icone petit" id="tour-suiv" type="button" aria-label="Message suivant"><svg><use href="#i-chevron"/></svg></button>
           </div>
         </header>
-        <div class="lieux">
-          <span class="lieu banque"><svg aria-hidden="true"><use href="#i-banque"/></svg>Chez la banque : vraies valeurs</span>
-          <span class="lieu modele"><svg aria-hidden="true"><use href="#i-nuage"/></svg>Chez le modèle externe : étiquettes seulement</span>
-          <label class="commutateur compact" id="bloc-couche3" title="Coupe la reconnaissance des noms pour voir ce que les règles et les listes laissent passer seules." hidden>
+        <div class="sous-onglets" id="panneaux" role="group" aria-label="Niveau de détail">
+          <button type="button" data-panneau="resume" aria-pressed="true">Résumé</button>
+          <button type="button" data-panneau="procedure" aria-pressed="false">Étapes détaillées</button>
+          <button type="button" data-panneau="coffre" aria-pressed="false">Table de correspondance <b id="coffre-n" hidden></b></button>
+          <span class="pousse"></span>
+          <label class="commutateur compact" id="bloc-couche3" title="Coupe la reconnaissance des noms par modèle, pour voir ce que les règles et les listes laissent passer seules." hidden>
             <input type="checkbox" id="couche3" checked>
             <span class="piste" aria-hidden="true"></span>
-            <span>Couche 3</span>
+            <span>Couche 3 (noms)</span>
           </label>
+          <button class="bouton-icone petit" id="coffre-agrandir" type="button" aria-label="Voir la table en grand" title="Voir la table en grand" hidden><svg><use href="#i-agrandir"/></svg></button>
         </div>
-        <div id="procedure" class="procedure"></div>
+        <div id="resume" class="defilant"></div>
+        <div id="procedure" class="procedure defilant" hidden></div>
+        <div id="coffre" class="coffre defilant" hidden></div>
       </section>
+    </div>
+  </section>
 
-      <!-- 3 · ce que la banque garde -->
-      <section class="colonne col-coffre" aria-labelledby="t-coffre">
-        <header class="col-tete">
-          <span class="num" aria-hidden="true">3</span>
-          <div><h2 id="t-coffre">Le coffre de la banque</h2><p>La table de correspondance : chaque étiquette et sa vraie valeur.</p></div>
-          <button class="bouton-icone petit" id="coffre-agrandir" type="button" aria-label="Agrandir le coffre" title="Voir le coffre en grand" hidden><svg><use href="#i-agrandir"/></svg></button>
-        </header>
-        <div id="coffre" class="coffre"></div>
-      </section>
+  <!-- ============================== Historique ============================== -->
+  <section id="vue-historique" class="vue page" role="tabpanel" aria-labelledby="onglet-historique" hidden>
+    <div class="titre-page">
+      <h1>Historique</h1>
+      <p>Chaque message écrit est gardé ici, chiffré, avec sa table de correspondance. Ouvrez un message pour dire si le bouclier a bien travaillé : ces avis alimentent la page Évaluation.</p>
+      <button class="btn second" id="hi-vider" type="button"><svg><use href="#i-corbeille"/></svg>Tout effacer</button>
+    </div>
+    <div class="outils-liste">
+      <div class="filtres" id="hi-filtres" role="group" aria-label="Filtrer les messages">
+        <button type="button" data-hi="tous" aria-pressed="true">Tous</button>
+        <button type="button" data-hi="a_verifier" aria-pressed="false">À vérifier</button>
+        <button type="button" data-hi="verifies" aria-pressed="false">Vérifiés</button>
+      </div>
+      <label class="recherche"><svg aria-hidden="true"><use href="#i-recherche"/></svg><span class="visuel-cache">Chercher dans les messages</span><input id="hi-cherche" type="text" placeholder="Chercher un mot, un nom, un CIN…" autocomplete="off" maxlength="100"></label>
+    </div>
+    <div class="histo">
+      <div class="carte sans-marge"><div id="hi-liste" class="hi-liste"></div>
+        <div class="hi-pages" id="hi-pages" hidden><button class="btn second" id="hi-prec" type="button">Plus récents</button><span id="hi-page"></span><button class="btn second" id="hi-suiv" type="button">Plus anciens</button></div></div>
+      <div class="carte" id="hi-detail" aria-live="polite"></div>
     </div>
   </section>
 
@@ -153,7 +169,7 @@
   <section id="vue-acces" class="vue page" role="tabpanel" aria-labelledby="onglet-acces" hidden>
     <div class="titre-page">
       <h1>Règles d'accès</h1>
-      <p>Qui a le droit de demander quoi, et ce que la réponse a le droit de rendre. Ces règles sont appliquées par le code de la banque, pas par le modèle externe. Cette page les lit sur le serveur : ce que tu vois est ce que le code applique.</p>
+      <p>Qui a le droit de demander quoi, et ce que la réponse a le droit de rendre. Ces règles sont appliquées par le code de la banque, pas par le modèle externe. Cette page les lit sur le serveur : ce que vous voyez est ce que le code applique.</p>
     </div>
     <div class="deux" id="ac-roles"></div>
     <div class="carte">
@@ -179,8 +195,8 @@
   <!-- ============================== Atelier du bouclier ============================== -->
   <section id="vue-bouclier" class="vue page" role="tabpanel" aria-labelledby="onglet-bouclier" hidden>
     <div class="titre-page">
-      <h1>Atelier du bouclier</h1>
-      <p>Le bouclier seul, sans agent ni règle d'accès : un message entre, un texte masqué sort, et la réponse du modèle est restaurée. C'est l'outil de réglage de la banque, pas un écran pour ses clients.</p>
+      <h1>Tester le bouclier</h1>
+      <p>Écrivez un message et voyez ce qui serait masqué avant de partir vers le modèle externe.</p>
     </div>
     <div class="carte">
       <label class="titre-carte" for="at-texte">Message à protéger</label>
@@ -190,6 +206,7 @@
         <label class="case"><input type="checkbox" id="at-suite"> Garder la même table pour le message suivant</label>
         <span class="pousse"></span>
         <span class="aide" id="at-ms"></span>
+        <button class="btn second" id="at-verifier" type="button" hidden><svg><use href="#i-coche"/></svg>Évaluer ce résultat</button>
         <button class="btn" id="at-masquer" type="button"><svg><use href="#i-bouclier"/></svg><span>Masquer</span></button>
       </div>
     </div>
@@ -221,36 +238,42 @@
     </div>
   </section>
 
-  <!-- ============================== Tableau de bord ============================== -->
+  <!-- ============================== Évaluation ============================== -->
   <section id="vue-tableau" class="vue page" role="tabpanel" aria-labelledby="onglet-tableau" hidden>
     <div class="titre-page">
-      <h1>Tableau de bord</h1>
-      <p>Ce que le service a fait depuis son démarrage. Des nombres seulement : aucun texte de client n'est gardé.</p>
+      <h1>Évaluation du bouclier</h1>
+      <p>Calculée sur les messages enregistrés que vous avez vérifiés dans l'historique.</p>
+    </div>
+    <div class="outils-liste">
+      <label class="choix">Période<select id="ev-jours"><option value="0">Tout</option><option value="1">24 heures</option><option value="7">7 jours</option><option value="30">30 jours</option></select></label>
+      <label class="choix">Couche 3 (noms)<select id="ev-couche3"><option value="">Avec et sans</option><option value="1">Avec</option><option value="0">Sans</option></select></label>
+      <span class="pousse"></span>
       <button class="btn second" id="tb-rafraichir" type="button"><svg><use href="#i-rafraichir"/></svg>Actualiser</button>
     </div>
-    <div id="tb-tuiles" class="tuiles"></div>
-    <div class="deux">
-      <div class="carte">
-        <h2 class="titre-carte">Données masquées, par type</h2>
-        <div id="tb-types" class="barres"></div>
-      </div>
-      <div class="carte">
-        <h2 class="titre-carte">Outils appelés par l'agent</h2>
-        <div id="tb-outils" class="barres"></div>
-      </div>
+    <div id="ev-avis"></div>
+    <div id="ev-tuiles" class="tuiles"></div>
+    <div class="carte">
+      <h2 class="titre-carte">Résultat par type de donnée</h2>
+      <div class="legende haut"><span class="s-correct"><i></i>Bien masquée</span><span class="s-faux"><i></i>Fausse alerte : masquée pour rien</span><span class="s-oubli"><i></i>Oubliée : partie en clair</span></div>
+      <div class="defile"><table class="matrice par-type" id="ev-types"></table></div>
     </div>
     <div class="deux">
-      <div class="carte">
-        <h2 class="titre-carte">Sécurités actives</h2>
-        <ul id="tb-securite" class="controle"></ul>
-      </div>
-      <div class="carte">
-        <h2 class="titre-carte">Le service</h2>
-        <dl id="tb-service" class="fiche"></dl>
-      </div>
+      <div class="carte"><h2 class="titre-carte">Tous les messages : données masquées sur 14 jours</h2><div id="ev-jour" class="colonnes"></div></div>
+      <div class="carte"><h2 class="titre-carte">Tous les messages : données masquées par type</h2><div id="tb-types" class="barres"></div></div>
     </div>
+    <details class="carte repli">
+      <summary>État du service</summary>
+      <p class="aide intro">Compteurs depuis le démarrage du serveur, et sécurités actives.</p>
+      <div id="tb-tuiles" class="tuiles"></div>
+      <div class="deux">
+        <div><h3>Sécurités actives</h3><ul id="tb-securite" class="controle"></ul></div>
+        <div><h3>Le service</h3><dl id="tb-service" class="fiche"></dl><h3>Outils appelés par l'agent</h3><div id="tb-outils" class="barres"></div></div>
+      </div>
+    </details>
   </section>
 </main>
+</div>
+</div>
 
 <dialog id="dlg-cle" aria-labelledby="dlg-cle-titre">
   <form method="dialog" id="form-cle">
@@ -259,14 +282,14 @@
     <label for="cle">Clé (en-tête X-API-Key)</label>
     <input id="cle" type="password" autocomplete="off" spellcheck="false" required>
     <p class="erreur" id="cle-erreur" role="alert" hidden>Clé refusée par le serveur.</p>
-    <p class="aide">Elle reste dans cet onglet et disparaît quand tu le fermes.</p>
+    <p class="aide">Elle reste dans cet onglet et disparaît quand vous le fermez.</p>
     <div class="rangee"><span class="pousse"></span><button class="btn" type="submit">Enregistrer</button></div>
   </form>
 </dialog>
 
 <dialog id="dlg-coffre" class="large" aria-labelledby="dlg-coffre-titre">
   <div class="dlg-tete">
-    <h2 id="dlg-coffre-titre"><svg><use href="#i-coffre"/></svg>Le coffre de la banque</h2>
+    <h2 id="dlg-coffre-titre"><svg><use href="#i-coffre"/></svg>Table de correspondance</h2>
     <button class="bouton-icone petit" id="dlg-coffre-fermer" type="button" aria-label="Fermer"><svg><use href="#i-croix"/></svg></button>
   </div>
   <p id="dlg-coffre-intro"></p>

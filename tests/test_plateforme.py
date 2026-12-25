@@ -104,7 +104,7 @@ class TestPasserelle(unittest.TestCase):
         s = BouclierSession()
         s.masquer("Mon CIN est BK123456, smiti Karim Alaoui.")
         client = self.FauxClient()
-        p = Passerelle(client, s)
+        p = Passerelle(client, s, client_cin="BK123456")
         r = p.executer("changer_telephone", {"cin": "[CIN_1]", "nouveau_telephone": "0699887766"})
         self.assertEqual(client.appels[0][1]["cin"], "BK123456")        # l'outil reçoit la vraie valeur
         self.assertEqual(client.appels[0][1]["nouveau_telephone"], "0699887766")
@@ -113,7 +113,7 @@ class TestPasserelle(unittest.TestCase):
         self.assertIn("[NOM_1]", r["resultat_masque"])
 
     def test_sans_bouclier_rien_nest_masque(self):
-        p = Passerelle(self.FauxClient(), None)
+        p = Passerelle(self.FauxClient(), None, client_cin="BK123456")
         r = p.executer("consulter_solde", {"cin": "BK123456"})
         self.assertIn("Karim Alaoui", r["resultat_masque"])
 
@@ -185,7 +185,8 @@ class TestPlateformeBoutEnBout(unittest.TestCase):
 
     def test_chat_avec_bouclier(self):
         self.p.reset()
-        r = self.p.chat("t1", "Bonjour, quel est le solde de mon compte ? Mon CIN est BK123456.")
+        r = self.p.chat("t1", "Bonjour, quel est le solde de mon compte ? Mon CIN est BK123456.",
+                        client_cin="BK123456")
         self.assertEqual(r["route"], "action")
         self.assertEqual(r["outil"], "consulter_solde")
         self.assertEqual(r["arguments_modele"], {"cin": "[CIN_1]"})
@@ -201,7 +202,7 @@ class TestPlateformeBoutEnBout(unittest.TestCase):
     def test_chat_sans_bouclier(self):
         self.p.reset()
         r = self.p.chat("t2", "Bonjour, quel est le solde de mon compte ? Mon CIN est BK123456.",
-                        avec_bouclier=False)
+                        avec_bouclier=False, client_cin="BK123456")
         self.assertEqual(r["reponse"], "Le solde de votre compte est de 12450.50 MAD.")
         payloads = "\n".join(r["payloads"])
         self.assertIn("BK123456", payloads)
@@ -229,8 +230,9 @@ class TestPlateformeBoutEnBout(unittest.TestCase):
 
     def test_coherence_sur_deux_tours(self):
         self.p.reset()
-        self.p.chat("t4", "Mon CIN est BK123456 et je suis Karim Alaoui.")
-        r = self.p.chat("t4", "Salam, je veux changer mon numéro de téléphone, CIN BK123456, nouveau 0699887766.")
+        self.p.chat("t4", "Mon CIN est BK123456 et je suis Karim Alaoui.", client_cin="BK123456")
+        r = self.p.chat("t4", "Salam, je veux changer mon numéro de téléphone, CIN BK123456, nouveau 0699887766.",
+                        client_cin="BK123456")
         self.assertEqual(r["outil"], "changer_telephone")
         self.assertEqual(r["arguments_outil"]["cin"], "BK123456")
         self.assertEqual(r["arguments_outil"]["nouveau_telephone"], "0699887766")
@@ -242,7 +244,7 @@ class TestPlateformeBoutEnBout(unittest.TestCase):
 
     def test_journal_sans_valeurs_reelles(self):
         self.p.reset()
-        self.p.chat("t5", "Bonjour, quel est le solde de mon compte ? Mon CIN est BK123456.")
+        self.p.chat("t5", "Bonjour, quel est le solde de mon compte ? Mon CIN est BK123456.", client_cin="BK123456")
         texte = self.journal.read_text(encoding="utf-8")
         for v in self.pii:
             self.assertNotIn(v, texte)
@@ -250,6 +252,89 @@ class TestPlateformeBoutEnBout(unittest.TestCase):
                 if l.strip() and json.loads(l).get("session") == "t5"]
         self.assertEqual([e["evenement"] for e in evts], ["entree", "routage", "decision", "outil", "reponse", "sortie"])
         self.assertEqual(evts[3]["arguments_modele"], {"cin": "[CIN_1]"})
+
+
+class _OutilsEspions:
+    """Note chaque appel : un refus doit arriver AVANT l'outil."""
+
+    def __init__(self):
+        from hideme.plateforme.client_mcp import OutilsDirects
+        self.vrai, self.appels = OutilsDirects(), []
+
+    def appeler(self, nom, arguments):
+        self.appels.append(nom)
+        return self.vrai.appeler(nom, arguments)
+
+    def arreter(self):
+        pass
+
+
+class TestAcces(unittest.TestCase):
+    """R2, R3, R5, R6 dans la plateforme (hideme/agent/acces.py)."""
+    AUTRE = "AA941485"
+    ACTIONS = ["Quel est le solde ? CIN {}", "Je veux changer mon numéro de téléphone, CIN {}, nouveau 0699999999",
+               "Je veux ouvrir une réclamation, CIN {}, sujet : Carte avalée"]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.espion = _OutilsEspions()
+        self.p = Platform(Config(journal=Path(self.tmp.name) / "j.jsonl"), outils=self.espion)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _refuse(self, client, regle):
+        for avec in (True, False):
+            for phrase in self.ACTIONS:
+                r = self.p.chat("s", phrase.format(self.AUTRE), avec_bouclier=avec, client_cin=client)
+                self.assertEqual(r["refus"], regle, phrase)
+                for valeur in ("785.25", "Fatima", "REC-"):
+                    self.assertNotIn(valeur, r["reponse"])
+        self.assertEqual(self.espion.appels, [])
+
+    def test_visiteur_refuse(self):
+        self._refuse(None, "R2")
+
+    def test_client_sur_le_compte_d_un_autre_refuse(self):
+        self._refuse("BK123456", "R3")
+
+    def test_client_sur_son_compte(self):
+        for phrase in self.ACTIONS:
+            self.assertIsNone(self.p.chat("s", phrase.format("BK123456"), client_cin="BK123456")["refus"])
+        self.assertEqual(len(self.espion.appels), 3)
+
+    def test_meme_session_id_tables_separees(self):
+        self.p.chat("demo", "Quel est le solde ? CIN BK123456", client_cin="BK123456")
+        self.assertNotIn("BK123456", str(self.p.chat("demo", "Bonjour")))
+        self.assertNotIn("BK123456", str(self.p.chat("demo", "Bonjour", client_cin=self.AUTRE)))
+
+    def test_vrai_modele_jamais_sans_bouclier(self):
+        self.p.llm = object()
+        with self.assertRaises(ValueError):
+            self.p.chat("s", "CIN BK123456", avec_bouclier=False, client_cin="BK123456")
+
+    def test_carte_et_code_jamais_reaffiches(self):
+        class Perroquet(MockLLM):
+            def repondre(self, question, contexte, nature="faq"):
+                return question
+        self.p.llm = Perroquet()
+        r = self.p.chat("s", "ma carte 4111 1111 1111 1111, code PIN 4821", client_cin="BK123456")
+        self.assertNotIn("4111 1111", r["reponse"])
+        self.assertNotIn("4821", r["reponse"])
+
+
+class TestSignature(unittest.TestCase):
+    def test_pas_de_fausse_alerte(self):
+        from hideme.bouclier import masquer
+        for t in ("Le document est signé hier matin", "j'ai signé contrat hier", "Casablanca centre ici",
+                  "Bonjour, carte bloquée ici", "Cordialement, service client"):
+            self.assertEqual(masquer(t)[0], t)
+
+    def test_nom_inconnu_toujours_masque(self):
+        from hideme.bouclier import masquer
+        for t in ("Zoubirka Ighermanou ici, je veux mon solde", "signé Zoubirka Ighermanou",
+                  "Bonjour, zoubirka ighermanou ici."):
+            self.assertNotIn("zoubirka", masquer(t)[0].lower())
 
 
 class _FauxPipe:
@@ -298,7 +383,8 @@ class TestAuthAPI(unittest.TestCase):
         import importlib
         import os
         from fastapi.testclient import TestClient
-        anciens = {k: os.environ.get(k) for k in ("HIDEME_API_KEY", "HIDEME_PLATEFORME_NER")}
+        anciens = {k: os.environ.get(k) for k in ("HIDEME_API_KEY", "HIDEME_PLATEFORME_NER", "HIDEME_MODE")}
+        os.environ.pop("HIDEME_MODE", None)
         os.environ["HIDEME_PLATEFORME_NER"] = "0"             # pas de modèle à charger pour ce test
         os.environ["HIDEME_API_KEY"] = "secret-test"
         module_api = None
@@ -311,6 +397,16 @@ class TestAuthAPI(unittest.TestCase):
                 self.assertEqual(c.get("/sante", headers={"X-API-Key": "secret-test"}).status_code, 200)
                 self.assertEqual(c.get("/outils").status_code, 401)
                 self.assertEqual(c.get("/outils", headers={"X-API-Key": "secret-test"}).status_code, 200)
+                cle = {"X-API-Key": "secret-test"}
+                q = {"message": "Quel est le solde ? CIN BK123456", "client": "BK123456"}
+                r = c.post("/chat", json=q, headers=cle)
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("table", r.json())             # jamais hors démo
+                self.assertEqual(c.post("/chat", json={**q, "bouclier": False}, headers=cle).status_code, 403)
+                os.environ["HIDEME_API_KEY"] = ""
+                self.assertEqual(c.post("/chat", json=q).status_code, 503)     # pas de clé : API fermée
+                os.environ["HIDEME_MODE"] = "demo"
+                self.assertIn("table", c.post("/chat", json=q).json())
         finally:
             for k, v in anciens.items():
                 if v is None:

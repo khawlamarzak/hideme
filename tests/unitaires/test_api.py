@@ -171,3 +171,35 @@ def test_cle_temporaire_si_aucune_cle(monkeypatch):
     cfg = config.charger()
     assert not cfg.cle_api and cfg.renvoyer_table
     assert not hasattr(cfg, "exiger_identite")      # il n'existe plus de réglage « le CIN écrit suffit »
+
+
+# -- couche 3 : le modèle entraîné sur place est optionnel ----------------------------------------
+
+def test_modele_entraine_absent_est_ignore(monkeypatch, tmp_path):
+    """Un dossier de modèle oublié ne doit pas empêcher le service de démarrer : les autres modèles protègent déjà."""
+    from hideme import api
+    from hideme.detecteurs import ner
+
+    class FauxNER:
+        temps_chargement = 0.0
+
+        def __init__(self, modele, **_):
+            self.modele = modele
+
+    present = tmp_path / "ner-hideme"
+    present.mkdir()
+    (present / "config.json").write_text("{}")
+    monkeypatch.setattr(ner, "DetecteurNER", FauxNER)
+    monkeypatch.setenv("HIDEME_NER", "1")
+    monkeypatch.setenv("HIDEME_NER_MODELE", "modele-a")
+    monkeypatch.setenv("HIDEME_NER_MODELE2", "modele-b")
+
+    monkeypatch.setenv("HIDEME_NER_MODELE3", str(tmp_path / "absent"))
+    svc = api.Service(Config(mode="demo"))
+    svc.charger_ner()
+    assert svc.modeles_ner == ["modele-a", "modele-b"] and "union de 2 modèles" in svc.version
+
+    monkeypatch.setenv("HIDEME_NER_MODELE3", str(present))
+    svc = api.Service(Config(mode="demo"))
+    svc.charger_ner()
+    assert svc.modeles_ner == ["modele-a", "modele-b", str(present)] and "union de 3 modèles" in svc.version

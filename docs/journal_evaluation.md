@@ -437,6 +437,93 @@ par 85 tests unitaires de plus (243 en tout) et par ces phrases rejouées avec l
 
 ---
 
+## Version 3.6 (24 décembre 2026) : toutes les façons de donner son nom
+
+**Le défaut.** « smiti c douae » partait en clair vers Groq, même avec la couche 3. Les règles attendaient le nom juste
+après « smiti » ; un mot de liaison (« c », « hiya », « est ») suffisait à les tromper.
+
+**La correction** (`detecteurs/listes.py`), par la forme de la phrase et non par la liste :
+- le mot « nom » (smiti, ismi, mon prénom, اسمي…), puis à qui il est (dyali, bnti, de mon mari), puis la liaison ;
+- les présentations sans le mot « nom » : « salam m3akom X », « c X m3ak », « ana X bghit… » ;
+- des garde-fous quand on parle du nom lui-même : « smiti ghalta f lcarte », « mon nom est mal écrit ».
+
+**Mesures** (deux modèles en union, seuil 0.3), avec des noms inventés, absents des listes. Ces phrases ont été écrites
+pour ce correctif : elles vérifient qu'il marche, elles ne mesurent pas le bouclier sur des messages réels.
+
+| Essai | Résultat |
+|---|---|
+| 51 façons de donner son nom | 51 masquées |
+| 32 phrases sans nom | 1 fausse alerte (« ana deja 3ndi compte ») |
+| 14 présentations faibles (« c X », « je suis X »…) | 13 masquées ; « hna X » passe |
+| Noms inconnus / manuel / générés | 85/85, 100/100, 71/71 ; 1 fausse alerte (manuel) |
+
+**Darija de l'assistant.** Groq répondait parfois en transcription savante (« nʿtik r‑rṣīf »). La consigne demande
+maintenant l'écriture d'un message de téléphone, et le code remplace les signes savants qui resteraient.
+
+## Version 3.7 (24 décembre 2026) : un modèle de noms entraîné sur place
+
+**Le besoin.** Un nom de tiers, en darija, en minuscules, sans mot d'annonce, partait en clair :
+« bghit nsift 500 dh l tarkane belghoz », « khoya ouissal sift liya flous ». Pour le mesurer, un nouveau jeu a été
+écrit avant tout entraînement : `data/jeu_test_noms_sans_indice.jsonl`, 102 messages, 60 noms, aucun dans les listes.
+La v3.6 y laisse 19 noms entièrement en clair et 3 à moitié.
+
+**La solution.** Affiner le modèle déjà utilisé (`Davlan/xlm-roberta-base-ner-hrl`) sur des messages fabriqués :
+202 gabarits écrits à la main, des noms tirés des listes ou inventés syllabe par syllabe, et des mots ordinaires.
+Les noms des jeux de test sont écartés des données, un test unitaire le vérifie. Boucle PyTorch simple, sur le
+processeur, dans l'image Docker : 26 minutes pour 10 000 messages lus deux fois.
+
+**Premier essai, rejeté.** 9 000 messages. Le modèle trouvait 59 noms sur 60, mais masquait « tsar9at », « kat3tini »,
+« ila », « voila » : 18 fausses alertes sur le jeu manuel, contre 1 en v3.6. Un seuil n'y changeait rien, il était sûr
+de lui même en se trompant (« trefuza » noté 1,00). La cause : dans ses données, tout mot inhabituel était un nom.
+
+**Second essai, retenu.** Les données contiennent maintenant des milliers de mots ordinaires à toutes les places, y
+compris celle d'un nom (« ana mrid », « c urgent ») ; les verbes de darija sont fabriqués par morceaux
+(`entrainement/mots_courants.py`). Les vrais noms sortent tous au-dessus de 0,89.
+
+**Le réglage, choisi par les chiffres.** Quatre réglages comparés (`entrainement/comparer.py`).
+
+| Réglage | Fuites sur les quatre jeux | Fausses alertes | Présentations courtes (« ana X », 14 phrases) |
+|---|---|---|---|
+| v3.6, deux modèles | 19, et 3 à moitié | 7 | 13 masquées |
+| Modèle entraîné seul | 2 | 8 | 8 masquées |
+| Les trois en union, avant les réglages ci-dessous | 2 | 15 | 13 masquées |
+| Les trois en union, après (retenu) | 2 | 9 | 13 masquées |
+
+Seul, le modèle entraîné est plus rapide, mais il perd des présentations que la v3.6 attrapait. L'union ne perd rien.
+Quatre réglages propres à ce modèle (`detecteurs/ner.py`) : seuil de 0,8 ; pas de copie à majuscules ; un fragment de
+mot n'est pas un nom ; ce qui suit « <objet> dyali » n'est pas un nom (« lcarte dyali tsar9at », vu dans l'essai réel
+avec Groq, qui répondait « Salam tsar9at ! »).
+
+**Résultats de la v3.7** (trois modèles en union, dans le conteneur).
+
+| Essai | v3.6 | v3.7 |
+|---|---|---|
+| Noms sans mot d'annonce (64 données) | 42 masquées, 19 fuites, 6 fausses alertes | 62 masquées, 2 fuites, 6 fausses alertes |
+| Noms inconnus (85) | 85, 0, 0 | 85, 0, 0 |
+| Manuel (100) | 100, 0, 1 | 100, 0, 2 |
+| Générés (71) | 71, 0, 0 | 71, 0, 1 |
+| 150 messages du projet sans nom (questions, scénarios) | 0 nom vu à tort | 0 nom vu à tort |
+| 30 messages d'un autre style (lettres, anglais), 34 noms | 28 masqués, 4 fausses alertes | 31 masqués, 6 fausses alertes |
+| 45 phrases courantes sans nom | 4 fausses alertes | 4 fausses alertes |
+| Temps par message, machine au repos | 200 à 230 ms | 280 à 330 ms |
+
+Essai réel avec Groq : « bghit nsift 500 dh l [NOM_1] », « khoya [NOM_1] sift liya flous », « أريد تحويل 1000 درهم
+إلى [NOM_1] », 0 fuite sur 5 messages.
+
+**Ce qui reste vrai.**
+- Les données d'entraînement et le jeu « noms sans mot d'annonce » ont le même auteur. Ce chiffre est optimiste.
+- Les mots ordinaires ont été élargis après avoir vu les fausses alertes sur les jeux de test, et la règle « dyali »
+  après l'essai réel. Les fausses alertes sur ces jeux ne sont donc plus une mesure neutre.
+- Restent en clair : « lah y3tik sa7a. lkhomsi », « allo, tilila kat3eyyet », « hna tarkane ».
+- Restent masqués à tort : « 3andi amal », « ila bghito », et les fausses alertes de la v3.6 (« deja », « talib »…).
+- Les familles de phrases de la v3.6 (51 façons de donner son nom, 32 phrases sans nom) ont été rejouées avec les
+  trois modèles avant la règle « dyali », pas après : 51 masquées, 1 fausse alerte. La dernière mesure a été
+  interrompue, le Mac était saturé.
+- Le temps par message n'a pas été remesuré après les deux dernières règles.
+- Le modèle pèse 1,1 Go et n'est pas dans le dépôt : il se refabrique avec `make entrainer`. Sans lui, le service
+  démarre comme en v3.6.
+- La seule mesure indépendante possible est un jeu écrit par des personnes extérieures : `data/collecte/`.
+
 ## Annexe — plateforme Streamlit et console de démonstration (notre variante)
 
 Cette annexe documente la seconde implémentation (`hideme/plateforme/` + `app/streamlit_app.py`),

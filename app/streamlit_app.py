@@ -23,6 +23,7 @@ import streamlit as st  # noqa: E402
 from hideme import bouclier  # noqa: E402
 from hideme.api import VERSION as VERSION_NOYAU  # noqa: E402  (version du bouclier / service principal)
 from hideme.plateforme.config import Config  # noqa: E402
+from hideme.plateforme.llm import MockLLM  # noqa: E402
 from hideme.plateforme.outils import SCHEMA_OUTILS  # noqa: E402
 from hideme.plateforme.service import Platform  # noqa: E402
 from hideme.plateforme.session_bouclier import BouclierSession  # noqa: E402
@@ -114,11 +115,18 @@ for _cle, _defaut in {
 # ---------------------------------------------------------------------------
 # Actions
 # ---------------------------------------------------------------------------
+def client_connecte():
+    """CIN choisi dans la barre latérale : simule la connexion à l'application de la banque."""
+    choix = st.session_state.get("client_connecte")
+    return next((c["cin"] for c in CLIENTS if c["nom"] == choix), None)
+
+
 def traiter(message: str):
     st.session_state.messages.append({"role": "user", "content": message})
     with st.spinner("L'agent réfléchit…"):
         r = plateforme.chat(st.session_state.session_id, message,
-                            avec_bouclier=st.session_state.get("bouclier_actif", True))
+                            avec_bouclier=st.session_state.get("bouclier_actif", True),
+                            client_cin=client_connecte())
     st.session_state.messages.append({"role": "assistant", "content": r["reponse"], "trace": r})
 
 
@@ -181,7 +189,8 @@ def appeler_outil(nom: str, arguments: dict):
 def executer_scenario(sc: dict, mode: str):
     avec = mode == "avec"
     sid = f"sc-{sc['id']}-{mode}-{uuid.uuid4().hex[:4]}"
-    res = plateforme.chat(sid, sc["message"], avec_bouclier=avec)
+    res = plateforme.chat(sid, sc["message"], avec_bouclier=avec,
+                          client_cin=sc["attendu"].get("arguments", {}).get("cin"))
     att = sc["attendu"]
     route_ok = res.get("route") == att["route"]
     if att["route"] == "action":
@@ -249,7 +258,11 @@ with st.sidebar:
         f"**LLM** {ETAT['llm']}\n\n"
         f"**RAG** {ETAT['rag_documents']} documents · **Outils** {ETAT['outils']}"
     )
-    st.toggle("Bouclier actif (vue Agent)", value=True, key="bouclier_actif")
+    st.selectbox("Client connecté (vue Agent)", ["Visiteur (non connecté)"] + [c["nom"] for c in CLIENTS],
+                 index=1, key="client_connecte")
+    st.toggle("Bouclier actif (vue Agent)", value=True, key="bouclier_actif",
+              disabled=not isinstance(plateforme.llm, MockLLM),
+              help="Désactivable seulement avec le modèle simulé.")
     if st.button("♻️ Réinitialiser la démo", use_container_width=True, key="reset_demo"):
         reinitialiser_demo()
         st.rerun()

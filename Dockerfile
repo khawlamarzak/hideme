@@ -4,7 +4,7 @@
 #   docker build -t hideme-api .
 #
 #   Démonstration (table de correspondance visible, pas de clé) :
-#     docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e HIDEME_MODE=demo hideme-api
+#     docker run --rm -p 127.0.0.1:8000:8000 -v hideme-donnees:/donnees --env-file .env -e HIDEME_MODE=demo hideme-api
 #   Production (mode par défaut : clé d'API obligatoire, table jamais renvoyée, identité exigée) :
 #     docker run --rm -p 8000:8000 --env-file .env -e HIDEME_API_KEY=... hideme-api
 #   -> http://localhost:8000 (interface)   /docs (API, en démo)   /sante   /metriques
@@ -62,7 +62,11 @@ COPY data/*.jsonl data/
 COPY data/docs_banque/ data/docs_banque/
 
 # Le service ne tourne pas en root : les modèles et le code sont en lecture seule pour lui.
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin hideme
+# Seul /donnees est ouvert en écriture : la base des messages enregistrés (chiffrée, voir hideme/base.py).
+# Monter un volume dessus (-v hideme-donnees:/donnees), sinon elle disparaît avec le conteneur.
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin hideme \
+ && install -d -o hideme -g hideme -m 700 /donnees
+ENV HIDEME_BASE=/donnees/hideme.db
 USER hideme
 
 EXPOSE 8000

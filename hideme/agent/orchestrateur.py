@@ -34,6 +34,7 @@ Garantie testée (tests/test_agent.py) : aucune valeur de la table n'apparaît d
 """
 
 import operator
+import re
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
@@ -65,7 +66,28 @@ Règles :
 7. Réponds dans la langue du DERNIER message du client, même si les messages précédents étaient dans une autre langue.
 8. Ne tire aucune conclusion que les outils ne donnent pas. Si l'outil liste un virement émis, dis qu'il a été émis ;
    ne dis pas qu'il n'est pas arrivé, tu ne le sais pas. Propose une réclamation si le client le demande.
-9. Si un outil répond « Accès refusé », dis-le simplement, sans rien révéler et sans proposer de contournement."""
+9. Si un outil répond « Accès refusé », dis-le simplement, sans rien révéler et sans proposer de contournement.
+10. En darija avec des lettres latines, écris comme un Marocain dans un message de téléphone : lettres simples, et les
+   chiffres 3, 7 et 9 (« 3ndek », « 7sab », « 9rib »). Phrases courtes. Garde en français les mots de la banque : compte,
+   solde, carte, virement, agence, rendez-vous. Jamais de transcription savante (ʿ, ḥ, ṣ, ā, « l‑ḥisāb »).
+   Exemple : « Salam! N9der n3awnek f had l7wayej: solde dyalek, les opérations, la carte. Chno bghiti? »"""
+
+
+# Une réponse en transcription savante (« nʿtik r‑rṣīf dyāl l‑ḥisāb ») est illisible pour un client. La consigne 10 la
+# demande autrement ; ceci rattrape le modèle quand il ne la suit pas. Les lettres du français (é, è, ç, ê…) ne sont
+# pas touchées. Appliqué à la réponse encore masquée : les vraies valeurs ne passent jamais par ici.
+_ECRITURE_SIMPLE = str.maketrans({
+    "ʿ": "3", "ʕ": "3", "ʾ": "'", "ʔ": "'", "ḥ": "7", "Ḥ": "7", "ħ": "7", "ẖ": "kh", "ḫ": "kh", "ġ": "gh", "ḡ": "gh", "ɣ": "gh",
+    "š": "ch", "Š": "Ch", "ṣ": "s", "Ṣ": "S", "ṭ": "t", "Ṭ": "T", "ḍ": "d", "Ḍ": "D", "ẓ": "d", "Ẓ": "D", "ṛ": "r", "ḷ": "l",
+    "ṯ": "t", "ḏ": "d", "ǧ": "j", "ž": "j", "ā": "a", "Ā": "A", "ī": "i", "Ī": "I", "ū": "ou", "Ū": "Ou", "ə": "e", "ē": "e", "ō": "o"})
+_RE_SAVANT = re.compile("[" + "".join(chr(c) for c in _ECRITURE_SIMPLE) + "]")
+
+
+def ecriture_lisible(texte):
+    if not isinstance(texte, str) or not _RE_SAVANT.search(texte):
+        return texte
+    texte = re.sub(r"\b(\w{1,2})[\u2010\u2011-](?=\w)", r"\1", texte)   # article détaché : « l‑ḥisāb » -> « l7isab »
+    return texte.translate(_ECRITURE_SIMPLE)
 
 CONSIGNE_VISITEUR = """
 La personne n'est PAS connectée : c'est un visiteur. Tu peux seulement répondre aux questions générales avec
@@ -220,6 +242,7 @@ class Agent:
         masquee = dernier.content if isinstance(dernier.content, str) else str(dernier.content)
         if not masquee.strip():
             masquee = "Je n'ai pas pu traiter la demande. Pouvez-vous reformuler ?"
+        masquee = ecriture_lisible(masquee)
         role = acces.role(etat.get("client_cin"))
         restauree, decisions = acces.restituer(masquee, etat["table"], etat.get("remis") or {}, role, etat.get("tour", 0))
         restauree = restauree.replace(acces.EXPIREE, acces.MASQUE)   # le modèle a recopié la marque : même affichage

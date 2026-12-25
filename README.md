@@ -63,7 +63,7 @@ cp .env.example .env          # puis mets la clé du modèle externe (ou laisse 
 docker build -t hideme-api .
 
 # Démonstration : la table et les vraies valeurs sont affichées pour expliquer
-docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -e HIDEME_MODE=demo hideme-api
+docker run --rm -p 127.0.0.1:8000:8000 -v hideme-donnees:/donnees --env-file .env -e HIDEME_MODE=demo hideme-api
 
 # Production : clé d'API obligatoire, la table ne quitte jamais le serveur
 docker run --rm -p 8000:8000 --env-file .env -e HIDEME_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" hideme-api
@@ -86,19 +86,29 @@ make test       # 130 tests, 3 secondes, aucun modèle
 make local      # http://localhost:8000, mode démo, modèle scripté
 ```
 
-Sans couche 3, l'interface affiche « protection dégradée » : les noms absents des listes ne sont pas masqués.
+Sans couche 3, l'interface affiche « protection partielle » : les noms absents des listes ne sont pas masqués.
 En production, le service **refuse de démarrer** dans cet état (sauf `HIDEME_AUTORISER_SANS_NER=1`).
 
 ## L'interface
 
 | Vue | Ce qu'elle montre |
 |---|---|
-| **Guichet** | La banque simulée, en trois colonnes. **1. L'application du client** : on entre en visiteur ou on se connecte (connexion simulée en démo), avec les demandes courantes et des tests de sécurité tout prêts. **2. La procédure de la banque** : pour chaque message, les étapes numérotées (qui écrit, bouclier, modèle externe, contrôle d'accès, outil, restitution), chacune avec le lieu où elle se passe et la règle appliquée. **3. Le coffre** : la table de correspondance, rangée par origine (écrit par la personne, répondu par un outil, cité par un document, gardé par précaution), avec pour chaque valeur ce que la réponse a le droit d'en rendre. |
+| **Conversation** | À gauche, la banque simulée : on se connecte (connexion simulée en démo) ou on reste visiteur. À droite, ce qui se passe derrière, en trois onglets : **Résumé** (ce que la personne écrit, ce que le modèle externe reçoit, ce que la personne lit), **Étapes détaillées** (chaque étape, son lieu, la règle appliquée), **Table de correspondance**. |
 | **Règles d'accès** | Les deux rôles, ce que chacun peut demander, ce que la réponse peut rendre, les sept règles, et le journal des dernières décisions (un rôle, une demande, une règle : aucune donnée). |
-| **Atelier du bouclier** | Le bouclier seul : un message entre, le texte masqué sort, la réponse du modèle est restaurée. |
-| **Tableau de bord** | Compteurs du service (données masquées par type, outils appelés, refus, temps de réponse) et état des sécurités. Aucun texte de client. |
+| **Tester le bouclier** | Le bouclier seul : un message entre, le texte masqué sort, la réponse du modèle est restaurée. |
+| **Historique** | Les messages enregistrés, avec recherche et filtres. On ouvre un message, on dit si chaque donnée masquée l'est à raison, et on signale ce qui est resté en clair. |
+| **Évaluation** | Rappel, précision, F1 et oublis par type, calculés sur les messages vérifiés, avec leur intervalle de confiance à 95 %. En bas, l'état du service. |
 
 Thème clair et sombre, utilisable au téléphone, arabe affiché de droite à gauche.
+
+## Les messages enregistrés
+
+En démo, chaque message est gardé avec sa table de correspondance dans une base SQLite (`hideme/base.py`), pour être
+relu puis servir à l'évaluation. En production, c'est désactivé par défaut.
+
+- Les textes et les valeurs sont chiffrés. Les types, dates, durées et avis ne le sont pas : ils servent aux calculs.
+- Les codes secrets ne sont jamais enregistrés. D'une carte, on garde les 4 derniers chiffres.
+- Les messages sont effacés après 30 jours, ou à la demande depuis l'historique.
 
 ## Ce que le bouclier masque
 
@@ -130,6 +140,10 @@ Autour du bouclier, quatre verrous qui ne dépendent d'aucun modèle :
 | `GET /regles` | Les règles d'accès appliquées par le code (public : des règles, pas des données). |
 | `GET /sante` | État du service (public, sert de sonde). |
 | `GET /metriques` | Compteurs d'exploitation et dernières décisions d'accès, sans donnée personnelle. |
+| `GET /enregistrements`, `GET /enregistrements/{n}` | Messages enregistrés (filtre, recherche, pages) et détail avec la table. |
+| `POST /enregistrements/{n}/avis` | `{"faux": ["[NOM_1]"], "oublis": [{"type", "valeur"}]}` : l'avis d'une personne sur ce message. |
+| `POST /enregistrements/supprimer` | `{"conversation": n}` ou `{"tout": true}`. |
+| `GET /evaluation` | Rappel, précision, F1 et détail par type, sur les messages vérifiés. Filtres `jours`, `couche3`. |
 | `GET /docs`, `GET /demo/clients`, `POST /reinitialiser` | Mode démo seulement. |
 
 ```bash
@@ -151,12 +165,13 @@ curl -s localhost:8000/restaurer -H "X-API-Key: $CLE" -H "Content-Type: applicat
 | Table de correspondance | Ne quitte jamais le serveur : l'appelant reçoit un identifiant | Renvoyée, pour l'afficher |
 | Identité du client | Fournie par l'application de la banque (`client`) | Connexion simulée : on choisit un des trois clients inventés |
 | Règles d'accès | Les mêmes dans les deux modes : sans client connecté, les outils de compte sont fermés | Les mêmes |
+| Messages enregistrés | Non, sauf `HIDEME_ENREGISTRER=1`. Même alors, l'API ne renvoie que le texte masqué. | Oui, chiffrés |
 | Couche 3 | Obligatoire : sans elle le service ne démarre pas | Facultative, bandeau d'alerte |
 | `/docs`, `/demo/*`, `/reinitialiser` | Fermés | Ouverts |
 
 Dans les deux modes : limite de débit par appelant, taille des messages bornée, 10 clés fausses par minute au
 plus, en-têtes de sécurité et politique de contenu stricte (aucun script ni style en ligne), conversations
-oubliées après une heure, journal d'audit sans aucun texte de client (identifiants, types, durées).
+oubliées de la mémoire après une heure, journal d'audit sans aucun texte de client (identifiants, types, durées).
 
 Tous les réglages sont dans [`.env.example`](.env.example).
 
@@ -165,15 +180,22 @@ Tous les réglages sont dans [`.env.example`](.env.example).
 ```bash
 make test        # tests unitaires : bouclier, passerelle, agent scripté, API, sécurité
 make mesures     # les trois jeux de test, dans le conteneur, avec la couche 3
+make entrainer   # entraîne le modèle de noms sur place (30 à 60 minutes, processeur) -> modeles/ner-hideme
+make comparer    # le bouclier avec et sans le modèle entraîné, sur les quatre jeux de test
 ```
 
-Mesures du 14 décembre 2026 (v3.5), dans le conteneur, avec la couche 3 (deux modèles en union, seuil 0.3) :
+Mesures du 24 décembre 2026, dans le conteneur. v3.6 = deux modèles en union. v3.7 = les deux mêmes, plus le modèle
+entraîné sur place. Une « fuite » est une donnée laissée entièrement en clair.
 
-| Jeu de test | Données | Rappel | Ratés | Fausses alertes |
-|---|---|---|---|---|
-| Noms inconnus des listes (45 messages) | 85 | 100 % | 0 | 0 |
-| Messages écrits à la main (69 messages) | 100 | 100 % | 0 | 0 |
-| Messages générés (50 messages) | 71 | 100 % | 0 | 0 |
+| Jeu de test | Données | v3.6 : masquées, fuites, fausses alertes | v3.7 : masquées, fuites, fausses alertes |
+|---|---|---|---|
+| Noms sans mot d'annonce (102 messages) | 64 | 42, 19, 6 | **62, 2, 6** |
+| Noms inconnus des listes (45 messages) | 85 | 85, 0, 0 | 85, 0, 0 |
+| Messages écrits à la main (69 messages) | 100 | 100, 0, 1 | 100, 0, 2 |
+| Messages générés (50 messages) | 71 | 71, 0, 0 | 71, 0, 1 |
+| Contrôle : 150 messages du projet sans nom | 0 | 0 nom vu à tort | 0 nom vu à tort |
+
+Temps par message, machine au repos : environ 200 à 230 ms en v3.6, 280 à 330 ms en v3.7.
 
 Avec le filet de sécurité (réglage de l'API), le rappel reste à 100 % et les références (numéro de client, de
 contrat, de virement) sont masquées elles aussi : 12 à 25 par jeu, comptées comme fausses alertes par la mesure.
@@ -184,19 +206,50 @@ Agent, 20 scénarios, modèle scripté, avec la couche 3 : **0 vraie valeur vue 
 Le détail daté de chaque version est dans [`docs/journal_evaluation.md`](docs/journal_evaluation.md), le
 fonctionnement de l'agent dans [`docs/agent.md`](docs/agent.md).
 
+## Le modèle de noms entraîné sur place (v3.7)
+
+**Le besoin.** Les deux modèles du commerce ratent un nom écrit en darija, en minuscules, sans mot d'annonce :
+`bghit nsift 500 dh l tarkane belghoz`, `khoya ouissal sift liya flous`. Aucune liste ne peut contenir tous les noms.
+
+**La solution.** On reprend le modèle déjà utilisé (`Davlan/xlm-roberta-base-ner-hrl`) et on l'affine sur 10 000
+messages fabriqués ([`entrainement/generer_donnees.py`](entrainement/generer_donnees.py)). Le nom change à chaque
+message, et plus de la moitié sont inventés syllabe par syllabe : le modèle ne peut pas retenir une liste, il apprend
+la place d'un nom dans la phrase. Un message sur deux ne contient aucun nom. Tout tourne sur le processeur, en local.
+
+```bash
+docker stop hideme     # l'entraînement prend 3 Go de mémoire
+make entrainer         # écrit modeles/ner-hideme (1,1 Go, hors du dépôt git)
+make comparer          # avant / après, sur les quatre jeux de test
+make demo              # le modèle est monté tout seul s'il existe ; sinon le service tourne comme avant
+```
+
+**Comment il est utilisé.** En union avec les deux autres : un nom est masqué dès qu'un des trois modèles le voit.
+Seul, le modèle entraîné rate des présentations très courtes (« ana tarkane ») que les deux autres attrapent. Trois
+règles lui sont propres ([`hideme/detecteurs/ner.py`](hideme/detecteurs/ner.py)) : un seuil de 0,8 ; un nom dont il
+n'a vu qu'un fragment de mot est écarté ; ce qui suit « <objet> dyali » n'est pas un nom (`lcarte dyali tsar9at`).
+
+**Ce que les chiffres ne disent pas.** Les données d'entraînement et le jeu « noms sans mot d'annonce » ont le même
+auteur. Les mots ordinaires ont été élargis après avoir vu les fausses alertes sur les jeux de test : ces chiffres
+ne sont donc plus neutres. La vraie mesure est un jeu écrit par des personnes extérieures :
+[`data/collecte/LISEZ-MOI.md`](data/collecte/LISEZ-MOI.md) explique comment le constituer.
+
 ## Limites connues
 
 - **« Ne rate rien » est mesuré, pas prouvé.** Les jeux de test ont été écrits ou générés par l'équipe. Un
   nom rare, écrit en minuscules, sans indice autour (« ana ouafae ») peut encore passer. Un jeu écrit par des
-  personnes extérieures est la prochaine étape.
+  personnes extérieures est la prochaine étape : le kit de collecte est dans `data/collecte/`.
 - **Le modèle externe peut confondre deux étiquettes.** Vu une fois avec Groq : dans une liste d'opérations, il
   a écrit `[NOM_1]` (le client) à la place de `[NOM_3]` (l'émetteur du virement). Aucune donnée ne sort, mais la
   réponse est fausse. Il recopie aussi parfois une étiquette de travers (`[ N O M _ 1 ]`) : la restauration le tolère.
 - **Un numéro dicté en moins de six mots**, ou mêlé à du texte, peut passer.
 - **Un nom ou un lieu absent des listes n'est trouvé qu'avec un appui.** Pour un nom : un mot d'annonce (« c »,
   « smiti », « m3akom ») ou un des deux modèles. Pour un lieu : un mot qui le rattache à la personne (« bnt »,
-  « née à », « sakna f »). `c douae` (prénom inconnu seul) et `je suis à tamesna` sortent en clair. Les deux
-  modèles ne savent pas reconnaître un lieu en darija ; un modèle entraîné sur nos messages est la suite prévue.
+  « née à », « sakna f »). « smiti c … », « ana … bghit », « salam m3akom … » suffisent (v3.6). Avec le modèle
+  entraîné sur place (v3.7), un nom de tiers sans mot d'annonce est trouvé le plus souvent (58 sur 60 dans notre
+  jeu), mais `hna tarkane`, `allo, tilila kat3eyyet` et une signature comme `lah y3tik sa7a. lkhomsi` sortent
+  encore en clair. Aucun des trois modèles n'est entraîné à reconnaître un lieu en darija.
+- **Le modèle entraîné masque parfois un mot ordinaire** : `3andi amal`, `ila bghito`. Le modèle externe lit alors
+  `[NOM_1]` à la place et peut mal comprendre la demande. Sans ce modèle, le service revient exactement à la v3.6.
 - **Un visiteur ne retrouve pas ses propres mots d'un message à l'autre.** Rien ne prouve que la personne qui écrit
   maintenant est celle qui écrivait avant : la réponse ne lui rend que l'échange en cours, et le modèle lit
   « (donnée expirée) » à la place de ce qu'elle avait écrit plus tôt. Il lui demande de le réécrire. C'est le prix
@@ -206,6 +259,9 @@ fonctionnement de l'agent dans [`docs/agent.md`](docs/agent.md).
   tort, se tromper d'outil) : la réponse est alors inutile, mais rien de plus ne sort.
 - **Le filet masque aussi les références** (numéro de contrat, de virement) : le modèle voit `[NUMERO_1]`. C'est
   voulu (mieux vaut masquer trop), mais il compte comme fausse alerte dans les mesures historiques.
+- **L'évaluation dépend de la relecture.** Le bouclier ne peut pas signaler ce qu'il n'a pas vu : un oubli n'est
+  compté que si une personne le repère. Des messages écrits et relus par l'équipe ne font pas une mesure indépendante.
+- **La clé de la base est à côté de la base** si `HIDEME_CLE_BASE` n'est pas réglée : qui copie le dossier peut tout lire.
 - **Un seul processus.** Les tables et les conversations sont en mémoire. Pour plusieurs instances, il faut un
   magasin partagé (Redis) derrière `hideme/magasin.py`.
 - **La banque est une maquette.** Les trois clients et leurs comptes sont inventés (`agent/outils.py`).
@@ -221,10 +277,14 @@ hideme/
   agent/               acces.py (règles d'accès et de restitution), orchestrateur.py (graphe LangGraph),
                        passerelle.py, outils.py, rag.py, llm.py
   api.py               routes, sécurité, journal d'audit
+  base.py              messages enregistrés et leur relecture (SQLite chiffré)
   config.py            réglages lus dans l'environnement
   magasin.py           tables et sessions avec durée de vie, limite de débit, compteurs
   static/              l'interface (HTML, CSS, JS, sans dépendance)
 data/                  jeux de test annotés, scénarios de l'agent, documents de la banque (RAG)
+data/collecte/         mode d'emploi et modèle de fichier pour le jeu de test écrit par des personnes extérieures
+entrainement/          données fabriquées, entraînement et comparaison du modèle de noms (couche 3)
+modeles/               le modèle entraîné sur place (hors du dépôt git, fabriqué par `make entrainer`)
 tests/unitaires/       pytest, sans modèle
 tests/eval_*.py        mesures du bouclier et de l'agent
 docs/                  journal d'évaluation, choix techniques

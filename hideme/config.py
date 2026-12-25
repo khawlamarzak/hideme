@@ -24,6 +24,11 @@ Variables :
     HIDEME_MAX_SESSIONS          nombre maximal de tables / conversations gardées en mémoire (défaut 5000)
     HIDEME_ORIGINES              origines autorisées (CORS), séparées par des virgules (défaut : aucune)
     HIDEME_DELAI_MODELE_S        délai maximal d'un appel au modèle externe (défaut 45)
+    HIDEME_ENREGISTRER=0|1       garder les messages, la table et les avis dans une base chiffrée, base.py
+                                 (défaut : 1 en démo, 0 en production)
+    HIDEME_BASE                  fichier de la base (défaut : runs/hideme.db)
+    HIDEME_CLE_BASE              clé de chiffrement Fernet (défaut : créée à côté de la base)
+    HIDEME_CONSERVATION_JOURS    durée de garde en jours (défaut 30 ; 0 = sans limite)
 Les variables de la couche 3 (HIDEME_NER, HIDEME_NER_MODELE…) et du modèle externe (LLM_FOURNISSEUR…) sont
 décrites dans api.py et agent/llm.py.
 """
@@ -69,6 +74,10 @@ class Config:
     max_sessions: int = 5000
     origines: list = field(default_factory=list)
     delai_modele_s: int = 45
+    enregistrer: bool = False
+    base: str = ""
+    cle_base: str = ""
+    conservation_jours: int = 30
 
     @property
     def demo(self):
@@ -98,4 +107,8 @@ def charger():
         max_sessions=_entier("HIDEME_MAX_SESSIONS", 5000, 1),
         origines=[o.strip() for o in (os.environ.get("HIDEME_ORIGINES") or "").split(",") if o.strip()],
         delai_modele_s=_entier("HIDEME_DELAI_MODELE_S", 45, 1),
+        enregistrer=_bool("HIDEME_ENREGISTRER", demo),
+        base=os.environ.get("HIDEME_BASE") or str(Path(__file__).resolve().parents[1] / "runs" / "hideme.db"),
+        cle_base=(os.environ.get("HIDEME_CLE_BASE") or "").strip(),
+        conservation_jours=_entier("HIDEME_CONSERVATION_JOURS", 30),
     )

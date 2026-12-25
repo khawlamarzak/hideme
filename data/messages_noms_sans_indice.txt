@@ -1,0 +1,133 @@
+# Jeu de test « noms sans indice » : des noms que ni les listes ni un mot d'annonce (« smiti », « je m'appelle »)
+# ne peuvent aider à trouver. C'est ce que le modèle entraîné sur nos messages doit apprendre.
+# Même format que messages_manuels.txt : [TYPE:valeur] = à masquer, {TYPE:valeur} = piège.
+#
+# Écrit par Claude le 24 décembre 2026, AVANT l'entraînement. Aucun de ces noms n'est dans les listes du bouclier ni
+# dans les données d'entraînement (entrainement/generer_donnees.py les écarte). Toutes les valeurs sont inventées.
+# Limite : l'auteur des données d'entraînement et celui de ce jeu sont le même. Le vrai jeu indépendant est celui
+# de data/collecte/ (messages écrits par des personnes extérieures).
+## auteur claude
+
+## banque darija
+# --- la personne se présente sans mot d'annonce
+salam, hna [NOM:tarkane] mn lmo9awala, bghina nfet7o compte pro
+[NOM:ouissal zerhdoud] kanhder m3akom 3la 9bel lcarte li t7jzat
+sba7 lkhir, [NOM:jawharat] hna, wach lcompte dyali khdam daba ?
+lah y3tik sa7a 3la lkhedma. [NOM:lkhomsi]
+wakha, ghadi nji ghedda l lagence. tahiyati, [NOM:ferdaws benhlima]
+[NOM:mouhcine aghzaf] - bghit n3ref 3lach t9te3 liya 45 dh had chhar
+allo, [NOM:tilila] kat3eyyet, lcarte ma bghatch tkhdem f lguichet
+ana li 3eyyet lbare7, [NOM:safouane taghzouti], ba9i ma jawbni 7ed
+mar7ba, m3akom [NOM:ithri] mn agadir, bghit nsowel 3la crédit
+wach 3rftini ? [NOM:hmamouchi] li ja 3ndkom nhar tlat
+# --- le nom d'une autre personne
+bghit nsift {MONTANT:500} dh l [NOM:nouamane yedder] daba
+khoya [NOM:massine] sift liya flous mn fransa w ma wsloch
+lvirement li ja mn 3nd [NOM:akhdim] ma banch f lcompte
+hadak l'agent [NOM:oulaydi] ma bghach y3awnni, bghit ndir réclamation
+zid liya [NOM:chamae boufrioua] f la liste dyal les bénéficiaires
+lcheque li 3tani [NOM:lbachir amghar] rje3 bla provision
+mama [NOM:kelthoum] bghat t7el compte, ach khassha tjib ?
+rajli [NOM:idder] mat lah yr7mo, kifach ndir l lcompte dyalo
+wach wsel chi virement mn 3nd [NOM:azeroual] had simana ?
+3tit procuration l bnti [NOM:titrit], wach daba t9der tjbed lflous ?
+sa7bi [NOM:ouhamou] gal liya bli lfrais tzadou, wach s7i7 ?
+lmodir dyal lagence, si [NOM:bakrim], wa3dni b crédit
+bghit n7yed [NOM:tagmouti] mn lcompte joint
+ch7al khass [NOM:anir] ykhelles bach ydir carte ?
+lflous li sifet [NOM:toudert assou] wslou, chokran
+# --- avec d'autres données
+[NOM:rkia ouakrim], cin [CIN:JK482913], bghit nbdel rqm tel l [TEL:0661472839]
+tel dyal khti [NOM:hnia] howa [TEL:0712558493], 3ayto liha hiya
+sift {MONTANT:1200} dh l rib [RIB:011780000045612378945612] dyal [NOM:ziyani]
+
+## banque fr
+Bonjour, [NOM:Ouissal Zerhdoud] à l'appareil, j'appelle pour ma carte bloquée.
+[NOM:Mouhcine Aghzaf], client depuis 2015, je conteste ces frais.
+Je vous écris de la part de [NOM:Tilila Ouardighi], hospitalisée en ce moment.
+Bien à vous,
+[NOM:Safouane Taghzouti]
+Merci de créditer le compte de [NOM:Nouamane Yedder] avant vendredi.
+Le virement de [NOM:Lbachir Amghar] n'apparaît toujours pas.
+Votre conseillère [NOM:Chamae Boufrioua] m'avait promis un rappel.
+C'est encore [NOM:Jawharat], j'ai oublié de préciser le montant : {MONTANT:3000} DH.
+Pouvez-vous ajouter mon épouse [NOM:Kelthoum Azeroual] sur le compte ?
+J'ai déposé un chèque émis par [NOM:Idder Bakrim] lundi dernier.
+[NOM:TAGMOUTI Anir] - demande de relevé annuel
+de la part de [NOM:Titrit Ouhamou], pour le dossier de crédit
+Mon fils [NOM:Massine] souhaite ouvrir un livret jeune.
+Dossier suivi par [NOM:Rkia Ouakrim], agence {VILLE_SEULE:Tiznit}.
+
+## banque ar
+معاكم [NOM:تركان بلغوز]، بغيت نسول على الكارط
+السلام عليكم، [NOM:وصال زرهدود] كتهدر معاكم على قبل الحساب
+بغيت نصيفط {MONTANT:700} درهم ل [NOM:نعمان يدر]
+خويا [NOM:ماسين] صيفط ليا الفلوس وما وصلوش
+أريد إضافة [NOM:فردوس بنحليمة] إلى قائمة المستفيدين
+التحويل الوارد من [NOM:إيدر باكريم] لم يظهر في حسابي
+شكرا لكم. [NOM:جوهرة أغزاف]
+والدتي [NOM:كلثوم أزروال] تريد فتح حساب
+
+## banque mixte
+Bonjour, hna [NOM:Tarkane Belghoz], j'ai un souci m3a lapplication
+svp le virement dyal [NOM:ziyani akhdim] rah mazal ma wsel
+merci d'avance, [NOM:hmamouchi]
+ma femme [NOM:hnia] bghat carte dyalha, c'est possible ?
+3afak c pour [NOM:toudert], la carte dyalha expirée
+bjr c [NOM:oulaydi], dossier crédit en attente depuis {DATE_RDV:3 semaines}
+
+## telecom darija
+[NOM:ithri ouakrim] hna, lconnexion t9ila bzaf had liyam
+bghit n7ewwel labonnement l smiyt [NOM:massine tagmouti]
+lpuce msjla 3la [NOM:lkhomsi] machi 3liya, kifach nbdelha ?
+technicien smitou [NOM:anir] ja w ma sleh walou
+
+# --- messages SANS nom : rien ne doit être masqué comme NOM
+## banque darija
+salam, hna bghina nfet7o compte pro l charika
+ana deja 3ndi compte 3ndkom, bghit ghir carte jdida
+merci bzaf khoya, lah yr7em lwalidin
+chokran 3la lmosa3ada, tahiyati
+wach lagence dyal {VILLE_SEULE:tiznit} m7lola nhar sebt ?
+bghit nsift {MONTANT:500} dh l fransa, ch7al lfrais ?
+khoya sift liya flous w ma wsloch, chno ndir ?
+lvirement li ja mn 3nd charika ma banch f lcompte
+hadak l'agent ma bghach y3awnni, bghit ndir réclamation
+zid liya plafond dyal lcarte 3afak
+lcheque li 3tani lpatron rje3 bla provision
+mama bghat t7el compte, ach khassha tjib ?
+lmodir dyal lagence wa3dni b crédit, fin wsel ?
+ana li 3eyyet lbare7, ba9i ma jawbni 7ed
+sba7 lkhir, wach lcompte dyali khdam daba ?
+allo, lcarte ma bghatch tkhdem f lguichet
+wakha, ghadi nji ghedda l lagence nchallah
+ana mrid w ma n9derch nji, wach momkin ndir procuration ?
+hna mwdfin f charika jdida, bghina ncharkou f offre dyal salaire
+c urgent 3afakom, lcarte t7jzat f lguichet
+mar7ba, bghit nsowel 3la crédit dyal dar
+ana talib, wach kayn chi compte bla frais ?
+dima kaynin mochkil f lapplication nhar l7ed
+lah y3tik sa7a 3la lkhedma zwina
+
+## banque fr
+Bonjour, client depuis 2015, je conteste ces frais.
+Bien à vous, et merci pour votre réactivité.
+Merci de créditer le compte avant vendredi.
+Votre conseillère m'avait promis un rappel, toujours rien.
+C'est encore moi, j'ai oublié de préciser le montant : {MONTANT:3000} DH.
+Pouvez-vous ajouter mon épouse sur le compte ?
+Je suis étudiant et je cherche une carte sans frais.
+Je suis vraiment déçu du service de l'agence {VILLE_SEULE:Agadir}.
+Mon fils souhaite ouvrir un livret jeune, quelles pièces fournir ?
+Demande de relevé annuel pour ma déclaration.
+
+## banque ar
+بغيت نسول على الكارط واش وصلات
+أريد إضافة مستفيد جديد إلى القائمة
+شكرا لكم على المساعدة
+والدتي تريد فتح حساب، ما هي الوثائق المطلوبة؟
+خويا صيفط ليا الفلوس وما وصلوش
+
+## telecom darija
+lconnexion t9ila bzaf had liyam, chofo liya 7el
+technicien ja w ma sleh walou, 3awdou sifto wa7ed akhor

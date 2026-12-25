@@ -354,3 +354,10 @@ def test_la_marque_d_expiration_recopiee_par_le_modele_n_est_pas_affichee():
     llm = _ModeleQuiNote(vus=[], script=lambda messages: AIMessage(content=f"Votre adresse est {acces.EXPIREE}."))
     r = Agent(llm=llm).repondre("salam")
     assert r["reponse"] == "Votre adresse est ••••."
+
+
+def test_reponse_en_transcription_savante_rendue_lisible():
+    from hideme.agent.orchestrateur import ecriture_lisible
+    assert ecriture_lisible("nʿtik r‑rṣīf dyāl l‑ḥisāb, [NOM_1]") == "n3tik rrsif dyal l7isab, [NOM_1]"
+    francais = "Rendez-vous à l'agence, là-bas : ça coûte 20 DH, [TEL_1]."
+    assert ecriture_lisible(francais) == francais

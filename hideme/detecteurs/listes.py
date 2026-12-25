@@ -727,10 +727,50 @@ def _ressemble_a_un_nom(mot):
 
 # Indices forts : après eux vient un nom, même si aucun mot n'est dans les listes (« smiti tijani belkora »).
 # « ana » n'en fait pas partie : « ana bghit… » est suivi d'un verbe neuf fois sur dix.
+# L'annonce a trois morceaux : le mot « nom » (smiti, ismi, mon prénom…), puis parfois à qui il est (dyali, bnti, de ma
+# fille), puis parfois un mot de liaison (c, hiya, est, « : »). Le 24 décembre 2026, « smiti c douae » sortait en clair,
+# même avec la couche 3 : seul le premier morceau était prévu.
+_LIAISON = (r"(?:[:=\-–,]|(?:c['’ ]?\s?est|cest|c|ç|est|is|hiya|hiyya|hiyy|hya|hia|howa|howwa|houwa|houa|huwa|hwa|rah|raha|raho|rahi"
+            r"|هو|هي|هوا|هيا|راه|راها)(?![\w'’]))")
+_PROCHE = (r"(?:bnti|benti|binti|weldi|wldi|ould[iy]|rajli|jouzi|zawji|mrati|marti|zawjti|khoya|khouya|khti|okhti|mama|mmi|mwi|lwalida"
+           r"|baba|bba|lwalid|jaddi|jdda|sa7bi|sa7bti|3ammi|khali|khalti|3amti|بنتي|ولدي|راجلي|مراتي|زوجي|زوجتي|خويا|ختي|ماما|با|الواليد|الواليدة)")
+_PROCHE_FR = (r"(?:fille|fils|mari|femme|[ée]poux|[ée]pouse|fr[èe]re|s[œoe]+ur|m[èe]re|p[èe]re|maman|papa|conjointe?|enfant|b[ée]b[ée]|ami|amie"
+              r"|oncle|tante|cousine?|grand-m[èe]re|grand-p[èe]re|b[ée]n[ée]ficiaire|titulaire)")
 RE_INDICE_FORT = re.compile(
-    r"(?<![^\W\d_])(?:smiti|smiyti|smiya\s+dyali|smiyti\s+hiya|smiti\s+hiya|je\s+m['’ ]?appelle|mon\s+nom\s+(?:est|c['’]est)"
-    r"|moi\s+c['’ ]?est|my\s+name\s+is|nom\s+et\s+pr[ée]nom|nom\s+complet|اسمي|إسمي|سميتي|الاسم\s+الكامل)\s*:?\s+",
+    r"(?<![^\W\d_])(?:"
+    # smiti, smiyti, smito, ismi… puis « dyali », puis la liaison
+    r"(?:smi+t+i|sm[iey]+y?ti|smity|smito|smitou?|smitha|smiyto|smiytha|smithom|[ie]smi|اسمي|إسمي|أسمي|سميتي|سميتو|سميتها|اسمه|اسمها)"
+    r"(?:\s+(?:dyal[iou]?|diali?|dyalha|ana|ديالي))?(?:\s*" + _LIAISON + r"){0,3}"
+    # smiya dyali, smit bnti, smiyt rajli, l'ism dyal khti
+    r"|(?:smi?y?[ae]|smi?y?et|smiyt|smit|l?ism|السمية|سمية|سميت|اسم|إسم)\s+(?:(?:dyal|dial|ديال)\s*)?(?:dyal[iou]|dyalha|ديالي|" + _PROCHE + r")(?:\s*" + _LIAISON + r"){0,3}"
+    # kaygolo liya X : « on m'appelle X »
+    r"|k?ay?(?:g|9|q)o+u?lo?u?\s+li(?:ya|a)|كيقولو\s+ليا"
+    # français, anglais
+    r"|(?:je|on)\s+m['’ ]?\s?appell?e(?:nt)?|moi\s+(?:c['’ ]?\s?est|c)|my\s+name(?:\s+is|['’]s)?"
+    r"|(?:mon|son|notre|votre)\s+(?:nom|pr[ée]nom)(?:\s+(?:de\s+famille|complet|et\s+(?:pr[ée])?nom))?(?:\s*" + _LIAISON + r"){1,3}"
+    r"|(?:le\s+)?(?:nom|pr[ée]nom)\s+(?:de\s+(?:ma|mon|la|sa|son)|du)\s+" + _PROCHE_FR + r"(?:\s*" + _LIAISON + r"){1,3}"
+    r"|(?:il|elle|qui|" + _PROCHE_FR + r")\s+s['’ ]?\s?appell?e"
+    # formulaire : « nom : X », « prénom : X », « nom et prénom X »
+    r"|nom\s+et\s+pr[ée]nom\s*:?|pr[ée]nom\s+et\s+nom\s*:?|nom\s+complet\s*:?|(?:nom|pr[ée]nom|name|الاسم|الاسم\s+الكامل|النسب)\s*:"
+    r"|الاسم\s+الكامل"
+    r")(?:\s*:\s*|\s+|(?<=[:=\-–,'’]))",
     re.IGNORECASE)
+# Ce qui suit « mon nom est », « smiti hiya »… quand on parle DU nom et non de la personne : « smiti ghalta f lcarte »,
+# « mon nom est mal écrit ». Regardé seulement dans cette position : ces mots restent possibles ailleurs dans un nom.
+_PARLE_DU_NOM = set("""pas bien mal faux fausse incorrect incorrecte correct correcte errone erronee change changee modifie
+modifiee ecrit ecrite orthographie orthographiee toujours comment ca cela meme pareil aussi encore absent absente inscrit inscrite
+affiche mentionne different differente celui
+machi mashi mshi maši ghalta ghalat ghalet ghaleta ghlat ghlta mktoba mktouba maktouba mktob mktoub maktoub s7i7a s7i7 sahiha
+tbdlat tbedlat tbdel tbeddlat tbdlt mbdla mbeddla na9sa nafs nefs kifach kifash chnou chno fiha fih fihom bdlouha beddlouha
+li lli dyalha dyalo
+not wrong correct ماشي غلط غالطة غالط خاطئ صحيح مكتوب مكتوبة ليس تبدلات ناقصة""".split())
+_PARLE_DU_NOM = {norm(m) for m in _PARLE_DU_NOM}
+# Un mot de liaison n'est jamais un nom : sans cela « smiti hya c douae » masquait « hya » et laissait « douae ».
+_LIAISONS = {norm(m) for m in """hiya hiyya hya hia howa howwa houwa houa huwa hwa rah raha raho rahi cest est هو هي هوا هيا راه راها""".split()}
+# Noms communs de la banque et verbes courants juste après un nom écrit sans ponctuation : « smiti c douae lcarte dyali tsar9at ».
+_SUITE_BANQUE = {norm(m) for m in """carte lcarte lkarta karta compte lcompte lkont cheque lcheque virement lvirement solde sold agence lagence
+banque lbanka banka bghit bghina khdit 3ayto 3ayt sakna saken tsar9at tsr9at da3t bloquiw bloquer cin rib tel numero nmra nemra code
+comment stp svp 3afak 3afakom wach chno ch7al avec pour client cliente""".split()}
 _RE_JETON_NOM = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*")
 
 
@@ -740,7 +780,7 @@ def _jeton_de_nom(mot):
     n = norm(mot)
     if n in PARTICULES:
         return True
-    if len(n) < 3 or n in MOTS_OUTILS or n in MOTS_ADRESSE_SET or n in TITRES_SET or n in _stop_adresse():
+    if len(n) < 3 or n in MOTS_OUTILS or n in MOTS_ADRESSE_SET or n in TITRES_SET or n in _stop_adresse() or n in _LIAISONS:
         return False
     lettres = sum(c.isalpha() for c in mot)
     return lettres >= 2 and sum(c.isdigit() for c in mot) <= 2 and lettres > sum(c.isdigit() for c in mot)
@@ -757,8 +797,13 @@ def _noms_apres_indice_fort(texte, reserve):
             pos = t.end()
             while pos < len(texte) and texte[pos] in " .":
                 pos += 1
+        premier = _RE_JETON_NOM.match(texte, pos)
+        if premier and norm(premier.group()) in _PARLE_DU_NOM:
+            continue
         while pleins < 3:
             t = _RE_JETON_NOM.match(texte, pos)
+            if t and pleins and (norm(t.group()) in _SUITE_BANQUE or (t.group().islower() and norm(t.group()) in _PARLE_DU_NOM)):
+                break
             if not t or not _jeton_de_nom(t.group()) or not _libre(reserve, t.start(), t.end()):
                 break
             debut = t.start() if debut is None else debut
@@ -770,6 +815,45 @@ def _noms_apres_indice_fort(texte, reserve):
         if debut is not None and pleins:
             trouves.append({"debut": debut, "fin": fin, "type": "NOM", "valeur": texte[debut:fin]})
             reserve.append((debut, fin))
+    return trouves
+
+
+# Se présenter sans le mot « nom ». Ces annonces sont faibles (« m3ak », « ana » servent à tout) : il faut la forme
+# entière de la phrase, et un mot qui n'est ni un mot outil ni un état courant (« ana mrid bghit… »).
+_SALUT = r"(?:^|[.!?\n,،]|\b(?:salam|slm|salut|slt|bonjour|bjr|bonsoir|hello|hi|alo|allo|سلام|السلام|عليكم)\b)\s*,?\s*"
+_X = r"(?P<nom>[^\W\d_][\w'’\-]{2,}(?:[ \t]+[^\W\d_][\w'’\-]{2,})?)"
+RE_PRESENTATION = [re.compile(r, re.IGNORECASE) for r in (
+    _SALUT + r"(?:rah\s+)?(?:m3ak|m3akoum|m3akom|معاك|معاكم)\s+" + _X,                       # salam, m3akom X
+    r"(?<![\w'’])(?:c['’ ]?est|cest|c|hada|hadi|ana|hna)\s+" + _X + r"\s+(?:li\s+)?(?:m3ak|m3akoum|m3akom)(?!\w)",  # c X m3ak
+    _SALUT + r"(?:ana|hna|moi|انا|أنا)\s+" + _X + r"(?=\s+(?:w\s+)?(?:bghit|brit|bghina|kanbghi|3ndi|3andi|mn|men|بغيت|عندي)(?!\w))",  # ana X bghit
+)]
+_ETATS = {norm(m) for m in """mrid mrida 3yan 3yana m9elle9 m9al9a mzyan mzyana msafer msafra khdam khdama khddam client cliente klyan
+nouveau nouvelle jdid jdida talib taliba etudiant etudiante mochkil mouchkil mochkila problem probleme dima deja 7ta hatta baqi ba9i
+baqa ba9a mazal kont kant kunt kan ghir bohdi bou7di wahdi wa7di merra mra rajel bent weld bnt wld chi 7ed 7aja wa7ed wahed wa7da
+m3allem fallah retraite retraitee marocain marocaine maghribi maghribia fransa casa 3lach 3lah kifach fin mnin imta kanhder kantkellem
+kansewel kanswel nhar lyoum lbare7 ghedda sba7 bezaf chwia chwiya nit bessa7 bs7 walakin walaken 3reft ma3reft fhemt mafhemtch 9rit
+drt jit mchit khlast sift tsenit tsnit bloquit da3 da3t tlaft sm7 sme7 sme7liya tele telephone direct responsable service agence
+مريض مريضة خدام خدامة زبون زبونة ديما مازال غير واحد كنت""".split()}
+
+
+def _presentations(texte, reserve):
+    """« salam m3akom ouissal », « c ouissal m3ak », « salam ana ouissal bghit… » : un nom absent des listes."""
+    trouves = []
+    for regle in RE_PRESENTATION:
+        for m in regle.finditer(texte):
+            debut, fin = m.span("nom")
+            mots = list(_RE_JETON_NOM.finditer(texte, debut, fin))
+            pris = []
+            for t in mots:
+                n = norm(t.group())
+                if (not _jeton_de_nom(t.group()) or n in PARTICULES and not pris or n in _ETATS or n in _SUITE_BANQUE
+                        or n in _PARLE_DU_NOM or n in VILLES_FORMES or n in CUES_NOM):
+                    break
+                pris.append(t)
+            if pris and _libre(reserve, pris[0].start(), pris[-1].end()):
+                d, f = pris[0].start(), pris[-1].end()
+                trouves.append({"debut": d, "fin": f, "type": "NOM", "valeur": texte[d:f]})
+                reserve.append((d, f))
     return trouves
 
 
@@ -803,9 +887,27 @@ def _contexte_prenom(texte, debut):
 # Cela rattrape les familles A/B du jeu « noms inconnus » sans entraîner de modèle.
 _RE_FIN_CONTEXTE_FORT = re.compile(
     r"(?:smit\w*|smiy\w*|je\s+m['’ ]?appelle|moi\s+c['’ ]?est|mon\s+nom|notre\s+nom|"
-    r"اسمي|سميتي|الاسم|sign[ée]|cordialement)\s*[:\-–,]?\s*$",
+    r"اسمي|سميتي|الاسم)\s*[:\-–,]?\s*$",
     re.IGNORECASE,
 )
+
+
+# Signature : « signé … », « Cordialement, … », « … ici ». Ces mots introduisent aussi autre chose qu'un nom
+# (« signé hier matin », « Casablanca centre ici ») : il faut en plus un indice que c'est une personne.
+_RE_FIN_SIGNATURE = re.compile(r"(?:sign[ée]|cordialement)\s*[:\-–,]?\s*$", re.IGNORECASE)
+
+
+def _signature_plausible(mots, texte, i, k, phrase_seule=False):
+    """Un mot connu des listes, deux mots écrits avec une majuscule, ou (phrase_seule) deux mots qui forment à eux
+    seuls le début de la phrase : « Bonjour, jalila bouziane ici ». Jamais une ville."""
+    formes = [mots[j][0] for j in range(i, k + 1)]
+    if any(f in VILLES_FORMES for f in formes):
+        return False
+    if any(f in PRENOMS_SET or f in NOMS_SET for f in formes):
+        return True
+    if phrase_seule and re.search(r"(?:^|[,.;:!?\n])\s*$", texte[:mots[i][1]]):
+        return True
+    return k > i and all(texte[mots[j][1]].isupper() for j in range(i, k + 1))
 
 
 def _contexte_nom_fort(texte, debut):
@@ -815,7 +917,7 @@ def _contexte_nom_fort(texte, debut):
 
 def _lire_nom_apres_contexte_fort(mots, texte, i):
     """Un ou deux mots plausibles comme nom, juste après un contexte fort."""
-    if not _ressemble_a_un_nom(mots[i][0]):
+    if not _ressemble_a_un_nom(mots[i][0]) or mots[i][0] in _PARLE_DU_NOM or mots[i][0] in _LIAISONS:
         return None
     if i + 1 < len(mots) and _colles(texte, mots[i][2], mots[i + 1][1]) \
             and mots[i + 1][0] in PARTICULES and i + 2 < len(mots) \
@@ -831,7 +933,7 @@ def _lire_nom_apres_contexte_fort(mots, texte, i):
 
 def detecter_noms(texte, reserve):
     mots = [(norm(m.group()), m.start(), m.end()) for m in RE_MOT.finditer(texte)]
-    trouves = _noms_apres_indice_fort(texte, reserve)
+    trouves = _noms_apres_indice_fort(texte, reserve) + _presentations(texte, reserve)
     i = 0
     while i < len(mots):
         debut_mot = mots[i][1]
@@ -841,8 +943,12 @@ def detecter_noms(texte, reserve):
         # Contexte fort : « smiti X Y », « je m'appelle X Y », « اسمي X Y » — même inconnu des listes.
         # On laisse les prénoms connus au parcours existant (il gère « sara el amrani », particules…).
         if (mots[i][0] not in TITRES_SET and mots[i][0] not in PRENOMS_SET
-                and _contexte_nom_fort(texte, debut_mot)):
+                and (_contexte_nom_fort(texte, debut_mot)
+                     or _RE_FIN_SIGNATURE.search(texte[max(0, debut_mot - 40):debut_mot]))):
             k_fort = _lire_nom_apres_contexte_fort(mots, texte, i)
+            if k_fort is not None and not _contexte_nom_fort(texte, debut_mot) \
+                    and not _signature_plausible(mots, texte, i, k_fort):
+                k_fort = None
             if k_fort is not None and _libre(reserve, debut_mot, mots[k_fort][2]):
                 trouves.append({"debut": debut_mot, "fin": mots[k_fort][2], "type": "NOM",
                                 "valeur": texte[debut_mot:mots[k_fort][2]]})
@@ -856,6 +962,7 @@ def detecter_noms(texte, reserve):
                 and _ressemble_a_un_nom(mots[i][0]) and _ressemble_a_un_nom(mots[i + 1][0])
                 and _colles(texte, mots[i][2], mots[i + 1][1])
                 and _colles(texte, mots[i + 1][2], mots[i + 2][1])
+                and _signature_plausible(mots, texte, i, i + 1, phrase_seule=True)
                 and _libre(reserve, debut_mot, mots[i + 1][2])):
             trouves.append({"debut": debut_mot, "fin": mots[i + 1][2], "type": "NOM",
                             "valeur": texte[debut_mot:mots[i + 1][2]]})

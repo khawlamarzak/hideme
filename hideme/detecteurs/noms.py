@@ -34,7 +34,8 @@ ja jat jaw mcha mchat dar dart khda khdat 7el t7el n7el y7el 7ellat sedd tsedd b
 zero zéro un une deux trois quatre cinq six sept huit neuf dix onze douze vingt trente quarante cinquante soixante
 sifr wa7ed wahed jouj tlata rb3a khamsa setta sb3a tmnya ts3oud 3achra
 bnt bint bent weld wld id identifiant
-""".split())
+urgent normal grave kart lkart فالكارط الكارط كارط لاكارط الحساب فالحساب
+""".split()) | listes._PARLE_DU_NOM
 
 
 def _exclu(n):

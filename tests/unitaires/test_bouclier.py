@@ -294,3 +294,32 @@ def test_restaurer_une_seule_passe():
     # Une valeur qui contient elle-même une étiquette n'est pas relue.
     table = {"[NOM_1]": "[CIN_1]", "[CIN_1]": "BK123456"}
     assert bouclier.restaurer("[NOM_1] / [CIN_1]", table) == "[CIN_1] / BK123456"
+
+
+# -- se présenter, avec un nom absent des listes (24 décembre 2026) --------------------------------
+
+@pytest.mark.parametrize("annonce", [
+    "smiti c {}", "smiti hiya {}", "smiti howa {}", "smiti dyali {}", "smiti hya c {}", "smiti rah {}", "smiti : {}", "smiti={}",
+    "SMITI C {}", "smiya dyali hiya {}", "ismi {}", "smit bnti {}", "smiya dyal mrati {}", "kaygolo liya {}", "moi c {}",
+    "mon prénom est {}", "mon prenom c {}", "mon nom de famille est {}", "on m'appelle {}", "ma fille s'appelle {}",
+    "le nom de mon mari est {}", "Nom:{}", "prénom : {}", "my name's {}", "salam m3akom {}", "salam c {} m3ak",
+    "salam ana {} bghit nchouf solde",
+])
+@pytest.mark.parametrize("nom", ["tarkane", "Zerhdoud"])
+def test_nom_inconnu_annonce(annonce, nom):
+    assert nom not in masque(annonce.format(nom))
+
+
+def test_nom_annonce_s_arrete_avant_la_suite():
+    assert masque("smiti c douae lcarte dyali tsar9at") == "smiti c [NOM_1] lcarte dyali tsar9at"
+    assert masque("اسمي هو تركان") == "اسمي هو [NOM_1]"
+
+
+@pytest.mark.parametrize("texte", [
+    "smiti ghalta f lcarte", "smiti machi s7i7a", "smiti hiya li ghalta", "mon nom est mal écrit sur la carte",
+    "mon nom c'est pas ça", "comment s'appelle ce service ?", "le nom de la banque est affiché", "سميتي غالطة فالكارط",
+    "c bon merci", "c mochkil m3akom", "bghit nhder m3akom lyoum", "salam ana mrid bghit nchouf solde",
+    "salam ana client 3ndkom bghit carte", "ana deja 3ndi compte",
+])
+def test_parler_de_son_nom_n_est_pas_donner_son_nom(texte):
+    assert masque(texte) == texte

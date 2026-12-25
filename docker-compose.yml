@@ -12,8 +12,9 @@ services:
       context: .
       dockerfile: Dockerfile.plateforme
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     environment:
+      HIDEME_MODE: demo
       HIDEME_JOURNAL: /app/runs/journal.jsonl
     volumes:
       - ./runs:/app/runs
@@ -24,8 +25,9 @@ services:
       dockerfile: Dockerfile.plateforme
     command: ["uvicorn", "hideme.plateforme.api_plateforme:app", "--host", "0.0.0.0", "--port", "8001"]
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
+      HIDEME_MODE: demo
       HIDEME_JOURNAL: /app/runs/journal.jsonl
     volumes:
       - ./runs:/app/runs
