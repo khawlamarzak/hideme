@@ -605,3 +605,53 @@ dialog .aide { margin: 8px 0 0; }
 .butin li { font-size: 14px; overflow-wrap: anywhere; line-height: 1.8; }
 .butin code { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--encre-2); }
 @media (max-width: 980px) { .essais { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- le visa de données (R9) : la carte d'accord */
+.msg.banque.demande { max-width: 100%; }
+.accord { display: grid; gap: 10px; margin-top: 10px; }
+.accord-demande { min-width: 0; padding: 8px 12px 12px; border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--surface); }
+.accord-demande legend { padding: 0 6px; font-size: 14px; }
+.accord-demande legend b { font-weight: 650; }
+.accord-qui, .accord-titre { font-size: 12.5px; line-height: 1.45; color: var(--encre-2); }
+.accord-titre { margin-top: 8px; font-weight: 600; }
+.accord-donnee { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 0; border-top: 1px dashed var(--trait); font-size: 14px; cursor: pointer; }
+.accord-titre + .accord-donnee { border-top: 0; }
+.accord-donnee input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--accent); }
+.accord-donnee b { font-weight: 600; }
+.accord-donnee small { display: block; font-size: 12.5px; color: var(--encre-2); }
+.accord-valeur { overflow-wrap: anywhere; }
+.accord-fermees { display: grid; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--trait); font-size: 13px; }
+.accord-fermees li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; }
+.accord-fermees svg { width: 14px; height: 14px; margin-top: 3px; color: var(--encre-2); }
+.accord-fermees b { font-weight: 600; }
+.accord-fermees small { display: block; font-size: 12.5px; color: var(--encre-2); }
+.accord-apercu { margin-top: 8px; font-size: 12.5px; }
+.accord-apercu summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.accord-apercu dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin-top: 6px; }
+.accord-apercu dt { color: var(--encre-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.accord-apercu dd { overflow-wrap: anywhere; }
+.accord-choix { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.accord-choix .btn { padding: 7px 14px; font-size: 13.5px; }
+.accord-choix .btn[aria-pressed="true"] { box-shadow: var(--anneau); }
+.accord-choix .btn:disabled { cursor: not-allowed; }
+.accord-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--encre-2); }
+.accord-note svg { width: 13px; height: 13px; flex: none; }
+.accord.fige .accord-demande { background: transparent; }
+.accord.fige .accord-donnee { cursor: default; }
+.msg.moi.choix p { display: flex; align-items: center; gap: 7px; font-weight: 550; }
+.msg.moi.choix svg { width: 15px; height: 15px; flex: none; }
+
+/* le registre des accords, le reçu, la colonne « la donnée s'ouvre » */
+.registre-etat { margin: 0 0 10px; }
+.registre-etat code, .recu-pied code { overflow-wrap: anywhere; }
+.matrice td.condition small, .matrice.registre td small { display: block; font-size: 12.5px; color: var(--encre-2); white-space: normal; }
+.matrice.registre td:nth-child(5) { white-space: nowrap; min-width: 0; }
+.matrice.registre td:nth-child(6) { white-space: normal; min-width: 180px; }
+.serveur .contrat { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.serveur .contrat svg { width: 13px; height: 13px; flex: none; }
+#recu-corps .defile { margin-top: 12px; }
+.interrupteurs { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; margin-left: auto; }
+.interrupteurs .commutateur.compact, .interrupteurs .commutateur.compact.suite { margin-left: 0; }
+.attestation { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--banque-fond); border: 1px solid color-mix(in srgb, var(--banque) 30%, var(--trait)); font-size: 13px; line-height: 1.45; white-space: normal; }
+.attestation svg { width: 15px; height: 15px; margin-top: 2px; color: var(--banque); }
+.attestation b { font-weight: 650; }

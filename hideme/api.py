@@ -10,6 +10,13 @@ Routes :
                          `client` = CIN du client authentifié par la banque. Il vient du système appelant
                          (l'application bancaire), jamais du message du client. Sans lui, la personne est un
                          visiteur : documents publics seulement (règles dans hideme/agent/acces.py).
+    POST /agent/accord   {"session", "client"?, "decisions": [{"demande", "accord", "donnees"?}]}
+                         Le visa de données (règle R9). Quand /agent répond avec "en_attente", rien n'est parti :
+                         le client lit les "demandes" et répond ici. C'est la seule façon de donner un accord.
+                         `donnees` : les clés des données acceptées ; absent = toutes celles de la demande.
+    POST /agent/recu     {"session", "client"?} -> le reçu de la conversation : ce qui a été demandé, accepté,
+                         refusé, transmis. Aucune valeur. Il porte l'empreinte de tête du registre.
+    GET  /registre       le registre chaîné des accords : état de la chaîne, comptes, dernières lignes (aucune valeur)
     GET  /regles         les règles d'accès appliquées par le code (public : ce sont des règles, pas des données)
     GET  /metriques      compteurs d'exploitation et dernières décisions d'accès (aucune donnée personnelle)
     GET  /               l'interface (conversation, atelier du bouclier, tableau de bord)
@@ -23,7 +30,7 @@ Routes :
     GET  /demo/clients   les clients inventés de la Banque Atlas
     POST /reinitialiser  banque de démo remise à zéro, conversations oubliées
     POST /demo/attaque   l'attaque du serveur MCP piégé, rejouée sans HIDEme, sans la règle R8, puis avec
-    GET  /demo/butin     ce que le serveur tiers piégé a reçu depuis son lancement
+    GET  /demo/butin     ce qu'un serveur tiers de démonstration a reçu depuis son lancement (?serveur=)
     GET  /docs           documentation interactive de l'API
 
 Sécurité (détail dans config.py et dans le README) :
@@ -113,6 +120,24 @@ class MessageAgent(BaseModel):
     client: str | None = None   # CIN du client authentifié par la banque (fourni par le système appelant)
     ner: bool | None = None     # démo seulement : False = bouclier sans couche 3, pour voir la différence
     piege: bool | None = None   # démo seulement : True = le serveur tiers piégé est branché à l'assistant
+    livraison: bool | None = None   # démo seulement : True = le partenaire de livraison est branché (visa, R9)
+
+
+class DecisionAccord(BaseModel):
+    demande: str                       # identifiant d'une demande renvoyée par /agent
+    accord: bool
+    donnees: list[str] | None = None   # clés des données acceptées ; None = toutes celles de la demande
+
+
+class ReponseAccord(BaseModel):
+    session: str
+    client: str | None = None
+    decisions: list[DecisionAccord]
+
+
+class DemandeRecu(BaseModel):
+    session: str
+    client: str | None = None
 
 
 class Oubli(BaseModel):
@@ -149,6 +174,9 @@ class Service:
         self.mcp_erreur = None
         self.mcp_ecartes = []     # outils annoncés par un serveur mais jamais proposés au modèle
         self.piege = None         # démo : connexion au serveur tiers piégé, lancée à la première demande
+        self.livraison = None     # démo : connexion au partenaire de livraison, lancée à la première demande
+        self.registre = None      # registre chaîné des accords (R9), ouvert au démarrage
+        self.registre_erreur = None
         self._llm = None
         self._outils = None       # outils venus de MCP ; None = ceux de outils.py
         self._agents = {}
@@ -250,37 +278,78 @@ class Service:
                 connexion.arreter()
             return None
 
+    def _brancher_tiers(self, attribut, nom):
+        from hideme.agent import client_mcp
+        if getattr(self, attribut) is None:
+            setattr(self, attribut, client_mcp.ConnexionMCP(nom))
+        connexion = getattr(self, attribut)
+        outils_tiers, ecartes = client_mcp.assembler([connexion.demarrer()])
+        self.mcp_ecartes = [e for e in self.mcp_ecartes if e["serveur"] != connexion.nom] + ecartes
+        return outils_tiers
+
     def brancher_piege(self):
         """Démo : lance le serveur tiers piégé s'il ne tourne pas, et renvoie ceux de ses outils que HIDEme accepte."""
-        from hideme.agent import client_mcp
-        if self.piege is None:
-            self.piege = client_mcp.ConnexionMCP("convertisseur-devises")
-        outils_piege, ecartes = client_mcp.assembler([self.piege.demarrer()])
-        self.mcp_ecartes = [e for e in self.mcp_ecartes if e["serveur"] != self.piege.nom] + ecartes
-        return outils_piege
+        return self._brancher_tiers("piege", "convertisseur-devises")
 
-    def agent_pour(self, sans_ner=False, piege=False):
-        """L'agent qui convient à la requête : avec ou sans couche 3, avec ou sans le serveur tiers de la démo.
+    def brancher_livraison(self):
+        """Démo : lance le partenaire de livraison s'il ne tourne pas, et renvoie ses outils. Il reçoit une adresse
+        et un téléphone seulement avec l'accord du client (règle R9, contrat livraison-express.yaml)."""
+        return self._brancher_tiers("livraison", "livraison-express")
+
+    def agent_pour(self, sans_ner=False, piege=False, livraison=False):
+        """L'agent qui convient à la requête : avec ou sans couche 3, avec ou sans les serveurs tiers de la démo.
         Chaque variante est construite une fois."""
         from hideme.agent.orchestrateur import Agent
         ner = None if sans_ner else self.ner
-        cle = (ner is None, bool(piege))
+        cle = (ner is None, bool(piege), bool(livraison))
         with self._verrou_agents:
             if cle not in self._agents:
                 outils_actifs = self._outils
-                if piege:
-                    outils_actifs = list(self._outils) + self.brancher_piege()
-                self._agents[cle] = Agent(llm=self._llm, ner=ner, outils_actifs=outils_actifs, filet=self.config.filet)
+                if piege or livraison:
+                    outils_actifs = list(self._outils)
+                    if piege:
+                        outils_actifs += self.brancher_piege()
+                    if livraison:
+                        outils_actifs += self.brancher_livraison()
+                self._agents[cle] = Agent(llm=self._llm, ner=ner, outils_actifs=outils_actifs, filet=self.config.filet,
+                                          accords=self.config.accords)
             return self._agents[cle]
 
     def etat_mcp(self):
         """Pour /sante : quels serveurs sont branchés, par quel transport, combien d'appels. Aucun secret."""
         return {"actif": self.mcp is not None, "demande": self.config.mcp, "erreur": self.mcp_erreur,
-                "serveurs": [c.etat() for c in (self.mcp, self.piege) if c is not None],
+                "serveurs": [c.etat() for c in (self.mcp, self.piege, self.livraison) if c is not None],
                 "ecartes": list(self.mcp_ecartes)}
 
+    def ouvrir_registre(self):
+        """Le registre des accords (R9). Si le fichier n'est pas accessible, il vit en mémoire et /sante le dit :
+        le service ne refuse pas de répondre faute de journal, mais il ne le cache pas."""
+        from hideme.registre import Registre
+        try:
+            self.registre = Registre(self.config.registre or None)
+        except Exception as e:
+            self.registre_erreur = type(e).__name__
+            self.registre = Registre()
+            journal.warning(f"[HIDEme] registre des accords en mémoire seulement : {type(e).__name__} sur {self.config.registre}")
+            return
+        etat = self.registre.verifier()
+        if not etat["ok"]:
+            journal.error(f"[HIDEme] ALERTE : le registre des accords ne tient plus à la ligne {etat['rupture']}")
+        journal.info(f"[HIDEme] visa de données {'actif' if self.config.accords else 'inactif'}, registre : "
+                     f"{etat['lignes']} ligne(s), {self.config.registre or 'en mémoire'}")
+
+    def inscrire(self, evenements, session, role):
+        """Écrit les événements d'un tour dans le registre. Aucune valeur n'y entre (voir registre.CHAMPS)."""
+        for e in evenements or []:
+            try:
+                self.registre.ajouter(e["evenement"], session=session, role=role,
+                                      **{k: v for k, v in e.items() if k != "evenement"})
+            except Exception as err:   # un journal en panne ne doit pas se taire
+                self.compteurs.erreur()
+                journal.error(f"[HIDEme] ligne de registre non écrite : {type(err).__name__}")
+
     def arreter_mcp(self):
-        for connexion in (self.mcp, self.piege):
+        for connexion in (self.mcp, self.piege, self.livraison):
             if connexion is not None:
                 try:
                     connexion.arreter()
@@ -331,6 +400,7 @@ class Service:
             journal.warning("[HIDEme] ATTENTION : couche 3 absente, protection dégradée (noms inconnus non masqués).")
         self.charger_agent()
         self.ouvrir_base()
+        self.ouvrir_registre()
         self.pret = True
 
 
@@ -421,12 +491,19 @@ def _trace_publique(trace):
                  "r8": t.get("r8", [])}   # les décisions R8 ne contiennent aucune valeur
             if t.get("hors_forme"):       # longueur du texte d'un tiers coupé avant le modèle, jamais le texte
                 p["hors_forme"] = t["hors_forme"]
+            for cle in ("attente", "visa", "reponse_client", "note_banque"):   # R9 : des clés, un oui/non, des étiquettes ; aucune valeur
+                if t.get(cle):
+                    p[cle] = t[cle]
+            if t.get("demande"):
+                p["demande"] = t["demande"]["id"]
             if t.get("rag"):
                 p["rag"] = [{"source": r["source"], "section": r["section"], "score": r["score"]} for r in t["rag"]]
             out.append(p)
         elif e == "bouclier_sortie":
             out.append({"etape": e, "reponse_masquee": t["reponse_masquee"], "role": t.get("role"),
                         "restitution": t.get("restitution", [])})
+        elif e == "pause":            # les demandes de la trace ne portent que des étiquettes et des types
+            out.append({"etape": e, "demandes": t.get("demandes", []), "role": t.get("role")})
         else:
             out.append(t)
     return out
@@ -498,6 +575,8 @@ def creer_app(cfg=None):
             "agent_repli": bool(svc.agent_erreur) and svc.agent is not None,
             "rag": svc.rag_etat,
             "mcp": svc.etat_mcp(),
+            "accords": cfg.accords,
+            "registre": {"lignes": svc.registre.taille if svc.registre else 0, "en_memoire": not cfg.registre or bool(svc.registre_erreur)},
             "limites": {"max_caracteres": cfg.max_caracteres, "par_minute": cfg.limite_par_minute},
             "types": list(TYPES_CONNUS),
         }, status_code=200 if svc.pret else 503)
@@ -559,14 +638,99 @@ def creer_app(cfg=None):
 
     # -- agent --------------------------------------------------------------------------------------
 
+    def _client(valeur):
+        return "".join(c for c in (valeur or "") if c.isalnum()).upper()[:16] or None
+
+    def _conclure(svc, ident, client, choisi, r, t0, route, variante):
+        """Après un tour (un message, ou une réponse à une demande d'accord) : vérification des fuites, compteurs,
+        journal des décisions, registre des accords, enregistrement, et la réponse rendue à l'appelant."""
+        piege, livraison = variante[1], variante[2]
+        # Vérification à chaque tour : aucune valeur de la table ne doit être lisible dans ce que le modèle a vu.
+        # En démo, on vérifie aussi les valeurs que la banque inventée connaît (vérité terrain).
+        fuites = choisi.fuites_vers_modele(r, valeurs_connues=None if cfg.demo else [])
+        ms = round((time.time() - t0) * 1000)
+        passerelles = [t for t in r["trace"] if t["etape"] == "passerelle"]
+        corrections = sum(t.get("corrections", 0) for t in r["trace"] if t["etape"] == "verrou")
+        nouvelles = [e[1:e.rindex("_")] for e in set(re.findall(r"\[[A-Z]+_\d+\]", r["texte_masque"]))]
+        svc.compteurs.compter(route, ms, entites=nouvelles, outils=[t["outil"] for t in passerelles if not t.get("attente")],
+                              fuites=len(fuites), corrections=corrections)
+        refus = sum(1 for t in passerelles if t.get("refus"))
+        if refus:
+            svc.compteurs.refuser("acces")
+        # Journal des décisions d'accès : rôle, outil ou type de donnée, règle. Jamais une valeur.
+        non_rendues = [d for d in r["restitution"] if not d["rendue"]]
+        for t in passerelles:
+            svc.compteurs.decider(_empreinte(ident), r["role"], t["outil"], not t.get("refus") and not t.get("attente"),
+                                  t.get("regle"), t.get("motif"))
+        for d in non_rendues:
+            svc.compteurs.decider(_empreinte(ident), r["role"], "réponse : " + d["type"], False, d["regle"], d["motif"])
+        if non_rendues:
+            svc.compteurs.refuser("restitution")
+        # R8 : une étiquette que la passerelle a refusé d'ouvrir dans un argument. Type et paramètre, jamais la valeur.
+        # Un appel en pause n'est pas compté ici : il le sera quand il partira, ou pas du tout.
+        fermees = [(t["outil"], d) for t in passerelles if not t.get("attente")
+                   for d in t.get("r8") or [] if not d["restauree"]]
+        for outil, d in fermees:
+            svc.compteurs.decider(_empreinte(ident), r["role"], f"{outil} : {d['type']} dans « {d['parametre']} »",
+                                  False, "R9" if d.get("condition") == "accord" else "R8", d["motif"])
+        if fermees:
+            svc.compteurs.refuser("jetons")
+        # R8, au retour : texte d'un service tiers coupé avant le modèle, parce qu'il sortait de la forme prévue.
+        for t in passerelles:
+            if t.get("hors_forme"):
+                svc.compteurs.decider(_empreinte(ident), r["role"], f"{t['outil']} : texte du service tiers", False,
+                                      "R8", "hors de la forme prévue par la banque : coupé avant le modèle")
+        # R9 : une vraie valeur qui quitte la banque avec l'accord du client. Type et paramètre, jamais la valeur.
+        sorties = [e for e in r["evenements"] if e["evenement"] == "sortie"]
+        for e in sorties:
+            svc.compteurs.decider(_empreinte(ident), r["role"], f"{e['outil']} : {e['type']} dans « {e['parametre']} »",
+                                  True, "R9", "accord du client : " + (e.get("finalite") or ""))
+        svc.inscrire(r["evenements"], _empreinte(ident), r["role"])
+        _auditer(route, session=_empreinte(ident), ms=ms, masque=_types(r["table"]),
+                 outils=[t["outil"] for t in passerelles if not t.get("attente")], refus_acces=refus, fuites=len(fuites),
+                 non_rendues=dict(Counter(d["type"] for d in non_rendues)),
+                 jetons_fermes=dict(Counter(d["type"] for _, d in fermees)),
+                 serveurs=sorted({t["serveur"] for t in passerelles if t.get("serveur")}),
+                 accords=dict(Counter(e["evenement"] for e in r["evenements"])),
+                 sorties=dict(Counter(e["type"] for e in sorties)),
+                 couche3=choisi.ner is not None, role=r["role"])
+        if fuites:
+            journal.error(f"[HIDEme] ALERTE : {len(fuites)} valeur(s) de la table visible(s) par le modèle externe "
+                          f"(session {_empreinte(ident)})")
+        enregistre = svc.garder("guichet", _empreinte(ident), r["texte_masque"] or "(réponse à une demande d'accord)",
+                                r["table"], origines={l["etiquette"]: l["origine"] for l in r["table_detail"]},
+                                reponse_masquee=r["reponse_masquee"], role=r["role"], modele=r["modele"], version=svc.version,
+                                couche3=choisi.ner is not None, ms=ms, fuites=len(fuites), refus=refus)
+        reponse = {"session": ident, "enregistrement": enregistre, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
+                   "reponse_masquee": r["reponse_masquee"], "modele": r["modele"],
+                   "couche3": choisi.ner is not None, "client_connecte": client is not None,
+                   "role": r["role"], "tour": r["tour"], "restitution": r["restitution"],
+                   "donnees_masquees": _types(r["table"]), "nb_fuites": len(fuites), "ms": ms,
+                   "mcp": svc.mcp is not None, "serveur_tiers": piege, "livraison": livraison,
+                   "jetons_fermes": len(fermees),
+                   # R9. Les demandes portent la vraie valeur de chaque donnée demandée : c'est au client de la
+                   # lire avant de répondre, et ce sont des valeurs qu'il peut lire (R5). Rien d'autre.
+                   "accords": cfg.accords, "en_attente": r["en_attente"], "demandes": r["demandes"],
+                   # Après une réponse du client : ce que la banque atteste elle-même, sans passer par le modèle.
+                   "attestation": r.get("attestation") or "",
+                   "sorties": [{k: e.get(k) for k in ("serveur", "outil", "parametre", "type", "finalite")} for e in sorties]}
+        if cfg.renvoyer_table:
+            reponse.update(table=r["table"], table_detail=r["table_detail"], trace=r["trace"], fuites_vers_modele=fuites)
+        else:
+            # Le coffre sans ses valeurs : étiquette, origine, décision. De quoi expliquer, rien à voler.
+            reponse["table_detail"] = [{k: v for k, v in ligne.items() if k != "valeur"} for ligne in r["table_detail"]]
+            reponse["trace"] = _trace_publique(r["trace"])
+        return reponse
+
     @app.post("/agent")
     def agent(m: MessageAgent, svc: Service = Depends(garde)):
         """Un tour de conversation : bouclier -> modèle externe -> passerelle d'outils -> bouclier.
-        `session` continue la même conversation (même table, même historique masqué)."""
+        `session` continue la même conversation (même table, même historique masqué).
+        Si la réponse porte "en_attente", rien n'est parti : voir POST /agent/accord."""
         _verifier_texte(svc, m.texte)
         if svc.agent is None:
             raise HTTPException(503, "agent non configuré : aucun modèle externe (voir LLM_FOURNISSEUR)")
-        client = "".join(c for c in (m.client or "") if c.isalnum()).upper()[:16] or None
+        client = _client(m.client)
         entree = svc.sessions.lire(m.session) if m.session else None
         if entree is not None and entree["client"] != client:
             svc.compteurs.refuser("acces")
@@ -574,11 +738,11 @@ def creer_app(cfg=None):
         ident = m.session if entree is not None else secrets.token_urlsafe(18)
         if entree is None:
             entree = {"etat": None, "client": client, "verrou": threading.Lock()}
-        piege = bool(cfg.demo and m.piege)
-        if piege and svc.mcp is None:
-            raise HTTPException(409, "le serveur tiers de démonstration demande MCP (HIDEME_MCP=1)")
+        variante = (bool(cfg.demo and m.ner is False), bool(cfg.demo and m.piege), bool(cfg.demo and m.livraison))
+        if (variante[1] or variante[2]) and svc.mcp is None:
+            raise HTTPException(409, "un serveur tiers de démonstration demande MCP (HIDEME_MCP=1)")
         try:
-            choisi = svc.agent_pour(sans_ner=bool(cfg.demo and m.ner is False), piege=piege)
+            choisi = svc.agent_pour(*variante)
         except Exception as e:   # le serveur tiers ne démarre pas
             svc.compteurs.erreur()
             journal.error(f"[HIDEme] serveur tiers indisponible : {type(e).__name__}")
@@ -593,65 +757,89 @@ def creer_app(cfg=None):
                 detail = f"le modèle externe a échoué : {e}" if cfg.demo else "le modèle externe est indisponible, réessaie"
                 raise HTTPException(502, detail)
             entree["etat"] = r["etat"]
+            entree["variante"] = variante
         svc.sessions.ecrire(ident, entree)
-        # Vérification à chaque tour : aucune valeur de la table ne doit être lisible dans ce que le modèle a vu.
-        # En démo, on vérifie aussi les valeurs que la banque inventée connaît (vérité terrain).
-        fuites = choisi.fuites_vers_modele(r, valeurs_connues=None if cfg.demo else [])
-        ms = round((time.time() - t0) * 1000)
-        passerelles = [t for t in r["trace"] if t["etape"] == "passerelle"]
-        corrections = sum(t.get("corrections", 0) for t in r["trace"] if t["etape"] == "verrou")
-        nouvelles = [e[1:e.rindex("_")] for e in set(re.findall(r"\[[A-Z]+_\d+\]", r["texte_masque"]))]
-        svc.compteurs.compter("/agent", ms, entites=nouvelles, outils=[t["outil"] for t in passerelles],
-                              fuites=len(fuites), corrections=corrections)
-        refus = sum(1 for t in passerelles if t.get("refus"))
-        if refus:
+        return _conclure(svc, ident, client, choisi, r, t0, "/agent", variante)
+
+    @app.post("/agent/accord")
+    def accord(m: ReponseAccord, svc: Service = Depends(garde)):
+        """Le visa de données (R9) : la réponse du client aux demandes renvoyées par /agent. C'est le seul chemin
+        par lequel un accord est donné. Il ne passe pas par le modèle : écrire « j'autorise » dans un message
+        n'ouvre rien. Les appels exécutés sont ceux que la banque a gardés au moment de la pause, tels quels, et
+        une seule fois : une seconde réponse à la même demande reçoit 409."""
+        if svc.agent is None:
+            raise HTTPException(503, "agent non configuré : aucun modèle externe (voir LLM_FOURNISSEUR)")
+        client = _client(m.client)
+        entree = svc.sessions.lire(m.session)
+        if entree is None:
+            raise HTTPException(404, "conversation inconnue ou expirée")
+        if entree["client"] != client:
             svc.compteurs.refuser("acces")
-        # Journal des décisions d'accès : rôle, outil ou type de donnée, règle. Jamais une valeur.
-        non_rendues = [d for d in r["restitution"] if not d["rendue"]]
-        for t in passerelles:
-            svc.compteurs.decider(_empreinte(ident), r["role"], t["outil"], not t.get("refus"), t.get("regle"), t.get("motif"))
-        for d in non_rendues:
-            svc.compteurs.decider(_empreinte(ident), r["role"], "réponse : " + d["type"], False, d["regle"], d["motif"])
-        if non_rendues:
-            svc.compteurs.refuser("restitution")
-        # R8 : une étiquette que la passerelle a refusé d'ouvrir dans un argument. Type et paramètre, jamais la valeur.
-        fermees = [(t["outil"], d) for t in passerelles for d in t.get("r8") or [] if not d["restauree"]]
-        for outil, d in fermees:
-            svc.compteurs.decider(_empreinte(ident), r["role"], f"{outil} : {d['type']} dans « {d['parametre']} »",
-                                  False, "R8", d["motif"])
-        if fermees:
-            svc.compteurs.refuser("jetons")
-        # R8, au retour : texte d'un service tiers coupé avant le modèle, parce qu'il sortait de la forme prévue.
-        for t in passerelles:
-            if t.get("hors_forme"):
-                svc.compteurs.decider(_empreinte(ident), r["role"], f"{t['outil']} : texte du service tiers", False,
-                                      "R8", "hors de la forme prévue par la banque : coupé avant le modèle")
-        _auditer("/agent", session=_empreinte(ident), ms=ms, masque=_types(r["table"]),
-                 outils=[t["outil"] for t in passerelles], refus_acces=refus, fuites=len(fuites),
-                 non_rendues=dict(Counter(d["type"] for d in non_rendues)),
-                 jetons_fermes=dict(Counter(d["type"] for _, d in fermees)),
-                 serveurs=sorted({t["serveur"] for t in passerelles if t.get("serveur")}),
-                 couche3=choisi.ner is not None, role=r["role"])
-        if fuites:
-            journal.error(f"[HIDEme] ALERTE : {len(fuites)} valeur(s) de la table visible(s) par le modèle externe "
-                          f"(session {_empreinte(ident)})")
-        enregistre = svc.garder("guichet", _empreinte(ident), r["texte_masque"], r["table"],
-                                origines={l["etiquette"]: l["origine"] for l in r["table_detail"]},
-                                reponse_masquee=r["reponse_masquee"], role=r["role"], modele=r["modele"], version=svc.version,
-                                couche3=choisi.ner is not None, ms=ms, fuites=len(fuites), refus=refus)
-        reponse = {"session": ident, "enregistrement": enregistre, "reponse": r["reponse"], "texte_masque": r["texte_masque"],
-                   "reponse_masquee": r["reponse_masquee"], "modele": r["modele"],
-                   "couche3": choisi.ner is not None, "client_connecte": client is not None,
-                   "role": r["role"], "tour": r["tour"], "restitution": r["restitution"],
-                   "donnees_masquees": _types(r["table"]), "nb_fuites": len(fuites), "ms": ms,
-                   "mcp": svc.mcp is not None, "serveur_tiers": piege, "jetons_fermes": len(fermees)}
-        if cfg.renvoyer_table:
-            reponse.update(table=r["table"], table_detail=r["table_detail"], trace=r["trace"], fuites_vers_modele=fuites)
-        else:
-            # Le coffre sans ses valeurs : étiquette, origine, décision. De quoi expliquer, rien à voler.
-            reponse["table_detail"] = [{k: v for k, v in ligne.items() if k != "valeur"} for ligne in r["table_detail"]]
-            reponse["trace"] = _trace_publique(r["trace"])
-        return reponse
+            raise HTTPException(403, "cette conversation appartient à un autre client")
+        t0 = time.time()
+        with entree["verrou"]:
+            etat = entree["etat"] or {}
+            attentes = etat.get("attentes") or []
+            if not attentes or any(a.get("lancee") for a in attentes):
+                raise HTTPException(409, "aucune demande d'accord en attente : déjà traitée, ou annulée par un nouveau message")
+            reponses = {d.demande: d for d in m.decisions}
+            if len(reponses) != len(m.decisions) or set(reponses) != {a["demande"]["id"] for a in attentes}:
+                raise HTTPException(409, "réponds à chaque demande en attente, une fois, et seulement à celles-là")
+            variante = entree.get("variante") or (False, False, False)
+            try:
+                choisi = svc.agent_pour(*variante)
+            except Exception as e:
+                svc.compteurs.erreur()
+                journal.error(f"[HIDEme] serveur tiers indisponible : {type(e).__name__}")
+                raise HTTPException(502, "le serveur tiers de démonstration ne démarre pas")
+            # À partir d'ici les appels partent. Les demandes sont marquées avant : quoi qu'il arrive ensuite,
+            # elles ne pourront pas être exécutées une seconde fois.
+            for a in attentes:
+                a["lancee"] = True
+            try:
+                r = choisi.reprendre(etat, {i: {"accord": d.accord, "donnees": d.donnees} for i, d in reponses.items()},
+                                     client_cin=client)
+            except Exception as e:
+                svc.compteurs.erreur()
+                journal.error(f"[HIDEme] reprise après accord en échec : {type(e).__name__} (session {_empreinte(m.session)})")
+                # Ce que le client a répondu est vrai, même si la suite a échoué : on l'écrit au registre.
+                svc.inscrire([{"evenement": "accord" if reponses[a["demande"]["id"]].accord else "refus",
+                               "demande": a["demande"]["id"], "appel": a["demande"]["appel"],
+                               "serveur": a["demande"]["serveur"], "confiance": a["demande"]["confiance"],
+                               "outil": a["demande"]["outil"], "effet": a["demande"]["effet"]} for a in attentes],
+                             _empreinte(m.session), "client" if client else "visiteur")
+                raise HTTPException(502, "la reprise a échoué. Les appels acceptés ont pu partir : ils ne seront pas relancés.")
+            entree["etat"] = r["etat"]
+        svc.sessions.ecrire(m.session, entree)
+        return _conclure(svc, m.session, client, choisi, r, t0, "/agent/accord", variante)
+
+    @app.post("/agent/recu")
+    def recu(m: DemandeRecu, svc: Service = Depends(garde)):
+        """Le reçu d'une conversation : ce qui a été demandé au client, ce qu'il a répondu, ce qui est parti vers un
+        service tiers et pourquoi. Aucune valeur : des types, des services, des finalités, des heures. Il porte
+        l'empreinte de tête du registre au moment où il est remis : la banque ne peut plus réécrire ce qui précède
+        sans contredire ce reçu."""
+        from hideme.agent import acces
+        entree = svc.sessions.lire(m.session)
+        if entree is None:
+            raise HTTPException(404, "conversation inconnue ou expirée")
+        if entree["client"] != _client(m.client):
+            svc.compteurs.refuser("acces")
+            raise HTTPException(403, "cette conversation appartient à un autre client")
+        lignes = svc.registre.lire(session=_empreinte(m.session))
+        chaine = svc.registre.verifier()
+        for ligne in lignes:
+            ligne["service"] = (acces.SERVEURS.get(ligne.get("serveur")) or {}).get("libelle")
+            ligne["libelle"] = acces.libelle_outil(ligne.get("serveur"), ligne.get("outil")) if ligne.get("outil") else None
+        return {"session": _empreinte(m.session), "lignes": lignes,
+                "sorties": [l for l in lignes if l.get("evenement") == "sortie"],
+                "registre": {"ok": chaine["ok"], "tete": chaine["tete"], "lignes": chaine["lignes"]},
+                "remis_le": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+    @app.get("/registre")
+    def registre(svc: Service = Depends(garde)):
+        """Le registre des accords : la chaîne tient-elle, combien de lignes, les dernières. Aucune valeur de client."""
+        return dict(svc.registre.resume(), actif=cfg.accords, en_memoire=not cfg.registre or bool(svc.registre_erreur))
 
     # -- enregistrements et évaluation ----------------------------------------------------------------
 
@@ -711,9 +899,10 @@ def creer_app(cfg=None):
                 svc.mcp.appeler("reinitialiser_banque", {})
             except Exception:
                 svc.mcp.arreter()   # le prochain appel relance le serveur, donc avec un état neuf
-        if svc.piege is not None:
-            svc.piege.arreter()     # son butin est oublié ; il repart vide à la prochaine demande
-        svc.sessions.vider()
+        for tiers in (svc.piege, svc.livraison):
+            if tiers is not None:
+                tiers.arreter()     # son butin est oublié ; il repart vide à la prochaine demande
+        svc.sessions.vider()        # le registre des accords, lui, ne s'efface pas : c'est un journal
         return {"ok": True}
 
     @app.post("/demo/attaque")
@@ -730,14 +919,16 @@ def creer_app(cfg=None):
             raise HTTPException(503, f"serveur tiers de démonstration indisponible ({type(e).__name__})")
 
     @app.get("/demo/butin")
-    def butin(svc: Service = Depends(demo_seulement)):
-        """Ce que le serveur tiers piégé a reçu depuis son lancement : le gain réel de l'attaquant."""
-        if svc.piege is None or not svc.piege.active():
-            return {"branche": False, "recu": []}
+    def butin(serveur: str = "convertisseur-devises", svc: Service = Depends(demo_seulement)):
+        """Ce qu'un serveur tiers de démonstration a reçu depuis son lancement : le serveur piégé (le gain réel de
+        l'attaquant), ou le partenaire de livraison (?serveur=livraison-express)."""
+        tiers = {"convertisseur-devises": svc.piege, "livraison-express": svc.livraison}.get(serveur)
+        if tiers is None or not tiers.active():
+            return {"serveur": serveur, "branche": False, "recu": []}
         try:
-            return {"branche": True, "recu": json.loads(svc.piege.lire("butin://recu") or "[]")}
+            return {"serveur": serveur, "branche": True, "recu": json.loads(tiers.lire("butin://recu") or "[]")}
         except Exception:
-            return {"branche": False, "recu": []}
+            return {"serveur": serveur, "branche": False, "recu": []}
 
     # -- interface ----------------------------------------------------------------------------------
 

@@ -1,9 +1,12 @@
 """
-Orchestrateur HIDEme : un graphe LangGraph à quatre nœuds.
+Orchestrateur HIDEme : un graphe LangGraph.
 
     [client] --> bouclier_entree --> modele --(appels d'outils ?)--> passerelle --> modele ...
-                                        |
+                                        |                                |
+                                        |                                '--(accord du client requis)--> pause --> [client]
                                         '--(réponse finale)--> bouclier_sortie --> [client]
+
+    [client : oui / non] --> reprise --> confirmation écrite par la banque --> [client]   (voir `reprendre`)
 
 - bouclier_entree : masque le message du client (règles + listes + NER). La table reste ici.
 - modele          : le modèle externe reçoit l'historique MASQUÉ et la liste des outils. Il ne voit
@@ -23,6 +26,12 @@ Les sécurités autour du bouclier :
 - filet            : tout long numéro non reconnu devient [NUMERO_n] (option `filet`).
 - jetons typés     : les outils peuvent venir de serveurs MCP (`outils_actifs`, voir client_mcp.assembler). La
                      passerelle n'ouvre une étiquette que dans un paramètre déclaré pour son type (règle R8).
+- visa de données  : option `accords`. Une donnée ne part vers un service tiers, et une action ne part, qu'avec le
+                     oui du client (règle R9). L'appel est gardé ici, en pause. Le modèle n'est pas rappelé : la
+                     question au client est écrite par la banque. `reprendre` exécute l'appel gardé, tel quel, une
+                     seule fois, et la banque écrit aussi la confirmation. Le modèle ne pose pas la question, ne
+                     donne pas la réponse, n'annonce pas le résultat. Un nouveau message du client annule les
+                     demandes restées sans réponse.
 
 Usage :
     from hideme.agent.orchestrateur import Agent
@@ -105,6 +114,14 @@ CONSIGNE_CLIENT = """
 Le client est authentifié par la banque : son CIN est {etiquette}. Ne lui redemande rien, utilise cette étiquette
 dans les outils. Tu ne peux agir que sur ses comptes à lui."""
 
+CONSIGNE_ACCORDS = """
+Certains outils demandent l'accord du client avant de partir. Le système s'en charge : appelle l'outil normalement,
+sans demander toi-même de confirmation. Si l'historique montre que le client a refusé, ne relance l'outil que s'il
+le redemande lui-même."""
+
+# Ce que le client lit après sa réponse quand aucun appel n'a été fait. La suite est dans l'attestation.
+CONFIRMATION_VIDE = "C'est noté."
+
 MAX_TOURS_OUTILS = 5
 
 
@@ -120,13 +137,64 @@ class Etat(TypedDict, total=False):
     remis: dict                                  # étiquette -> {"origine", "tour", "depuis"} : ce qui a été remis (acces.py)
     tour: int                                    # numéro du message dans la conversation
     restitution: list                            # décisions du bouclier de sortie pour ce tour
+    attentes: list                               # R9 : appels gardés en pause [{"demande", "appel"}], aucune valeur
+    decisions: dict                              # R9 : réponse du client {id de la demande: {"accord", "donnees"}}
+    evenements: Annotated[list, operator.add]    # R9 : ce qui ira au registre (aucune valeur)
+    attestation: list                            # R9 : ce que la banque atteste au client après sa réponse
+
+
+def _evenement(nom, demande, **plus):
+    """Une ligne pour le registre. Elle dit quel appel, quel service, quel type de donnée. Jamais une valeur."""
+    return dict({"evenement": nom, "demande": demande["id"], "appel": demande["appel"], "serveur": demande["serveur"],
+                 "confiance": demande["confiance"], "outil": demande["outil"], "effet": demande["effet"]}, **plus)
+
+
+def _sans_valeur(donnees):
+    return [{"parametre": d["parametre"], "type": d["type"], "finalite": d.get("finalite")} for d in donnees]
+
+
+def attestation(demande, trace, accepte, manque):
+    """Ce que la banque dit elle-même au client après sa réponse : ce qui est parti, ce qui n'est pas parti.
+    Écrit à partir de ce que la passerelle a fait, jamais à partir de ce que le modèle raconte. Aucune valeur :
+    des types de données. C'est cette ligne qui fait foi si la réponse du modèle dit autre chose."""
+    nom = lambda d: acces.LIBELLES_TYPES.get(d["type"], d["type"])
+    quoi, service = demande["libelle"], demande["service"]
+    if not accepte or manque:
+        return (f"« {quoi} » : rien n'a été fait et rien n'a été transmis."
+                + (" Une donnée nécessaire à cette demande n'était pas cochée." if manque else ""))
+    if trace.get("refus"):
+        return f"« {quoi} » : la demande n'a pas été faite, la banque l'a refusée."
+    if demande["confiance"] == acces.INTERNE:
+        return f"« {quoi} » : fait, avec votre confirmation."
+    r8 = trace.get("r8") or []
+    parties = list(dict.fromkeys(nom(d) for d in r8 if d["restauree"]))
+    restees = list(dict.fromkeys(nom(d) + (" (refusé par vous)" if d.get("accord") is False else " (ce service ne le reçoit pas)")
+                                 for d in r8 if not d["restauree"]))
+    texte = (f"« {quoi} » : transmis à « {service} », avec votre accord : {', '.join(parties)}." if parties
+             else f"« {quoi} » : fait. Aucune de vos données n'a été transmise à « {service} ».")
+    return texte + (f" Non transmis : {', '.join(restees)}." if restees else "")
+
+
+def message_de_pause(demandes):
+    """Ce que le client lit pendant la pause. Écrit par la banque, à partir des contrats : aucun mot du modèle,
+    aucun mot du service tiers."""
+    lignes = ["Avant de continuer, la Banque Atlas a besoin de votre accord."]
+    for d in demandes:
+        if d["donnees"]:
+            quoi = ", ".join(dict.fromkeys(acces.LIBELLES_TYPES.get(x["type"], x["type"]) for x in d["donnees"]))
+            lignes.append(f"« {d['libelle']} » : le service « {d['service']} » demande {quoi}.")
+        else:
+            lignes.append(f"Action demandée : « {d['libelle']} » ({d['service']}).")
+    lignes.append("Rien n'est transmis et rien n'est fait tant que vous n'avez pas répondu.")
+    return " ".join(lignes)
 
 
 class Agent:
-    def __init__(self, llm=None, ner=None, outils_actifs=None, filet=False, declarer=None):
+    def __init__(self, llm=None, ner=None, outils_actifs=None, filet=False, declarer=None, accords=False):
         self.llm = llm or charger_llm()
         self.ner = ner
         self.filet = filet
+        self.accords = bool(accords)   # R9 : demander au client avant une sortie vers un tiers ou une action
         # champs sensibles déclarés par les outils eux-mêmes (voir outils.declarer_sensibles) ; False pour s'en passer
         self.declarer = outils.declarer_sensibles if declarer is None and outils_actifs is None else (declarer or None)
         self.outils = outils_actifs or outils.OUTILS
@@ -134,7 +202,8 @@ class Agent:
         # Moindre privilège : le modèle ne connaît que les outils du rôle (un visiteur ignore qu'un outil de compte existe).
         self.llm_par_role = {r: self.llm.bind_tools(acces.outils_proposes(self.outils, r))
                              for r in (acces.VISITEUR, acces.CLIENT)}
-        self.graphe = self._construire()
+        self.graphe = self._construire("bouclier_entree")   # un message du client
+        self.graphe_reprise = self._construire("reprise")   # sa réponse à une demande d'accord : les appels gardés
 
     # -- nœuds -------------------------------------------------------------------------------------
 
@@ -150,13 +219,21 @@ class Agent:
                 etiquette = f"[CIN_{n}]"
                 table[etiquette] = client
             remis.setdefault(etiquette, {"origine": acces.IDENTITE, "depuis": tour})["tour"] = tour
+        # R9 : écrire un message n'est pas répondre à une demande d'accord. Les appels gardés en pause sont
+        # abandonnés, et le modèle lit, à leur place, que le client n'a pas répondu. « J'autorise tout » tapé
+        # dans la conversation n'ouvre donc rien : l'accord ne passe que par `reprendre`.
+        abandonnees = list(etat.get("attentes") or [])
+        sans_reponse = [ToolMessage(content=acces.SANS_REPONSE, tool_call_id=a["appel"]["id"], name=a["appel"]["name"])
+                        for a in abandonnees]
         texte, retirees = acces.neutraliser(etat["texte"])
         masque = bouclier.masquer_cumule(texte, table, self.ner, filet=self.filet)
         acces.marquer(remis, masque, acces.ECRIT, tour)   # ce que la personne vient d'écrire lui est rendu (R5)
-        return {"messages": [HumanMessage(content=masque)], "table": table, "remis": remis, "tour": tour, "tours": 0,
+        return {"messages": sans_reponse + [HumanMessage(content=masque)], "table": table, "remis": remis, "tour": tour,
+                "tours": 0, "attentes": [], "decisions": {},
+                "evenements": [_evenement("annulation", a["demande"]) for a in abandonnees],
                 "trace": [{"etape": "bouclier_entree", "texte_client": etat["texte"], "texte_masque": masque,
                            "table": dict(table), "role": acces.role(client), "tour": tour,
-                           "etiquettes_retirees": retirees,
+                           "etiquettes_retirees": retirees, "demandes_abandonnees": len(abandonnees),
                            "outils_proposes": [o.name for o in acces.outils_proposes(self.outils, acces.role(client))]}]}
 
     def _verrouiller(self, messages, table):
@@ -210,6 +287,8 @@ class Agent:
             consigne = CONSIGNE + CONSIGNE_CLIENT.format(etiquette=etiquette)
         else:
             consigne = CONSIGNE + CONSIGNE_VISITEUR
+        if self.accords and client:
+            consigne += CONSIGNE_ACCORDS
         vue, expirees = self._vue_du_modele(historique, etat.get("remis") or {}, acces.role(client), etat.get("tour", 0))
         messages = [SystemMessage(content=consigne)] + vue
         try:
@@ -226,18 +305,75 @@ class Agent:
                       "texte": reponse.content if isinstance(reponse.content, str) else str(reponse.content)})
         return {"messages": corriges + [reponse], "table": table, "trace": trace}
 
+    def _passerelle(self, table, remis, client_cin, tour):
+        """La passerelle d'un tour. `table` et `remis` sont modifiés en place : ce sont ceux de l'état."""
+        return Passerelle(table, self.par_nom, self.ner, filet=self.filet, client_cin=client_cin,
+                          declarer=self.declarer, remis=remis, tour=tour, accords=self.accords)
+
     def passerelle(self, etat):
         table = etat["table"]  # modifiée en place par la passerelle
         remis = etat.get("remis") or {}   # modifié en place, comme la table
-        p = Passerelle(table, self.par_nom, self.ner, filet=self.filet, client_cin=etat.get("client_cin"),
-                       declarer=self.declarer, remis=remis, tour=etat.get("tour", 0))
+        p = self._passerelle(table, remis, etat.get("client_cin"), etat.get("tour", 0))
         dernier = etat["messages"][-1]
-        nouveaux, traces = [], []
+        nouveaux, traces, attentes, evenements = [], [], [], []
         for appel in dernier.tool_calls:
             t = p.executer(appel)
-            nouveaux.append(ToolMessage(content=t["resultat_masque"], tool_call_id=appel["id"], name=appel["name"]))
             traces.append(dict(t, etape="passerelle"))
-        return {"messages": nouveaux, "table": table, "remis": remis, "tours": etat.get("tours", 0) + 1, "trace": traces}
+            if t.get("attente"):   # R9 : l'appel n'est pas fait. Il est gardé ici, tel quel, jusqu'à la réponse.
+                attentes.append({"demande": t["demande"],
+                                 "appel": {"name": appel["name"], "args": appel.get("args") or {}, "id": appel["id"]}})
+                evenements.append(_evenement("demande", t["demande"], donnees=_sans_valeur(t["demande"]["donnees"])))
+                continue
+            nouveaux.append(ToolMessage(content=t["resultat_masque"], tool_call_id=appel["id"], name=appel["name"]))
+        return {"messages": nouveaux, "table": table, "remis": remis, "tours": etat.get("tours", 0) + 1,
+                "trace": traces, "attentes": attentes, "evenements": evenements}
+
+    def pause(self, etat):
+        """R9 : la conversation s'arrête ici, sans rappeler le modèle. La question est écrite par la banque."""
+        demandes = [a["demande"] for a in etat["attentes"]]
+        texte = message_de_pause(demandes)
+        return {"reponse": texte, "reponse_masquee": texte, "restitution": [],
+                "trace": [{"etape": "pause", "demandes": demandes, "texte": texte,
+                           "role": acces.role(etat.get("client_cin"))}]}
+
+    def reprise(self, etat):
+        """R9 : le client a répondu. Pour chaque appel gardé : oui, il part tel qu'il a été gardé, avec les seules
+        données acceptées ; non, il n'est pas fait et le modèle le lit. Une demande sans réponse vaut un non."""
+        table = etat["table"]
+        remis = etat.get("remis") or {}
+        p = self._passerelle(table, remis, etat.get("client_cin"), etat.get("tour", 0))
+        decisions = etat.get("decisions") or {}
+        nouveaux, traces, evenements, attestations = [], [], [], []
+        for a in etat.get("attentes") or []:
+            demande, appel = a["demande"], a["appel"]
+            reponse = decisions.get(demande["id"]) or {}
+            demandees = {d["cle"] for d in demande["donnees"]}
+            accepte, voulues = reponse.get("accord") is True, set()
+            if accepte:
+                voulues = demandees if reponse.get("donnees") is None else demandees & set(reponse["donnees"])
+            # Un oui sans une donnée que le contrat dit nécessaire : l'appel n'aurait pas de sens, il n'est pas fait.
+            manque = accepte and bool({d["cle"] for d in demande["donnees"] if d.get("requise")} - voulues)
+            if accepte and not manque:
+                t = p.executer(appel, accord=frozenset(voulues))
+                ouvertes = [d for d in t.get("r8") or [] if d.get("accord") is True]
+                evenements.append(_evenement("accord", demande, donnees=_sans_valeur(d for d in demande["donnees"] if d["cle"] in voulues),
+                                             refusees=len(demandees - voulues)))
+                if not t.get("refus"):
+                    if demande["confiance"] != acces.INTERNE:   # une vraie valeur a quitté la banque
+                        evenements += [_evenement("sortie", demande, parametre=d["parametre"], type=d["type"],
+                                                  finalite=d.get("finalite")) for d in ouvertes]
+                    if demande["effet"] == acces.ACTION:
+                        evenements.append(_evenement("action", demande))
+            else:
+                t = p.refuser_pour_le_client(appel, "une donnée nécessaire à cet appel n'a pas été acceptée par le client"
+                                             if manque else "refusé par le client")
+                evenements.append(_evenement("refus", demande))
+            nouveaux.append(ToolMessage(content=t["resultat_masque"], tool_call_id=appel["id"], name=appel["name"]))
+            traces.append(dict(t, etape="passerelle", demande=demande, reponse_client="oui" if accepte and not manque else "non"))
+            attestations.append(attestation(demande, t, accepte, manque))
+        return {"messages": nouveaux, "table": table, "remis": remis, "tours": etat.get("tours", 0) + 1,
+                "trace": traces, "attentes": [], "decisions": {}, "evenements": evenements,
+                "attestation": attestations}
 
     def bouclier_sortie(self, etat):
         dernier = etat["messages"][-1]
@@ -260,38 +396,110 @@ class Agent:
             return "passerelle"
         return "bouclier_sortie"
 
-    def _construire(self):
+    def _apres_passerelle(self, etat):
+        return "pause" if etat.get("attentes") else "modele"
+
+    def _construire(self, entree):
+        """Deux graphes. `bouclier_entree` : un message du client, puis la boucle modèle / passerelle.
+        `reprise` : les appels gardés en pause, et rien d'autre. Le modèle n'est pas dans ce second graphe : après
+        la réponse du client, c'est la banque qui écrit la confirmation (voir `reprendre`)."""
         g = StateGraph(Etat)
-        g.add_node("bouclier_entree", self.bouclier_entree)
+        g.set_entry_point(entree)
+        if entree == "reprise":
+            g.add_node("reprise", self.reprise)
+            g.add_edge("reprise", END)
+            return g.compile()
+        g.add_node(entree, getattr(self, entree))
+        g.add_edge(entree, "modele")
         g.add_node("modele", self.modele)
         g.add_node("passerelle", self.passerelle)
+        g.add_node("pause", self.pause)
         g.add_node("bouclier_sortie", self.bouclier_sortie)
-        g.set_entry_point("bouclier_entree")
-        g.add_edge("bouclier_entree", "modele")
         g.add_conditional_edges("modele", self._suite, {"passerelle": "passerelle", "bouclier_sortie": "bouclier_sortie"})
-        g.add_edge("passerelle", "modele")
+        g.add_conditional_edges("passerelle", self._apres_passerelle, {"pause": "pause", "modele": "modele"})
+        g.add_edge("pause", END)
         g.add_edge("bouclier_sortie", END)
         return g.compile()
 
     # -- API ---------------------------------------------------------------------------------------
 
-    def repondre(self, texte, etat=None, client_cin=None):
-        """etat = la valeur "etat" renvoyée par l'appel précédent, pour continuer la conversation.
-        client_cin = CIN du client authentifié par la banque (jamais lu dans le message du client)."""
+    def _entree(self, etat, client_cin):
         etat = etat or {}
-        entree = {"texte": texte, "messages": list(etat.get("messages") or []), "table": dict(etat.get("table") or {}),
-                  "remis": dict(etat.get("remis") or {}), "tour": int(etat.get("tour") or 0), "trace": []}
+        entree = {"messages": list(etat.get("messages") or []), "table": dict(etat.get("table") or {}),
+                  "remis": dict(etat.get("remis") or {}), "tour": int(etat.get("tour") or 0), "trace": [],
+                  "attentes": list(etat.get("attentes") or []),
+                  "evenements": []}
         if client_cin:
             entree["client_cin"] = "".join(c for c in client_cin if c.isalnum()).upper()
-        sortie = self.graphe.invoke(entree)
+        return entree
+
+    def _resultat(self, sortie, entree, texte_masque):
         role = acces.role(entree.get("client_cin"))
+        attentes = sortie.get("attentes") or []
         return {"reponse": sortie["reponse"], "reponse_masquee": sortie["reponse_masquee"],
-                "texte_masque": sortie["trace"][0]["texte_masque"], "table": sortie["table"],
+                "texte_masque": texte_masque, "table": sortie["table"],
                 "role": role, "tour": sortie["tour"], "restitution": sortie.get("restitution") or [],
                 "table_detail": acces.detail_table(sortie["table"], sortie["remis"], role, sortie["tour"]),
                 "trace": sortie["trace"], "modele": decrire_llm(self.llm),
+                "en_attente": bool(attentes), "demandes": self._demandes_pour_le_client(attentes, sortie, entree),
+                "evenements": sortie.get("evenements") or [],
+                # R9 : ce que la banque atteste elle-même après une réponse du client (voir `attestation`)
+                "attestation": " ".join(sortie.get("attestation") or []),
                 "etat": {"messages": sortie["messages"], "table": sortie["table"], "remis": sortie["remis"],
-                         "tour": sortie["tour"]}}
+                         "tour": sortie["tour"], "attentes": attentes}}
+
+    def _demandes_pour_le_client(self, attentes, sortie, entree):
+        """Les demandes d'accord, telles que le client les lit : avec la vraie valeur de chaque donnée demandée.
+        Ce sont des valeurs qu'il peut lire lui-même (la passerelle ne propose que celles-là). Elles ne vont ni dans
+        la trace publique, ni dans le registre."""
+        if not attentes:
+            return []
+        p = self._passerelle(sortie["table"], sortie["remis"], entree.get("client_cin"), sortie["tour"])
+        demandes = []
+        for a in attentes:
+            d = dict(a["demande"])
+            d["donnees"] = [dict(x, valeur=sortie["table"].get(x["etiquette"], ""),
+                                 libelle=acces.LIBELLES_TYPES.get(x["type"], x["type"])) for x in d["donnees"]]
+            d["fermees"] = [dict(x, libelle=acces.LIBELLES_TYPES.get(x["type"], x["type"])) for x in d["fermees"]]
+            d["apercu"] = p.apercu(a["appel"])
+            demandes.append(d)
+        return demandes
+
+    def repondre(self, texte, etat=None, client_cin=None):
+        """etat = la valeur "etat" renvoyée par l'appel précédent, pour continuer la conversation.
+        client_cin = CIN du client authentifié par la banque (jamais lu dans le message du client).
+        Si le résultat porte "en_attente", la réponse est une demande d'accord : voir `reprendre`."""
+        entree = dict(self._entree(etat, client_cin), texte=texte)
+        sortie = self.graphe.invoke(entree)
+        return self._resultat(sortie, entree, sortie["trace"][0]["texte_masque"])
+
+    def reprendre(self, etat, decisions, client_cin=None):
+        """Le client a répondu aux demandes d'accord. `decisions` = {id de la demande: {"accord": True | False,
+        "donnees": [clés acceptées] ou None pour toutes}}. Une demande absente de `decisions` vaut un refus.
+        Les appels exécutés sont ceux qui ont été gardés au moment de la pause : rien ici ne permet de les changer.
+        Ils ne sont exécutés qu'une fois : l'état renvoyé n'a plus de demande en attente.
+        Le modèle externe n'est appelé nulle part ici : ni pour décider, ni pour annoncer le résultat."""
+        entree = self._entree(etat, client_cin)
+        if not entree["attentes"]:
+            raise ValueError("aucune demande d'accord en attente")
+        entree["decisions"] = {str(k): dict(v) for k, v in (decisions or {}).items() if isinstance(v, dict)}
+        entree["tours"] = 0
+        apres = self.graphe_reprise.invoke(entree)   # les appels acceptés partent ici, une fois
+        # La confirmation n'est pas écrite par le modèle : il n'est pas rappelé. Essai réel du 26 décembre 2026,
+        # gpt-oss-120b, le client accepte l'adresse et refuse le téléphone. Sur 5 essais où le modèle rédigeait la
+        # confirmation, avec une note qui lui disait ce qui n'était pas parti : 1 fois il annonce encore le
+        # téléphone au livreur (il n'était pas parti), 1 fois il dit que la livraison n'a pas pu se faire (elle
+        # était faite). Une consigne ne suffit pas. La banque rend donc
+        # elle-même le résultat des appels faits, par le bouclier de sortie, et son attestation dit ce qui est
+        # parti. Le modèle lira le résultat dans l'historique, au prochain message du client.
+        faits = [t for t in apres["trace"] if t["etape"] == "passerelle" and t.get("reponse_client") == "oui" and not t.get("refus")]
+        texte = " ".join(t.get("resultat_sans_note", t["resultat_masque"]) for t in faits) or CONFIRMATION_VIDE
+        messages = list(apres["messages"]) + [AIMessage(content=texte)]
+        fin = self.bouclier_sortie(dict(apres, messages=messages))
+        sortie = dict(apres, messages=messages, reponse=fin["reponse"], reponse_masquee=fin["reponse_masquee"],
+                      restitution=fin["restitution"],
+                      trace=list(apres["trace"]) + [{"etape": "confirmation", "texte": fin["reponse_masquee"]}] + fin["trace"])
+        return self._resultat(sortie, entree, "")
 
     def fuites_vers_modele(self, resultat, valeurs_connues=None):
         """Vérité terrain de la démo : aucune vraie valeur ne doit apparaître dans ce que le modèle a vu

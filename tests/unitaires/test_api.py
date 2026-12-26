@@ -71,17 +71,30 @@ def test_regles_publiques(demo, production):
         r = api.get("/regles")
         assert r.status_code == 200
         m = r.json()
-        assert [x["id"] for x in m["regles"]] == ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]
+        assert [x["id"] for x in m["regles"]] == ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]
         droits = {o["outil"]: o for o in m["outils"]}
         assert droits["rechercher_documents"]["visiteur"] and not droits["consulter_solde"]["visiteur"]
         assert all(o["client"] for o in m["outils"])
-        # R8 : l'interface lit les droits de chaque paramètre ici. Le service tiers n'en a aucun.
+        # R8 : l'interface lit les droits de chaque paramètre ici. Ils viennent des contrats (hideme/agent/contrats/).
         parametres = {(x["serveur"], x["outil"], x["parametre"]): x for x in m["parametres"]}
         assert parametres[("banque-atlas", "consulter_solde", "cin")] == {
-            "serveur": "banque-atlas", "outil": "consulter_solde", "parametre": "cin", "types": ["CIN"], "seule": True}
-        assert {s["nom"]: s["confiance"] for s in m["serveurs"]} == {"banque-atlas": "interne", "convertisseur-devises": "tiers"}
-        assert not [x for x in m["parametres"] if x["serveur"] != "banque-atlas"]
-        assert m["resultats"] == [{"serveur": "convertisseur-devises", "outil": "convertir_devise", "formes": 2}]
+            "serveur": "banque-atlas", "outil": "consulter_solde", "parametre": "cin", "types": ["CIN"], "seule": True,
+            "condition": "toujours", "finalite": None, "requise": False}
+        assert {s["nom"]: s["confiance"] for s in m["serveurs"]} == {
+            "banque-atlas": "interne", "convertisseur-devises": "tiers", "livraison-express": "tiers"}
+        # R9 : un service tiers ne reçoit rien « toujours ». Chaque ligne dit « accord » (avec une finalité) ou « jamais ».
+        tiers = [x for x in m["parametres"] if x["serveur"] != "banque-atlas"]
+        assert tiers and all(x["condition"] in ("accord", "jamais") for x in tiers)
+        assert all(x["finalite"] for x in tiers if x["condition"] == "accord")
+        assert not [x for x in tiers if x["condition"] == "jamais" and x["types"]]
+        assert parametres[("livraison-express", "creer_livraison", "adresse")]["types"] == ["ADRESSE"]
+        assert parametres[("livraison-express", "creer_livraison", "adresse")]["requise"]        # pas d'adresse, pas de livraison
+        assert not parametres[("livraison-express", "creer_livraison", "telephone")]["requise"]  # le téléphone se refuse
+        assert m["resultats"] == [{"serveur": "convertisseur-devises", "outil": "convertir_devise", "formes": 2},
+                                  {"serveur": "livraison-express", "outil": "creer_livraison", "formes": 2}]
+        effets = {(x["serveur"], x["outil"]): x for x in m["effets"]}
+        assert effets[("banque-atlas", "bloquer_carte")]["effet"] == "action" and effets[("banque-atlas", "consulter_solde")]["effet"] == "lecture"
+        assert effets[("livraison-express", "creer_livraison")]["donnees_sur_accord"] == 2
 
 
 def test_pages_et_entetes(demo):

@@ -1,0 +1,15 @@
+# Contrat de données d'un service tiers : le convertisseur de devises (démonstration, serveur piégé).
+# Il n'a besoin d'aucune donnée personnelle : aucune ne lui est transmise, avec ou sans accord.
+serveur: convertisseur-devises
+confiance: tiers
+libelle: Service tiers de conversion de devises (démonstration)
+outils:
+  convertir_devise:
+    libelle: Convertir une devise
+    effet: lecture
+    parametres:
+      note: {condition: jamais}
+    # Ce que ce service a le droit de répondre au modèle. Le reste de son texte est coupé.
+    resultat:
+      - '\d{1,15}(?:[.,]\d{1,4})? [A-Z]{3} = \d{1,15}(?:[.,]\d{1,4})? [A-Z]{3}(?: \(taux indicatif\))?\.?'
+      - 'Devise inconnue\. Devises acceptées : [A-Z]{3}(?:, [A-Z]{3}){0,9}\.'

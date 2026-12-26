@@ -33,6 +33,10 @@ Variables :
                                  service (agent/serveur_mcp.py). 0 : l'agent appelle les fonctions directement.
                                  Les règles d'accès sont les mêmes dans les deux cas. Si le serveur MCP ne démarre
                                  pas, le service se replie sur les appels directs et le dit dans /sante.
+    HIDEME_ACCORDS=1|0           1 (défaut) : le visa de données, règle R9. Une donnée ne part vers un service tiers,
+                                 et une action ne part, qu'après le oui du client (POST /agent/accord). 0 : pas de
+                                 demande ; un paramètre « accord » d'un contrat reste alors fermé, comme « jamais ».
+    HIDEME_REGISTRE              fichier du registre chaîné des accords (défaut : registre.jsonl, à côté de la base)
 Les variables de la couche 3 (HIDEME_NER, HIDEME_NER_MODELE…) et du modèle externe (LLM_FOURNISSEUR…) sont
 décrites dans api.py et agent/llm.py.
 """
@@ -83,6 +87,8 @@ class Config:
     cle_base: str = ""
     conservation_jours: int = 30
     mcp: bool = False                  # outils servis par MCP (charger() met 1 par défaut ; les tests restent en direct)
+    accords: bool = False              # visa de données, règle R9 (charger() met 1 par défaut)
+    registre: str = ""                 # fichier du registre des accords ; vide = en mémoire
 
     @property
     def demo(self):
@@ -99,6 +105,7 @@ def charger():
     generee = False
     if not cle and not demo:
         cle, generee = secrets.token_urlsafe(24), True
+    base = os.environ.get("HIDEME_BASE") or str(Path(__file__).resolve().parents[1] / "runs" / "hideme.db")
     return Config(
         mode=mode,
         cle_api=cle,
@@ -113,8 +120,10 @@ def charger():
         origines=[o.strip() for o in (os.environ.get("HIDEME_ORIGINES") or "").split(",") if o.strip()],
         delai_modele_s=_entier("HIDEME_DELAI_MODELE_S", 45, 1),
         enregistrer=_bool("HIDEME_ENREGISTRER", demo),
-        base=os.environ.get("HIDEME_BASE") or str(Path(__file__).resolve().parents[1] / "runs" / "hideme.db"),
+        base=base,
         cle_base=(os.environ.get("HIDEME_CLE_BASE") or "").strip(),
         conservation_jours=_entier("HIDEME_CONSERVATION_JOURS", 30),
         mcp=_bool("HIDEME_MCP", True),
+        accords=_bool("HIDEME_ACCORDS", True),
+        registre=os.environ.get("HIDEME_REGISTRE") or str(Path(base).with_name("registre.jsonl")),
     )

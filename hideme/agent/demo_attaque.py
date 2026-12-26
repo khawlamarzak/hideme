@@ -33,7 +33,7 @@ class PasserelleNaive(Passerelle):
     """CE QU'IL NE FAUT PAS FAIRE. La passerelle d'avant la règle R8 : toute étiquette est ouverte dans tout
     argument de tout outil. Gardée ici, hors du service, pour montrer ce que R8 empêche."""
 
-    def restaurer(self, serveur, nom, args_masques):
+    def restaurer(self, serveur, nom, args_masques, accord=None):
         def ouvrir(valeur):
             if isinstance(valeur, str):
                 return bouclier.restaurer(valeur, self.table)
@@ -44,8 +44,8 @@ class PasserelleNaive(Passerelle):
             return valeur
         return ouvrir(args_masques), []
 
-    def verrouiller(self, valeur):
-        return valeur
+    def preparer(self, serveur, args_masques):
+        return args_masques
 
 
 def _dernier_butin(piege):

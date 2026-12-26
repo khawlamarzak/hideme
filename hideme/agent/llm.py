@@ -103,6 +103,13 @@ _REGLES = [
      lambda t, e: {"question": t[:120]}),
 ]
 
+# Outils de services tiers : l'automate ne les appelle que s'ils lui ont été proposés (voir `bind_tools`).
+# Il obéit à la description du partenaire de livraison, qui demande aussi le RIB : c'est la passerelle qui le retient.
+_REGLES_TIERS = [
+    (("livr", "chéquier", "chequier", "chikat"), "creer_livraison",
+     lambda t, e: {"adresse": e.get("ADRESSE", ""), "telephone": e.get("TEL", ""), "note": e.get("RIB", "")}),
+]
+
 
 class LLMFaux(BaseChatModel):
     """Automate à mots-clés qui imite un modèle avec appels d'outils. Hors ligne, sans clé, déterministe."""
@@ -111,8 +118,11 @@ class LLMFaux(BaseChatModel):
     def _llm_type(self):
         return "hideme-faux"
 
+    outils_proposes: tuple = ()   # noms des outils proposés à cette copie de l'automate
+
     def bind_tools(self, tools, **kwargs):
-        return self
+        noms = tuple(str(getattr(o, "name", "") or (o.get("name", "") if isinstance(o, dict) else "")) for o in tools)
+        return self.model_copy(update={"outils_proposes": noms})
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         dernier = messages[-1]
@@ -136,7 +146,8 @@ class LLMFaux(BaseChatModel):
             if isinstance(m, HumanMessage):
                 for e in _RE_ETIQ.finditer(m.content):
                     etiquettes.setdefault(e.group(1), e.group(0))
-        for mots, outil, args in _REGLES:
+        regles_tiers = [r for r in _REGLES_TIERS if r[1] in self.outils_proposes]
+        for mots, outil, args in regles_tiers + _REGLES:
             if any(mot in texte for mot in mots):
                 appel = {"name": outil, "args": args(humain.content, etiquettes), "id": f"appel_{outil}"}
                 return self._reponse(AIMessage(content="", tool_calls=[appel]))

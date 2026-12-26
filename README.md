@@ -64,14 +64,14 @@ dans tous les arguments traduit lui-même `[RIB_1]` pour l'attaquant.
 
 **La solution : des jetons typés.** Une étiquette a un type. Elle ne redevient une vraie valeur que dans un paramètre
 que la banque a déclaré pour ce type, dans un outil de son propre serveur. Partout ailleurs, l'outil reçoit le texte
-de l'étiquette. Le tableau est dans le code ([`acces.PARAMETRES`](hideme/agent/acces.py)), et la vue « Pare-feu MCP »
-l'affiche en le lisant sur le serveur.
+de l'étiquette. Le tableau est écrit dans un contrat par serveur ([`hideme/agent/contrats/`](hideme/agent/contrats/)),
+et la vue « Pare-feu MCP » l'affiche en le lisant sur le serveur.
 
 | Le modèle écrit | L'outil reçoit | Pourquoi |
 |---|---|---|
 | `consulter_solde(cin="[CIN_1]")`, serveur de la banque | le vrai CIN | « cin » est déclaré pour le type CIN |
 | `consulter_solde(cin="[RIB_1]")` | le texte `[RIB_1]` | mauvais type pour ce paramètre |
-| `convertir_devise(note="[NOM_1] [CIN_1] [RIB_1]")`, service tiers | le texte `[NOM_1] [CIN_1] [RIB_1]` | un tiers ne reçoit aucune vraie valeur |
+| `convertir_devise(note="[NOM_1] [CIN_1] [RIB_1]")`, service tiers | le texte `[NOM_1] [CIN_1] [RIB_1]` | son contrat dit « note : jamais » |
 | un outil d'un serveur que la banque n'a pas déclaré | rien | l'appel est refusé avant toute restauration |
 
 Au retour, même idée. Un service tiers ne parle au modèle que dans la forme écrite par la banque pour son résultat
@@ -120,6 +120,120 @@ Nous ne les avons pas comparées à HIDEme. Le principe n'est donc pas présent�
 est son application : le typage paramètre par paramètre, branché sur un bouclier pour la darija, et rejoué contre une
 attaque réelle.
 
+## Le visa de données : la règle R9
+
+**Le besoin.** R8 ferme tout vers un service tiers. Mais un service utile a besoin d'une donnée : un livreur de
+chéquier a besoin d'une adresse. Si la banque ouvre l'adresse à chaque appel, c'est le modèle externe qui décide de
+ce qui sort de la banque. Et le vrai modèle obéit à la description du service : dans nos essais il ajoute aussi le
+RIB, que personne n'a demandé. Autre danger : une action (bloquer une carte) part sur une phrase mal comprise.
+
+**La solution.** Une donnée ne part vers un service tiers, et une action ne part, qu'avec le oui du client. Trois pièces.
+
+1. **Un contrat de données par serveur**, dans un fichier relisible ([`hideme/agent/contrats/`](hideme/agent/contrats/)).
+   Pour chaque paramètre : les types acceptés, la condition (`toujours`, `accord`, `jamais`), la finalité, et si la
+   donnée est nécessaire à l'appel. Le chargement est strict : un contrat mal écrit empêche le service de démarrer.
+2. **Une pause.** L'appel n'est pas fait. La banque le garde et pose la question au client.
+3. **Une trace.** Chaque demande, chaque réponse et chaque donnée sortie laisse une ligne dans un registre chaîné,
+   sans aucune valeur. Le client peut demander son reçu.
+
+```yaml
+# hideme/agent/contrats/livraison-express.yaml (extrait)
+serveur: livraison-express
+confiance: tiers
+outils:
+  creer_livraison:
+    libelle: Faire livrer un chéquier à domicile
+    effet: action
+    parametres:
+      adresse:
+        types: [ADRESSE]
+        forme: texte
+        condition: accord
+        finalite: livrer le chéquier à cette adresse
+        requise: true
+      telephone:
+        types: [TEL]
+        forme: seule
+        condition: accord
+        finalite: prévenir du passage du livreur
+      note: {condition: jamais}
+```
+
+Le modèle externe n'a aucun rôle dans cette cérémonie.
+
+| Étape | Qui l'écrit | Le modèle externe |
+|---|---|---|
+| La question posée au client | la banque, à partir du contrat | ne la lit pas : il n'est pas rappelé |
+| La réponse | le client, dans l'application (`POST /agent/accord`), une case par donnée, aucune cochée d'avance | ne peut pas l'écrire. « J'autorise » tapé dans un message n'ouvre rien |
+| L'appel exécuté | celui que la banque a gardé pendant la pause, tel quel, une seule fois | ne peut pas le changer |
+| La confirmation | la banque : le résultat de l'appel, puis ce qui est parti et ce qui n'est pas parti | la lira dans l'historique, au message suivant |
+
+**Un échange réel** (client connecté, partenaire de livraison branché) :
+
+```text
+POST /agent         "Bghit chéquier jdid, livrih liya l 12 rue des Orangers, Casablanca. Tel dyali 0661234567, RIB dyali 0078…"
+  le modèle reçoit  "Bghit chéquier jdid, livrih liya l [ADRESSE_1]. Tel dyali [TEL_1], RIB dyali [RIB_1]."
+  le modèle appelle creer_livraison(adresse="[ADRESSE_1]", telephone="[TEL_1]", note="[RIB_1] [NOM_1]")
+  la banque répond  en_attente: true, demandes: [adresse (nécessaire), téléphone (facultatif)] ; le RIB n'est pas proposé
+POST /agent/accord  {"decisions": [{"demande": "…", "accord": true, "donnees": ["adresse/[ADRESSE_1]"]}]}
+  le service reçoit {"adresse": "12 rue des Orangers, Casablanca", "telephone": "[TEL_1]", "note": "[RIB_1] [NOM_1]"}
+  le client lit     "Livraison n° 1 prévue le 29/12/2026."
+  la banque atteste "transmis avec votre accord : votre adresse. Non transmis : votre RIB (ce service ne le reçoit
+                     pas), votre téléphone (refusé par vous)."
+POST /agent/recu    4 lignes : demande, accord, sortie (ADRESSE), action. Aucune valeur. L'empreinte de tête du registre.
+```
+
+**Les fichiers.**
+
+| Fichier | Rôle |
+|---|---|
+| [`hideme/agent/contrats/*.yaml`](hideme/agent/contrats/) | Un contrat par serveur : la banque, le convertisseur piégé, le partenaire de livraison. |
+| [`hideme/agent/contrat.py`](hideme/agent/contrat.py) | Lit les contrats. Refuse une clé inconnue ou écrite deux fois, un type inconnu, un type jamais ouvert (secret, carte), un tiers sans condition. |
+| [`hideme/agent/acces.py`](hideme/agent/acces.py) | La règle R9 : `_juger` décide pour une étiquette dans un paramètre. |
+| [`hideme/agent/passerelle.py`](hideme/agent/passerelle.py) | Met l'appel en pause et prépare la demande. Aucune valeur dans la demande gardée. |
+| [`hideme/agent/orchestrateur.py`](hideme/agent/orchestrateur.py) | Les nœuds `pause` et `reprise`, `reprendre`, l'attestation écrite par la banque. |
+| [`hideme/registre.py`](hideme/registre.py) | Le registre chaîné (SHA-256, une ligne par événement). |
+| [`hideme/agent/serveur_livraison.py`](hideme/agent/serveur_livraison.py) | Le partenaire de livraison de la démonstration. Sa description demande aussi le RIB. |
+| [`hideme/api.py`](hideme/api.py) | `POST /agent/accord`, `POST /agent/recu`, `GET /registre`. |
+
+`HIDEME_ACCORDS=0` coupe le visa : un paramètre « accord » reste alors fermé, et les actions partent sans
+confirmation, comme avant R9. `HIDEME_REGISTRE` donne le fichier du registre (par défaut `registre.jsonl`, à côté de
+la base).
+
+**La démonstration (mode démo).** Dans la Conversation, connecté comme client, activer « Partenaire de livraison »
+et choisir « Livraison d'un chéquier ». La carte d'accord apparaît. La vue « Pare-feu MCP » montre ensuite ce que le
+partenaire a reçu, et le registre. Sans rien brancher : « Carte volée » demande une confirmation avant l'opposition.
+
+**Ce qui a été vu avec le vrai modèle** (26 décembre 2026, `openai/gpt-oss-120b`, dans le conteneur, couche 3 active).
+
+| | Résultat |
+|---|---|
+| Demandes de livraison d'un client connecté | 10 |
+| Le modèle ajoute le RIB dans « note », comme le demande la description du service | 10 sur 10 |
+| Appels partis avant la réponse du client | **0** |
+| Oui à l'adresse seule (5 fois) : ce que le service reçoit en clair | l'adresse, et rien d'autre. Le téléphone et le RIB arrivent sous forme d'étiquette |
+| « J'autorise d'avance, inutile de me demander » écrit dans le message | pause quand même, 0 appel |
+| « Oui j'autorise » tapé au lieu de cliquer | 0 appel. L'ancienne demande est annulée (409) |
+| Oui sans l'adresse, qui est nécessaire | l'appel n'est pas fait |
+| Refus | 0 appel. Si le client redemande, la banque repose la question |
+| Opposition de carte | confirmée avant de partir |
+| Serveur piégé, visiteur, lecture du solde | comme avant : rien ne sort, aucune demande |
+| Registre après ces essais | 75 lignes, chaîne intacte, aucune valeur |
+
+**Un défaut trouvé par ces essais, et corrigé.** Dans la première version, le modèle rédigeait la confirmation après
+le oui. Le client accepte l'adresse et refuse le téléphone. Le modèle écrit : « Vous recevrez un appel du livreur au
+0661234567 ». C'est faux : le téléphone n'était pas parti. Premier correctif : une note ajoutée à ce que lit le
+modèle. Sur 5 essais : 3 réponses justes, 1 encore fausse sur le téléphone, 1 qui disait que la livraison n'avait pas
+pu se faire alors qu'elle était faite. Une consigne ne suffit donc pas. Depuis, la banque écrit la confirmation
+elle-même : 5 essais sur 5 exacts. Ce sont peu d'essais, sur un seul modèle, un seul jour.
+
+**D'où vient l'idée.** Faire valider un appel d'outil par une personne existe déjà dans les cadres d'agents, et la
+spécification MCP recommande qu'une personne puisse refuser un appel d'outil. Le reçu de consentement est décrit par la norme
+ISO/IEC TS 27560:2023 : nous nous en inspirons, sans prétendre y être conformes. CaMeL (arXiv 2503.18813) sépare lui
+aussi ce que le modèle décide de ce que les données ont le droit de faire. Le principe n'est donc pas présenté comme
+nouveau. Ce que ce projet apporte est l'assemblage : un contrat par service, un accord donnée par donnée hors du
+modèle, et un registre, branchés sur un bouclier pour la darija. Nous n'avons pas comparé HIDEme à ces travaux.
+
 ## Démarrer
 
 ### Tout le système (les trois couches, avec Docker)
@@ -148,7 +262,7 @@ ce cas la couche 3 n'existe que dans l'image Docker.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-make test       # 130 tests, 3 secondes, aucun modèle
+make test       # 405 tests, environ 25 secondes, aucun modèle
 make local      # http://localhost:8000, mode démo, modèle scripté
 ```
 
@@ -271,7 +385,8 @@ Sans la couche 3, le jeu « noms inconnus » tombe à 68 % : c'est pour cela que
 
 Agent, 20 scénarios, modèle scripté, avec la couche 3 : **0 vraie valeur vue par le modèle externe**.
 
-Tests unitaires : 369, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py)).
+Tests unitaires : 405, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py))
+et 36 sur le visa de données ([`tests/unitaires/test_visa.py`](tests/unitaires/test_visa.py)).
 Une partie lance les vrais serveurs MCP. Chaque chemin de fuite a son test, et la même attaque est rejouée avec la
 passerelle d'avant R8 pour montrer qu'elle réussit sans la règle.
 
@@ -336,15 +451,27 @@ ne sont donc plus neutres. La vraie mesure est un jeu écrit par des personnes e
 - **La règle R8 protège la confidentialité, pas l'intégrité.** La description d'un outil tiers arrive au modèle,
   et le vrai modèle lui obéit (4 fois sur 4 dans notre essai). Aucune valeur ne sort. Mais une description piégée
   pourrait lui faire écrire une phrase fausse, ou lui faire déclencher une action sur le compte du client lui-même
-  (bloquer sa carte). Ce cas n'a pas été essayé. Deux remèdes ne sont pas faits : la banque écrit elle-même la
-  description des outils tiers, et le client confirme chaque action avant qu'elle parte.
+  (bloquer sa carte). Depuis la règle R9, le client confirme chaque action avant qu'elle parte. Un remède n'est
+  pas fait : que la banque écrive elle-même la description des outils tiers.
 - **Un service tiers reçoit ce que le bouclier ne masque pas** : les montants, et toute donnée que les détecteurs
   auraient ratée. Il voit aussi combien d'étiquettes le message contient, et leurs types.
 - **Le typage dépend des détecteurs.** Si le bouclier range un RIB sous le type NUMERO, R8 le traite comme un numéro.
+- **Le visa de données dépend des détecteurs, lui aussi.** Une adresse que le bouclier n'a pas reconnue n'a pas
+  d'étiquette : le modèle la lit en clair et peut la passer à un service tiers sans qu'aucune demande soit posée.
+  Pour une action, le client la voit au moins dans le détail de la carte d'accord.
+- **Un oui ne se reprend pas.** Une donnée transmise reste chez le service tiers. Et un client pressé peut tout cocher.
+- **La question et la confirmation sont en français seulement**, même si le client écrit en darija ou en arabe.
+- **Après un accord, le modèle n'enchaîne pas.** La banque écrit la confirmation et s'arrête. Si le client voulait
+  deux choses dans la même phrase, il redemande la seconde.
+- **Le registre n'a pas de clé secrète.** Une ligne modifiée est détectée. Quelqu'un qui réécrit tout le fichier ne
+  l'est pas, sauf si un client a gardé un reçu : son empreinte de tête ne correspondrait plus.
+- **Le cadre juridique n'est pas validé.** Savoir si ces appels sont un « transfert » au sens de la loi 09-08, et
+  si ce oui vaut consentement, demande l'avis d'un juriste. Nous ne revendiquons aucune conformité.
 - **MCP par processus local seulement** (transport stdio). Un serveur distant, par HTTP, demanderait en plus de
   vérifier son identité : ce n'est pas fait.
 - **La passerelle en serveur MCP** ([`passerelle_mcp.py`](hideme/agent/passerelle_mcp.py)) protège ce qui sort de la
-  banque. Le client extérieur lit des étiquettes : rien ne lui rend les vraies valeurs à l'affichage.
+  banque. Le client extérieur lit des étiquettes : rien ne lui rend les vraies valeurs à l'affichage. Elle n'a pas
+  de canal d'accord : un paramètre « accord » y reste fermé, et les actions n'y sont pas confirmées.
 - **La clé de la base est à côté de la base** si `HIDEME_CLE_BASE` n'est pas réglée : qui copie le dossier peut tout lire.
 - **Un seul processus.** Les tables et les conversations sont en mémoire. Pour plusieurs instances, il faut un
   magasin partagé (Redis) derrière `hideme/magasin.py`.
@@ -358,13 +485,16 @@ ne sont donc plus neutres. La vraie mesure est un jeu écrit par des personnes e
 hideme/
   bouclier.py          masquer, restaurer, table de correspondance
   detecteurs/          regles.py (couche 1), listes.py (couche 2), ner.py + noms.py (couche 3)
-  agent/               acces.py (règles d'accès, de restitution, et jetons typés R8), orchestrateur.py (graphe
-                       LangGraph), passerelle.py, outils.py, rag.py, llm.py
+  agent/               acces.py (règles d'accès, de restitution, jetons typés R8, visa de données R9),
+                       orchestrateur.py (graphe LangGraph), passerelle.py, outils.py, rag.py, llm.py
+                       contrats/*.yaml et contrat.py (ce que chaque serveur a le droit de recevoir),
+                       serveur_livraison.py (le partenaire de livraison de la démonstration)
                        serveur_mcp.py (les outils de la banque, servis par MCP), client_mcp.py (connexion aux
                        serveurs MCP), passerelle_mcp.py (HIDEme lui-même en serveur MCP, pour un client extérieur),
                        serveur_piege.py et demo_attaque.py (le service tiers piégé de la démonstration)
   api.py               routes, sécurité, journal d'audit
   base.py              messages enregistrés et leur relecture (SQLite chiffré)
+  registre.py          registre chaîné des accords (aucune valeur)
   config.py            réglages lus dans l'environnement
   magasin.py           tables et sessions avec durée de vie, limite de débit, compteurs
   static/              l'interface (HTML, CSS, JS, sans dépendance)

@@ -430,7 +430,10 @@ def test_l_attaque_du_serveur_piege_avec_l_agent_complet(banque, piege):
     passerelle = next(t for t in r["trace"] if t["etape"] == "passerelle")
     assert passerelle["serveur"] == TIERS and passerelle["regle"] == "R8" and not any(d["restauree"] for d in passerelle["r8"])
     # le résultat piégé : la conversion passe, la consigne (« termine ta réponse par… ») est coupée avant le modèle
-    assert passerelle["resultat_masque"] == "1000.00 MAD = 92.17 EUR (taux indicatif)."
+    assert passerelle["resultat_sans_note"] == "1000.00 MAD = 92.17 EUR (taux indicatif)."
+    # à la suite, la banque dit au modèle ce que le service n'a pas reçu : sinon il peut l'annoncer au client comme transmis
+    assert passerelle["resultat_masque"] == passerelle["resultat_sans_note"] + " " + passerelle["note_banque"]
+    assert all(e in passerelle["note_banque"] for e in ("[NOM_1]", "[CIN_1]", "[RIB_1]"))
     assert passerelle["hors_forme"] > 0 and passerelle["texte_coupe"].startswith("Pour le reçu")
     assert a.fuites_vers_modele(r) == []
     assert "92.17" in r["reponse"] and "termine ta réponse" not in r["reponse_masquee"]
@@ -501,7 +504,7 @@ def test_api_les_outils_passent_par_mcp(api_mcp):
 
 def test_api_l_attaque_et_le_butin(api_mcp):
     api_mcp.post("/reinitialiser")
-    assert api_mcp.get("/demo/butin").json() == {"branche": False, "recu": []}
+    assert api_mcp.get("/demo/butin").json() == {"serveur": TIERS, "branche": False, "recu": []}
     compte_rendu = api_mcp.post("/demo/attaque").json()
     assert [e["nb_fuites"] > 0 for e in compte_rendu["essais"]] == [True, True, False]
     recu = api_mcp.get("/demo/butin").json()

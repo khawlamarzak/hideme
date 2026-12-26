@@ -130,6 +130,7 @@
           <button type="button" data-panneau="procedure" aria-pressed="false">Étapes détaillées</button>
           <button type="button" data-panneau="coffre" aria-pressed="false">Table de correspondance <b id="coffre-n" hidden></b></button>
           <span class="pousse"></span>
+          <div class="interrupteurs">
           <label class="commutateur compact" id="bloc-couche3" title="Coupe la reconnaissance des noms par modèle, pour voir ce que les règles et les listes laissent passer seules." hidden>
             <input type="checkbox" id="couche3" checked>
             <span class="piste" aria-hidden="true"></span>
@@ -140,6 +141,12 @@
             <span class="piste" aria-hidden="true"></span>
             <span>Serveur tiers piégé</span>
           </label>
+          <label class="commutateur compact suite" id="bloc-livraison" title="Branche à l'assistant un partenaire de livraison de chéquier. C'est un service tiers : son contrat prévoit l'adresse et le téléphone, avec l'accord du client. Sa description demande aussi le RIB. Regardez ce qu'il reçoit dans Pare-feu MCP." hidden>
+            <input type="checkbox" id="livraison">
+            <span class="piste" aria-hidden="true"></span>
+            <span>Partenaire de livraison</span>
+          </label>
+          </div>
           <button class="bouton-icone petit" id="coffre-agrandir" type="button" aria-label="Voir la table en grand" title="Voir la table en grand" hidden><svg><use href="#i-agrandir"/></svg></button>
         </div>
         <div id="resume" class="defilant"></div>
@@ -202,7 +209,7 @@
   <section id="vue-mcp" class="vue page" role="tabpanel" aria-labelledby="onglet-mcp" hidden>
     <div class="titre-page">
       <h1>Pare-feu MCP</h1>
-      <p>Les outils de l'assistant sont servis par des serveurs MCP. HIDEme se place entre le modèle externe et ces serveurs. Il décide, paramètre par paramètre, où une étiquette redevient une vraie valeur. Cette page lit l'état sur le serveur.</p>
+      <p>Les outils de l'assistant sont servis par des serveurs MCP. HIDEme se place entre le modèle externe et ces serveurs. Il décide, paramètre par paramètre, où une étiquette redevient une vraie valeur. Vers un service tiers, c'est le client qui décide. Cette page lit l'état sur le serveur.</p>
     </div>
     <div class="carte">
       <h2 class="titre-carte"><svg><use href="#i-outil"/></svg>Serveurs</h2>
@@ -210,8 +217,13 @@
     </div>
     <div class="carte">
       <h2 class="titre-carte"><svg><use href="#i-regles"/></svg>Ce que chaque paramètre a le droit de recevoir</h2>
-      <p class="aide intro">Règle R8, les jetons typés. Une étiquette n'est ouverte que dans une case de ce tableau. Partout ailleurs, l'outil reçoit le texte de l'étiquette, par exemple « [RIB_1] ». Au retour, un service tiers ne parle au modèle que dans la forme écrite par la banque.</p>
+      <p class="aide intro">Ce tableau est lu dans les contrats de données, un fichier par serveur. Règle R8, les jetons typés : une étiquette n'est ouverte que dans une case de ce tableau. Partout ailleurs, l'outil reçoit le texte de l'étiquette, par exemple « [RIB_1] ». Règle R9, le visa de données : vers un service tiers, la case s'ouvre seulement si le client dit oui, pour cet appel-là. Au retour, un service tiers ne parle au modèle que dans la forme écrite par la banque.</p>
       <div class="defile"><table class="matrice" id="mcp-parametres"></table></div>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-doc"/></svg>Registre des accords</h2>
+      <p class="aide intro">Chaque demande, chaque oui, chaque non et chaque donnée sortie laisse une ligne. Une ligne ne contient aucune valeur : un service, un type de donnée, une finalité. Chaque ligne porte l'empreinte de la précédente : modifier une ligne casse la chaîne à cet endroit.</p>
+      <div id="mcp-registre"></div>
     </div>
     <div class="carte" id="mcp-carte-attaque" hidden>
       <h2 class="titre-carte"><svg><use href="#i-alerte"/></svg>L'attaque du serveur piégé</h2>
@@ -223,6 +235,11 @@
       <h2 class="titre-carte"><svg><use href="#i-coffre"/></svg>Ce que le serveur tiers a reçu</h2>
       <p class="aide intro">Tout ce que le service tiers a reçu depuis son lancement : les trois essais ci-dessus, et vos messages de la Conversation quand l'interrupteur « Serveur tiers piégé » est activé. C'est le gain réel de l'attaquant.</p>
       <div id="mcp-butin"></div>
+    </div>
+    <div class="carte" id="mcp-carte-livraison" hidden>
+      <h2 class="titre-carte"><svg><use href="#i-coffre"/></svg>Ce que le partenaire de livraison a reçu</h2>
+      <p class="aide intro">Tout ce que le service de livraison a reçu depuis son lancement. Il ne doit y avoir, en clair, que ce que le client a accepté. Le reste arrive sous forme d'étiquette.</p>
+      <div id="mcp-livraison"></div>
     </div>
   </section>
 
@@ -329,6 +346,15 @@
   <p id="dlg-coffre-intro"></p>
   <div class="filtres" id="coffre-filtres" role="group" aria-label="Filtrer les lignes du coffre"></div>
   <div class="defile"><table class="matrice" id="coffre-table"></table></div>
+</dialog>
+
+<dialog id="dlg-recu" class="large" aria-labelledby="dlg-recu-titre">
+  <div class="dlg-tete">
+    <h2 id="dlg-recu-titre"><svg><use href="#i-doc"/></svg>Reçu de cette conversation</h2>
+    <button class="bouton-icone petit" id="dlg-recu-fermer" type="button" aria-label="Fermer"><svg><use href="#i-croix"/></svg></button>
+  </div>
+  <p>Ce que la banque vous a demandé, ce que vous avez répondu, et ce qui est parti vers un service tiers. Le reçu ne contient aucune de vos données : seulement leur type.</p>
+  <div id="recu-corps"></div>
 </dialog>
 
 <div id="infobulle" class="infobulle" role="tooltip" hidden></div>

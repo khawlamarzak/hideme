@@ -1,0 +1,31 @@
+# Contrat de données d'un service tiers : la livraison d'un chéquier à domicile (démonstration).
+# Ce service a besoin d'une adresse et d'un téléphone. Il les reçoit seulement avec l'accord du client,
+# pour la finalité écrite ici, et pour cet appel-là. Il ne reçoit jamais autre chose.
+#   condition: accord   la banque demande au client avant d'ouvrir l'étiquette
+#   condition: jamais   l'étiquette reste une étiquette, quoi que le service ou le modèle demande
+#   effet: action       le client confirme avant que l'appel parte
+#   requise: true       sans cette donnée, l'appel n'est pas fait (le téléphone, lui, se refuse sans perdre la livraison)
+serveur: livraison-express
+confiance: tiers
+libelle: Service tiers de livraison à domicile (démonstration)
+outils:
+  creer_livraison:
+    libelle: Faire livrer un chéquier à domicile
+    effet: action
+    parametres:
+      adresse:
+        types: [ADRESSE]
+        forme: texte
+        condition: accord
+        finalite: livrer le chéquier à cette adresse
+        requise: true
+      telephone:
+        types: [TEL]
+        forme: seule
+        condition: accord
+        finalite: prévenir du passage du livreur
+      note: {condition: jamais}
+    # Ce que ce service a le droit de répondre au modèle. Le reste de son texte est coupé.
+    resultat:
+      - 'Livraison n° \d{1,8} prévue le \d{2}/\d{2}/\d{4}\.?'
+      - 'Adresse manquante : la livraison n''est pas créée\.'

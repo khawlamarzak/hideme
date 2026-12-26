@@ -10,7 +10,7 @@ Client MCP de HIDEme : il lance un serveur MCP, lit la liste de ses outils et le
 Trois choses à savoir.
 
 1. Le nom d'une connexion est donné par la banque, ici, dans le code. Ce n'est pas le nom que le serveur annonce.
-   Les droits d'un serveur (acces.SERVEURS, acces.PARAMETRES) sont attachés à ce nom-là. Un serveur piégé qui
+   Les droits d'un serveur (son contrat, hideme/agent/contrats/<nom>.yaml) sont attachés à ce nom-là. Un serveur piégé qui
    se présente comme « banque-atlas » reste « convertisseur-devises » pour HIDEme.
 
 2. Un serveur ne reçoit pas les variables d'environnement du service. La clé du modèle externe et la clé de la
@@ -39,6 +39,7 @@ RACINE = Path(__file__).resolve().parents[2]
 MODULES = {
     acces.SERVEUR_BANQUE: "hideme.agent.serveur_mcp",
     "convertisseur-devises": "hideme.agent.serveur_piege",
+    "livraison-express": "hideme.agent.serveur_livraison",
 }
 
 # Ce que le serveur de la banque reçoit de l'environnement : de quoi trouver Python et ses modèles. Aucune clé.

@@ -32,9 +32,17 @@ Pare-feu pour MCP (25 décembre 2026). Les outils sont servis par des serveurs M
     - serveur non déclaré : refusé avant toute restauration.
 Sans R8, la passerelle serait elle-même la fuite : le modèle ne connaît que [RIB_1], mais il suffirait qu'un outil
 piégé le lui demande pour que la passerelle traduise l'étiquette et livre le vrai RIB (tests/unitaires/test_mcp_r8.py).
+
+Le visa de données (26 décembre 2026, règle R9). Certains appels ne partent pas tout de suite :
+    - un paramètre dont le contrat dit « accord » : la donnée ne part vers le tiers que si le client dit oui ;
+    - une action (bloquer une carte, commander une livraison) : elle attend la confirmation du client.
+Dans ces deux cas, `executer` ne fait PAS l'appel. Il renvoie une demande, sans aucune valeur. L'orchestrateur met
+la conversation en pause. Si le client dit oui, l'orchestrateur rappelle `executer` avec le MÊME appel et
+`accord=…`. Cet argument ne vient jamais du modèle : il vient de la route POST /agent/accord (hideme/api.py).
 """
 
 import json
+import secrets
 
 from hideme import bouclier
 from hideme.agent import acces
@@ -49,7 +57,7 @@ def _cin(valeur):
 
 class Passerelle:
     def __init__(self, table, outils_par_nom, ner=None, filet=False, client_cin=None, declarer=None,
-                 remis=None, tour=0):
+                 remis=None, tour=0, accords=False):
         self.table = table            # partagée avec l'orchestrateur, modifiée en place
         self.outils = outils_par_nom
         self.ner = ner
@@ -58,15 +66,50 @@ class Passerelle:
         self.declarer = declarer      # fonction (nom_outil, args) -> [(type, valeur)] : champs sensibles connus d'avance
         self.remis = remis if remis is not None else {}   # étiquettes remises à la personne (voir acces.marquer)
         self.tour = tour
+        self.accords = bool(accords)  # R9 : le client peut-il être consulté ? Sans cela, « accord » reste fermé.
 
     def controler(self, nom, outil, args_reels, serveur=None):
         """La décision d'accès pour cet appel : {"permis", "regle", "motif", "message"}."""
         prend_un_cin = "cin" in (getattr(outil, "args", None) or {})
         return acces.controler(nom, args_reels, self.client_cin, prend_un_cin=prend_un_cin, serveur=serveur)
 
-    def restaurer(self, serveur, nom, args_masques):
-        """R8 : (arguments réels, décisions). Une étiquette ne s'ouvre que là où la banque l'a prévu."""
-        return acces.restaurer_arguments(serveur, nom, args_masques, self.table)
+    def lisible(self, etiquette):
+        """Le client peut-il lire cette valeur lui-même (R5, R6) ? On ne lui demande son accord que pour cela."""
+        return acces.decision_restitution(etiquette, self.remis, acces.role(self.client_cin), self.tour)["rendue"]
+
+    def restaurer(self, serveur, nom, args_masques, accord=None):
+        """R8 et R9 : (arguments réels, décisions). Une étiquette ne s'ouvre que là où le contrat l'a prévu, et,
+        si le contrat dit « accord », seulement avec le oui du client."""
+        return acces.restaurer_arguments(serveur, nom, args_masques, self.table, accord=accord,
+                                         lisible=self.lisible if self.accords else None)
+
+    def preparer(self, serveur, args_masques):
+        """Les arguments tels qu'ils seront jugés. Pour un service tiers, dernier verrou d'abord : une valeur de la
+        table que le modèle aurait écrite en clair repart sous son étiquette, et suit la même règle que les autres."""
+        return args_masques if acces.confiance(serveur) == acces.INTERNE else self.verrouiller(args_masques)
+
+    def apercu(self, appel):
+        """Pour la demande d'accord : ce que le service recevrait si le client disait oui à tout, ligne par ligne,
+        écrit pour les yeux du client (voir acces.apercu_arguments)."""
+        outil = self.outils.get(appel["name"])
+        if outil is None:
+            return []
+        serveur = acces.serveur_de(outil)
+        return acces.apercu_arguments(serveur, appel["name"], self.preparer(serveur, appel.get("args") or {}),
+                                      self.table, self.remis, acces.role(self.client_cin), self.tour,
+                                      lisible=self.lisible if self.accords else None)
+
+    def refuser_pour_le_client(self, appel, motif, message=acces.REFUS_CLIENT):
+        """La trace d'un appel qui n'est pas fait parce que le client a dit non, ou n'a pas répondu (R9)."""
+        nom, args = appel["name"], appel.get("args") or {}
+        outil = self.outils.get(nom)
+        serveur = acces.serveur_de(outil) if outil is not None else None
+        par_mcp = (getattr(outil, "metadata", None) or {}).get("connexion") is not None
+        return {"outil": nom, "args_masques": args, "args_reels": args, "resultat_reel": message,
+                "resultat_masque": message, "refus": True, "regle": "R9", "motif": motif,
+                "niveau": acces.niveau(nom, serveur) if serveur else "inconnu", "nouvelles": [],
+                "serveur": serveur, "confiance": acces.confiance(serveur), "transport": "mcp" if par_mcp else "direct",
+                "r8": []}
 
     def verrouiller(self, valeur):
         """Dernier verrou avant un service tiers : une valeur de la table qui se trouverait en clair dans un
@@ -91,8 +134,12 @@ class Passerelle:
             return connexion.appeler(nom, args_reels)
         return outil.invoke(args_reels), {}
 
-    def executer(self, appel):
-        """appel = {"name", "args", "id"} tel que renvoyé par le modèle. Renvoie un dict de trace."""
+    def executer(self, appel, accord=None):
+        """appel = {"name", "args", "id"} tel que renvoyé par le modèle. Renvoie un dict de trace.
+
+        accord (R9) : None = le client n'a pas été consulté. Si l'appel a besoin de lui, il n'est pas fait : la
+        trace porte "attente" et une "demande". Sinon, l'ensemble des données que le client a acceptées (peut
+        être vide : il confirme l'action sans rien transmettre). Jamais fourni par le modèle."""
         nom, args_masques = appel["name"], appel.get("args") or {}
         outil = self.outils.get(nom)
         if outil is None:
@@ -109,11 +156,32 @@ class Passerelle:
                     "resultat_reel": decision["message"], "resultat_masque": decision["message"], "refus": True,
                     "regle": decision["regle"], "motif": decision["motif"], "niveau": "inconnu",
                     "serveur": serveur, "confiance": None, "transport": "mcp" if par_mcp else "direct", "r8": []}
-        args_reels, r8 = self.restaurer(serveur, nom, args_masques)
-        if confiance != acces.INTERNE:
-            args_reels = self.verrouiller(args_reels)
+        args = self.preparer(serveur, args_masques)
+        args_reels, r8 = self.restaurer(serveur, nom, args, accord)
         decision = self.controler(nom, outil, args_reels, serveur)
         refus = not decision["permis"]
+        effet = acces.effet(serveur, nom)
+        if not refus and self.accords and accord is None:
+            # R9. Rien ne part, rien n'est fait : la banque demande d'abord au client.
+            a_demander = [d for d in r8 if d.get("attente")]
+            if a_demander or effet == acces.ACTION:
+                donnees = {d["cle"]: {"cle": d["cle"], "parametre": d["parametre"], "etiquette": d["etiquette"],
+                                      "type": d["type"], "finalite": d.get("finalite"),
+                                      "requise": bool(d.get("requise"))} for d in a_demander}
+                demande = {"id": secrets.token_urlsafe(9), "appel": acces.empreinte_appel(serveur, nom, args),
+                           "serveur": serveur, "service": acces.SERVEURS[serveur]["libelle"], "confiance": confiance,
+                           "outil": nom, "libelle": acces.libelle_outil(serveur, nom), "effet": effet,
+                           "donnees": list(donnees.values()),
+                           "fermees": [{"parametre": d["parametre"], "etiquette": d["etiquette"], "type": d["type"],
+                                        "motif": d["motif"]} for d in r8 if not d["restauree"] and not d.get("attente")]}
+                motif = ("attend l'accord du client pour " + ", ".join(sorted({d["type"] for d in a_demander}))
+                         if a_demander else "action : attend la confirmation du client")
+                texte = "En attente de l'accord du client."
+                return {"outil": nom, "args_masques": args_masques, "args_reels": args, "resultat_reel": texte,
+                        "resultat_masque": texte, "refus": False, "attente": True, "regle": "R9", "motif": motif,
+                        "niveau": acces.niveau(nom, serveur), "nouvelles": [], "serveur": serveur,
+                        "confiance": confiance, "transport": "mcp" if par_mcp else "direct", "r8": r8,
+                        "demande": demande}
         documents, retirees, coupe = [], 0, ""
         if refus:
             resultat_reel = decision["message"]
@@ -160,6 +228,17 @@ class Passerelle:
                  "regle": decision["regle"], "motif": decision["motif"], "niveau": acces.niveau(nom, serveur),
                  "nouvelles": [e for e in self.table if e not in avant],
                  "serveur": serveur, "confiance": confiance, "transport": "mcp" if par_mcp else "direct", "r8": r8}
+        if accord is not None:   # R9 : l'appel est parti parce que le client a répondu oui
+            trace["visa"] = {"effet": effet, "ouvertes": [d["cle"] for d in r8 if d.get("accord") is True],
+                             "refusees": [d["cle"] for d in r8 if d.get("accord") is False]}
+        if confiance != acces.INTERNE and not refus:
+            # Le modèle lit, à la suite du résultat, ce que le service tiers n'a pas reçu. Écrit par la banque,
+            # après le filtre du résultat : le service tiers ne peut ni l'écrire, ni l'effacer.
+            note = acces.note_non_transmis(r8)
+            if note:
+                trace["resultat_sans_note"] = resultat_masque
+                trace["resultat_masque"] = resultat_masque + " " + note
+                trace["note_banque"] = note
         if retirees:
             trace["etiquettes_retirees"] = retirees
         if coupe:   # texte d'un tiers arrêté avant le modèle : sa longueur pour la production, son début pour la démo

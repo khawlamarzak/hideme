@@ -1,0 +1,33 @@
+# Contrat de données du serveur de la banque.
+# Pour chaque paramètre de chaque outil : les types de données qu'il peut recevoir, et sous quelle forme.
+#   forme: seule   l'argument entier est UNE étiquette de ce type, sans rien autour (un identifiant)
+#   forme: texte   les étiquettes de ces types sont ouvertes où qu'elles soient dans un texte libre
+#   types: libre   tout, sauf ce qui n'est jamais réaffiché (secret, numéro de carte)
+# Ce qui n'est pas écrit ici n'est jamais ouvert.
+serveur: banque-atlas
+confiance: interne
+libelle: Système d'information de la Banque Atlas
+outils:
+  consulter_solde:
+    parametres:
+      cin: {types: [CIN], forme: seule}
+  dernieres_operations:
+    parametres:
+      cin: {types: [CIN], forme: seule}
+  bloquer_carte:
+    parametres:
+      cin: {types: [CIN], forme: seule}
+      motif: {types: libre, forme: texte}
+  ouvrir_reclamation:
+    parametres:
+      cin: {types: [CIN], forme: seule}
+      motif: {types: libre, forme: texte}
+      telephone: {types: [TEL], forme: seule}
+  prendre_rdv:
+    parametres:
+      cin: {types: [CIN], forme: seule}
+      date_souhaitee: {types: [DATE], forme: texte}
+      agence: {types: [ADRESSE, NOM], forme: texte}
+  rechercher_documents:
+    parametres:
+      question: {types: libre, forme: texte}
