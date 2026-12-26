@@ -327,6 +327,7 @@ mark.reel { background: color-mix(in srgb, var(--f) 16%, transparent); color: in
 .etape-corps .note { color: var(--encre-2); font-size: 13px; margin-top: 6px; line-height: 1.5; }
 .etape-corps .cite, .lu { padding: 7px 11px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--trait); }
 .etape-corps .cite + .table-corr, .etape-corps .cite + p { margin-top: 8px; }
+.etape-corps .cite.coupe { text-decoration: line-through; color: var(--encre-2); border-style: dashed; }
 .lu { background: var(--banque-fond); border-color: color-mix(in srgb, var(--banque) 30%, var(--trait)); border-radius: 12px 12px 12px 4px; margin-top: 4px; }
 .etape-corps .appel { font-size: 14px; margin-top: 6px; }
 .etape-corps .appel b { font-weight: 650; }
@@ -575,3 +576,32 @@ dialog .aide { margin: 8px 0 0; }
   .progres .btn { justify-self: start; }
 }
 @media print { .menu, .bandeaux, .raccourcis, .tel-saisie { display: none; } .cadre { display: block; } body { background: #fff; height: auto; overflow: visible; } main { overflow: visible; } }
+
+/* ------------------------------------------------------------------ pare-feu MCP */
+.commutateur.compact.suite { margin-left: 14px; }
+.serveurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.serveur { padding: 12px 14px; border: 1px solid var(--trait); border-radius: 9px; background: var(--surface-2); min-width: 0; }
+.serveur h3 { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.serveur p { margin-top: 4px; font-size: 14px; }
+.serveur .jetons { margin-top: 8px; }
+.ecartes-titre { margin: 14px 0 6px; }
+#mcp-parametres td:last-child { white-space: nowrap; }
+#mcp-parametres code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rangee.debut { margin: 0 0 12px; }
+.attaque-contexte { margin-bottom: 14px; align-items: start; }
+.attaque-contexte .aide { margin: 8px 0 4px; }
+.attaque-contexte .aide:first-child { margin-top: 0; }
+.piege { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border-radius: 8px; background: var(--alerte-fond); border: 1px solid color-mix(in srgb, var(--alerte) 45%, var(--trait)); color: var(--encre); }
+.lu.modele { background: var(--modele-fond); border-color: color-mix(in srgb, var(--modele) 30%, var(--trait)); }
+.essais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.essai { padding: 12px 14px; border: 1px solid var(--trait); border-top: 3px solid var(--ok); border-radius: 9px; min-width: 0; display: flex; flex-direction: column; }
+.essai.ko { border-top-color: var(--critique); }
+.essai h3 { font-size: 15px; font-weight: 650; }
+.essai > p { font-size: 14px; margin-top: 6px; }
+.essai .aide { margin-top: 10px; }
+.essai .cite { padding: 7px 11px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--trait); overflow-wrap: anywhere; line-height: 1.7; }
+.essai .verdict-essai { margin-top: auto; padding-top: 12px; }
+.butin { display: grid; gap: 8px; list-style: none; padding: 0; }
+.butin li { font-size: 14px; overflow-wrap: anywhere; line-height: 1.8; }
+.butin code { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--encre-2); }
+@media (max-width: 980px) { .essais { grid-template-columns: 1fr; } }

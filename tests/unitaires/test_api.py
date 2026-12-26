@@ -71,14 +71,21 @@ def test_regles_publiques(demo, production):
         r = api.get("/regles")
         assert r.status_code == 200
         m = r.json()
-        assert [x["id"] for x in m["regles"]] == ["R1", "R2", "R3", "R4", "R5", "R6", "R7"]
+        assert [x["id"] for x in m["regles"]] == ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]
         droits = {o["outil"]: o for o in m["outils"]}
         assert droits["rechercher_documents"]["visiteur"] and not droits["consulter_solde"]["visiteur"]
         assert all(o["client"] for o in m["outils"])
+        # R8 : l'interface lit les droits de chaque paramètre ici. Le service tiers n'en a aucun.
+        parametres = {(x["serveur"], x["outil"], x["parametre"]): x for x in m["parametres"]}
+        assert parametres[("banque-atlas", "consulter_solde", "cin")] == {
+            "serveur": "banque-atlas", "outil": "consulter_solde", "parametre": "cin", "types": ["CIN"], "seule": True}
+        assert {s["nom"]: s["confiance"] for s in m["serveurs"]} == {"banque-atlas": "interne", "convertisseur-devises": "tiers"}
+        assert not [x for x in m["parametres"] if x["serveur"] != "banque-atlas"]
+        assert m["resultats"] == [{"serveur": "convertisseur-devises", "outil": "convertir_devise", "formes": 2}]
 
 
 def test_pages_et_entetes(demo):
-    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces"):
+    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces", "/mcp"):
         r = demo.get(chemin)
         assert r.status_code == 200 and "text/html" in r.headers["content-type"]
         assert "script-src 'self'" in r.headers["content-security-policy"]

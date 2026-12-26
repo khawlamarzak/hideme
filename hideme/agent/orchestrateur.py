@@ -21,6 +21,8 @@ Les sécurités autour du bouclier :
 - expiration       : pour un visiteur, le modèle ne relit pas les étiquettes privées des échanges passés
                      (`acces.expirer`). Celles d'un document public restent : elles sont restituables à tous.
 - filet            : tout long numéro non reconnu devient [NUMERO_n] (option `filet`).
+- jetons typés     : les outils peuvent venir de serveurs MCP (`outils_actifs`, voir client_mcp.assembler). La
+                     passerelle n'ouvre une étiquette que dans un paramètre déclaré pour son type (règle R8).
 
 Usage :
     from hideme.agent.orchestrateur import Agent

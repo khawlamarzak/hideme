@@ -8,4 +8,5 @@ langchain-core==1.9.4
 langchain-mistralai==1.2.1
 langchain-groq==1.2.1
 python-dotenv==1.2.4
+mcp==1.27.1
 cryptography==50.0.2

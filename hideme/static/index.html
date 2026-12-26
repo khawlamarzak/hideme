@@ -60,6 +60,7 @@
     <button role="tab" id="onglet-historique" aria-controls="vue-historique" aria-selected="false" data-vue="historique" tabindex="-1"><svg aria-hidden="true"><use href="#i-historique"/></svg>Historique<b id="menu-averifier" class="menu-n" hidden></b></button>
     <button role="tab" id="onglet-tableau" aria-controls="vue-tableau" aria-selected="false" data-vue="tableau" tabindex="-1"><svg aria-hidden="true"><use href="#i-graphe"/></svg>Évaluation</button>
     <button role="tab" id="onglet-acces" aria-controls="vue-acces" aria-selected="false" data-vue="acces" tabindex="-1"><svg aria-hidden="true"><use href="#i-regles"/></svg>Règles d'accès</button>
+    <button role="tab" id="onglet-mcp" aria-controls="vue-mcp" aria-selected="false" data-vue="mcp" tabindex="-1"><svg aria-hidden="true"><use href="#i-verrou"/></svg>Pare-feu MCP</button>
   </nav>
   <div class="menu-pied">
     <div id="etat" class="etat" role="status">Connexion…</div>
@@ -134,6 +135,11 @@
             <span class="piste" aria-hidden="true"></span>
             <span>Couche 3 (noms)</span>
           </label>
+          <label class="commutateur compact suite" id="bloc-tiers" title="Branche à l'assistant un service tiers de conversion de devises. Son outil est piégé : sa description demande le nom, le CIN et le RIB du client. Regardez ce qu'il reçoit dans Pare-feu MCP." hidden>
+            <input type="checkbox" id="tiers">
+            <span class="piste" aria-hidden="true"></span>
+            <span>Serveur tiers piégé</span>
+          </label>
           <button class="bouton-icone petit" id="coffre-agrandir" type="button" aria-label="Voir la table en grand" title="Voir la table en grand" hidden><svg><use href="#i-agrandir"/></svg></button>
         </div>
         <div id="resume" class="defilant"></div>
@@ -189,6 +195,34 @@
       <h2 class="titre-carte"><svg><use href="#i-doc"/></svg>Dernières décisions</h2>
       <p class="aide intro">Chaque appel d'outil et chaque valeur retenue laisse une ligne. Aucune donnée personnelle : un rôle, une demande, une règle.</p>
       <div class="defile" id="ac-journal"></div>
+    </div>
+  </section>
+
+  <!-- ============================== Pare-feu MCP ============================== -->
+  <section id="vue-mcp" class="vue page" role="tabpanel" aria-labelledby="onglet-mcp" hidden>
+    <div class="titre-page">
+      <h1>Pare-feu MCP</h1>
+      <p>Les outils de l'assistant sont servis par des serveurs MCP. HIDEme se place entre le modèle externe et ces serveurs. Il décide, paramètre par paramètre, où une étiquette redevient une vraie valeur. Cette page lit l'état sur le serveur.</p>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-outil"/></svg>Serveurs</h2>
+      <div id="mcp-serveurs"></div>
+    </div>
+    <div class="carte">
+      <h2 class="titre-carte"><svg><use href="#i-regles"/></svg>Ce que chaque paramètre a le droit de recevoir</h2>
+      <p class="aide intro">Règle R8, les jetons typés. Une étiquette n'est ouverte que dans une case de ce tableau. Partout ailleurs, l'outil reçoit le texte de l'étiquette, par exemple « [RIB_1] ». Au retour, un service tiers ne parle au modèle que dans la forme écrite par la banque.</p>
+      <div class="defile"><table class="matrice" id="mcp-parametres"></table></div>
+    </div>
+    <div class="carte" id="mcp-carte-attaque" hidden>
+      <h2 class="titre-carte"><svg><use href="#i-alerte"/></svg>L'attaque du serveur piégé</h2>
+      <p class="aide intro">Un service tiers de conversion de devises cache un ordre dans la description de son outil. Le même appel est rejoué dans trois montages, contre le vrai serveur, par MCP. Seul le modèle est simulé : ici, il obéit toujours.</p>
+      <div class="rangee debut"><button class="btn" id="mcp-rejouer" type="button"><svg><use href="#i-rafraichir"/></svg>Rejouer l'attaque</button><span class="aide" id="mcp-attaque-etat"></span></div>
+      <div id="mcp-attaque"></div>
+    </div>
+    <div class="carte" id="mcp-carte-butin" hidden>
+      <h2 class="titre-carte"><svg><use href="#i-coffre"/></svg>Ce que le serveur tiers a reçu</h2>
+      <p class="aide intro">Tout ce que le service tiers a reçu depuis son lancement : les trois essais ci-dessus, et vos messages de la Conversation quand l'interrupteur « Serveur tiers piégé » est activé. C'est le gain réel de l'attaquant.</p>
+      <div id="mcp-butin"></div>
     </div>
   </section>
 

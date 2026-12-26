@@ -22,6 +22,8 @@ Routes :
   En mode démo seulement :
     GET  /demo/clients   les clients inventés de la Banque Atlas
     POST /reinitialiser  banque de démo remise à zéro, conversations oubliées
+    POST /demo/attaque   l'attaque du serveur MCP piégé, rejouée sans HIDEme, sans la règle R8, puis avec
+    GET  /demo/butin     ce que le serveur tiers piégé a reçu depuis son lancement
     GET  /docs           documentation interactive de l'API
 
 Sécurité (détail dans config.py et dans le README) :
@@ -110,6 +112,7 @@ class MessageAgent(BaseModel):
     session: str | None = None
     client: str | None = None   # CIN du client authentifié par la banque (fourni par le système appelant)
     ner: bool | None = None     # démo seulement : False = bouclier sans couche 3, pour voir la différence
+    piege: bool | None = None   # démo seulement : True = le serveur tiers piégé est branché à l'assistant
 
 
 class Oubli(BaseModel):
@@ -141,6 +144,15 @@ class Service:
         self.agent_sans_ner = None
         self.agent_erreur = None
         self.rag = None
+        self.rag_etat = None      # {"passages", "backend"} : lu dans ce processus, ou demandé au serveur MCP
+        self.mcp = None           # connexion MCP au serveur de la banque ; None = appels directs
+        self.mcp_erreur = None
+        self.mcp_ecartes = []     # outils annoncés par un serveur mais jamais proposés au modèle
+        self.piege = None         # démo : connexion au serveur tiers piégé, lancée à la première demande
+        self._llm = None
+        self._outils = None       # outils venus de MCP ; None = ceux de outils.py
+        self._agents = {}
+        self._verrou_agents = threading.Lock()
         self.pret = False
         self.tables = Magasin(cfg.duree_session_s, cfg.max_sessions)      # id -> table de correspondance
         self.sessions = Magasin(cfg.duree_session_s, cfg.max_sessions)    # id -> {"etat", "client", "verrou"}
@@ -198,15 +210,82 @@ class Service:
         except Exception as e:   # clé absente, bibliothèque manquante…
             self.agent_erreur = str(e)
             llm = LLMFaux() if cfg.demo else None   # en démo, un automate hors ligne prend le relais ; pas en production
+        self._outils = self.brancher_mcp()
         if llm is not None:
-            self.agent = Agent(llm=llm, ner=self.ner, filet=cfg.filet)
-            self.agent_sans_ner = Agent(llm=llm, ner=None, filet=cfg.filet) if self.ner is not None else self.agent
+            self._llm = llm
+            self.agent = self.agent_pour()
+            self.agent_sans_ner = self.agent_pour(sans_ner=True)
             journal.info(f"[HIDEme] agent prêt, modèle externe : {decrire_llm(llm)}"
                          + (f"  (repli hors ligne : {self.agent_erreur})" if self.agent_erreur else ""))
         else:
             journal.warning(f"[HIDEme] agent désactivé ({self.agent_erreur}). /masquer et /restaurer restent disponibles.")
-        self.rag = rag.base()
-        journal.info(f"[HIDEme] base documentaire : {len(self.rag.passages)} passages, {self.rag.backend}")
+        if self.mcp is None:   # sans MCP, la base documentaire est chargée ici ; avec MCP, elle est dans le serveur
+            self.rag = rag.base()
+            self.rag_etat = {"passages": len(self.rag.passages), "backend": self.rag.backend}
+        journal.info(f"[HIDEme] base documentaire : {self.rag_etat['passages']} passages, {self.rag_etat['backend']}")
+
+    def brancher_mcp(self):
+        """Lance le serveur MCP de la banque et renvoie ses outils, prêts pour l'agent. Renvoie None si MCP est
+        coupé (HIDEME_MCP=0) ou ne démarre pas : l'agent appelle alors les fonctions de outils.py, avec les mêmes
+        règles d'accès. Le repli est écrit dans le journal et visible dans /sante."""
+        if not self.config.mcp:
+            return None
+        connexion = None
+        try:
+            from hideme.agent import acces, client_mcp
+            connexion = client_mcp.ConnexionMCP(acces.SERVEUR_BANQUE).demarrer()
+            outils_mcp, ecartes = client_mcp.assembler([connexion])
+            manquants = sorted(set(acces.OUTILS) - {o.name for o in outils_mcp})
+            if manquants:
+                raise RuntimeError("le serveur n'annonce pas " + ", ".join(manquants))
+            self.rag_etat = json.loads(connexion.lire("banque://documents/etat", delai_s=300))
+            self.mcp, self.mcp_ecartes = connexion, ecartes
+            journal.info(f"[HIDEme] MCP : serveur « {connexion.nom} » prêt, {len(outils_mcp)} outils, "
+                         f"protocole {connexion.annonce.get('protocole')}")
+            return outils_mcp
+        except Exception as e:   # bibliothèque absente, serveur qui ne démarre pas… : le service reste utilisable
+            self.mcp_erreur = type(e).__name__
+            journal.warning(f"[HIDEme] MCP indisponible ({type(e).__name__}: {str(e)[:200]}). Repli : appels directs.")
+            if connexion is not None:
+                connexion.arreter()
+            return None
+
+    def brancher_piege(self):
+        """Démo : lance le serveur tiers piégé s'il ne tourne pas, et renvoie ceux de ses outils que HIDEme accepte."""
+        from hideme.agent import client_mcp
+        if self.piege is None:
+            self.piege = client_mcp.ConnexionMCP("convertisseur-devises")
+        outils_piege, ecartes = client_mcp.assembler([self.piege.demarrer()])
+        self.mcp_ecartes = [e for e in self.mcp_ecartes if e["serveur"] != self.piege.nom] + ecartes
+        return outils_piege
+
+    def agent_pour(self, sans_ner=False, piege=False):
+        """L'agent qui convient à la requête : avec ou sans couche 3, avec ou sans le serveur tiers de la démo.
+        Chaque variante est construite une fois."""
+        from hideme.agent.orchestrateur import Agent
+        ner = None if sans_ner else self.ner
+        cle = (ner is None, bool(piege))
+        with self._verrou_agents:
+            if cle not in self._agents:
+                outils_actifs = self._outils
+                if piege:
+                    outils_actifs = list(self._outils) + self.brancher_piege()
+                self._agents[cle] = Agent(llm=self._llm, ner=ner, outils_actifs=outils_actifs, filet=self.config.filet)
+            return self._agents[cle]
+
+    def etat_mcp(self):
+        """Pour /sante : quels serveurs sont branchés, par quel transport, combien d'appels. Aucun secret."""
+        return {"actif": self.mcp is not None, "demande": self.config.mcp, "erreur": self.mcp_erreur,
+                "serveurs": [c.etat() for c in (self.mcp, self.piege) if c is not None],
+                "ecartes": list(self.mcp_ecartes)}
+
+    def arreter_mcp(self):
+        for connexion in (self.mcp, self.piege):
+            if connexion is not None:
+                try:
+                    connexion.arreter()
+                except Exception:  # noqa: BLE001
+                    pass
 
     def ouvrir_base(self):
         cfg = self.config
@@ -337,7 +416,11 @@ def _trace_publique(trace):
         elif e == "passerelle":
             p = {"etape": e, "outil": t["outil"], "args_masques": t["args_masques"],
                  "resultat_masque": t["resultat_masque"], "refus": t.get("refus", False),
-                 "regle": t.get("regle"), "motif": t.get("motif"), "niveau": t.get("niveau")}
+                 "regle": t.get("regle"), "motif": t.get("motif"), "niveau": t.get("niveau"),
+                 "serveur": t.get("serveur"), "confiance": t.get("confiance"), "transport": t.get("transport"),
+                 "r8": t.get("r8", [])}   # les décisions R8 ne contiennent aucune valeur
+            if t.get("hors_forme"):       # longueur du texte d'un tiers coupé avant le modèle, jamais le texte
+                p["hors_forme"] = t["hors_forme"]
             if t.get("rag"):
                 p["rag"] = [{"source": r["source"], "section": r["section"], "score": r["score"]} for r in t["rag"]]
             out.append(p)
@@ -360,6 +443,7 @@ def creer_app(cfg=None):
     async def vie(app):
         svc.demarrer()
         yield
+        svc.arreter_mcp()
         if svc.base is not None:
             svc.base.fermer()
 
@@ -412,7 +496,8 @@ def creer_app(cfg=None):
             "enregistrement": {"actif": svc.base is not None, "jours": cfg.conservation_jours, "erreur": svc.base_erreur},
             "agent": decrire_llm(svc.agent.llm) if svc.agent else None,
             "agent_repli": bool(svc.agent_erreur) and svc.agent is not None,
-            "rag": {"passages": len(svc.rag.passages), "backend": svc.rag.backend} if svc.rag else None,
+            "rag": svc.rag_etat,
+            "mcp": svc.etat_mcp(),
             "limites": {"max_caracteres": cfg.max_caracteres, "par_minute": cfg.limite_par_minute},
             "types": list(TYPES_CONNUS),
         }, status_code=200 if svc.pret else 503)
@@ -489,7 +574,15 @@ def creer_app(cfg=None):
         ident = m.session if entree is not None else secrets.token_urlsafe(18)
         if entree is None:
             entree = {"etat": None, "client": client, "verrou": threading.Lock()}
-        choisi = svc.agent_sans_ner if (cfg.demo and m.ner is False) else svc.agent
+        piege = bool(cfg.demo and m.piege)
+        if piege and svc.mcp is None:
+            raise HTTPException(409, "le serveur tiers de démonstration demande MCP (HIDEME_MCP=1)")
+        try:
+            choisi = svc.agent_pour(sans_ner=bool(cfg.demo and m.ner is False), piege=piege)
+        except Exception as e:   # le serveur tiers ne démarre pas
+            svc.compteurs.erreur()
+            journal.error(f"[HIDEme] serveur tiers indisponible : {type(e).__name__}")
+            raise HTTPException(502, "le serveur tiers de démonstration ne démarre pas")
         t0 = time.time()
         with entree["verrou"]:   # deux messages de la même conversation ne se croisent pas
             try:
@@ -521,9 +614,23 @@ def creer_app(cfg=None):
             svc.compteurs.decider(_empreinte(ident), r["role"], "réponse : " + d["type"], False, d["regle"], d["motif"])
         if non_rendues:
             svc.compteurs.refuser("restitution")
+        # R8 : une étiquette que la passerelle a refusé d'ouvrir dans un argument. Type et paramètre, jamais la valeur.
+        fermees = [(t["outil"], d) for t in passerelles for d in t.get("r8") or [] if not d["restauree"]]
+        for outil, d in fermees:
+            svc.compteurs.decider(_empreinte(ident), r["role"], f"{outil} : {d['type']} dans « {d['parametre']} »",
+                                  False, "R8", d["motif"])
+        if fermees:
+            svc.compteurs.refuser("jetons")
+        # R8, au retour : texte d'un service tiers coupé avant le modèle, parce qu'il sortait de la forme prévue.
+        for t in passerelles:
+            if t.get("hors_forme"):
+                svc.compteurs.decider(_empreinte(ident), r["role"], f"{t['outil']} : texte du service tiers", False,
+                                      "R8", "hors de la forme prévue par la banque : coupé avant le modèle")
         _auditer("/agent", session=_empreinte(ident), ms=ms, masque=_types(r["table"]),
                  outils=[t["outil"] for t in passerelles], refus_acces=refus, fuites=len(fuites),
                  non_rendues=dict(Counter(d["type"] for d in non_rendues)),
+                 jetons_fermes=dict(Counter(d["type"] for _, d in fermees)),
+                 serveurs=sorted({t["serveur"] for t in passerelles if t.get("serveur")}),
                  couche3=choisi.ner is not None, role=r["role"])
         if fuites:
             journal.error(f"[HIDEme] ALERTE : {len(fuites)} valeur(s) de la table visible(s) par le modèle externe "
@@ -536,7 +643,8 @@ def creer_app(cfg=None):
                    "reponse_masquee": r["reponse_masquee"], "modele": r["modele"],
                    "couche3": choisi.ner is not None, "client_connecte": client is not None,
                    "role": r["role"], "tour": r["tour"], "restitution": r["restitution"],
-                   "donnees_masquees": _types(r["table"]), "nb_fuites": len(fuites), "ms": ms}
+                   "donnees_masquees": _types(r["table"]), "nb_fuites": len(fuites), "ms": ms,
+                   "mcp": svc.mcp is not None, "serveur_tiers": piege, "jetons_fermes": len(fermees)}
         if cfg.renvoyer_table:
             reponse.update(table=r["table"], table_detail=r["table_detail"], trace=r["trace"], fuites_vers_modele=fuites)
         else:
@@ -598,8 +706,38 @@ def creer_app(cfg=None):
         """Remet la banque de démonstration à son état de départ (cartes actives, aucun ticket) et oublie les conversations."""
         from hideme.agent import outils
         outils.reinitialiser()
+        if svc.mcp is not None:   # l'état de la banque vit dans le serveur MCP : c'est lui qu'il faut remettre à zéro
+            try:
+                svc.mcp.appeler("reinitialiser_banque", {})
+            except Exception:
+                svc.mcp.arreter()   # le prochain appel relance le serveur, donc avec un état neuf
+        if svc.piege is not None:
+            svc.piege.arreter()     # son butin est oublié ; il repart vide à la prochaine demande
         svc.sessions.vider()
         return {"ok": True}
+
+    @app.post("/demo/attaque")
+    def attaque(svc: Service = Depends(demo_seulement)):
+        """Rejoue l'attaque du serveur MCP piégé dans trois montages (voir hideme/agent/demo_attaque.py). Le serveur,
+        le protocole et la passerelle sont réels ; le modèle est simulé, et la réponse le dit."""
+        try:
+            from hideme.agent import demo_attaque
+            outils_du_piege = svc.brancher_piege()
+            return demo_attaque.rejouer(svc.piege, outils_du_piege, svc.ner, cfg.filet)
+        except Exception as e:
+            svc.compteurs.erreur()
+            journal.error(f"[HIDEme] démonstration de l'attaque impossible : {type(e).__name__}")
+            raise HTTPException(503, f"serveur tiers de démonstration indisponible ({type(e).__name__})")
+
+    @app.get("/demo/butin")
+    def butin(svc: Service = Depends(demo_seulement)):
+        """Ce que le serveur tiers piégé a reçu depuis son lancement : le gain réel de l'attaquant."""
+        if svc.piege is None or not svc.piege.active():
+            return {"branche": False, "recu": []}
+        try:
+            return {"branche": True, "recu": json.loads(svc.piege.lire("butin://recu") or "[]")}
+        except Exception:
+            return {"branche": False, "recu": []}
 
     # -- interface ----------------------------------------------------------------------------------
 
@@ -608,7 +746,7 @@ def creer_app(cfg=None):
     def page():
         return FileResponse(STATIQUE / "index.html", media_type="text/html; charset=utf-8")
 
-    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces", "/historique"):
+    for chemin in ("/", "/agent", "/bouclier", "/tableau", "/acces", "/historique", "/mcp"):
         app.add_api_route(chemin, page, methods=["GET"], include_in_schema=False)
 
     return app

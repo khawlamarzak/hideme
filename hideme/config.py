@@ -29,6 +29,10 @@ Variables :
     HIDEME_BASE                  fichier de la base (défaut : runs/hideme.db)
     HIDEME_CLE_BASE              clé de chiffrement Fernet (défaut : créée à côté de la base)
     HIDEME_CONSERVATION_JOURS    durée de garde en jours (défaut 30 ; 0 = sans limite)
+    HIDEME_MCP=1|0               1 (défaut) : les outils de la banque sont servis par un serveur MCP, lancé avec le
+                                 service (agent/serveur_mcp.py). 0 : l'agent appelle les fonctions directement.
+                                 Les règles d'accès sont les mêmes dans les deux cas. Si le serveur MCP ne démarre
+                                 pas, le service se replie sur les appels directs et le dit dans /sante.
 Les variables de la couche 3 (HIDEME_NER, HIDEME_NER_MODELE…) et du modèle externe (LLM_FOURNISSEUR…) sont
 décrites dans api.py et agent/llm.py.
 """
@@ -78,6 +82,7 @@ class Config:
     base: str = ""
     cle_base: str = ""
     conservation_jours: int = 30
+    mcp: bool = False                  # outils servis par MCP (charger() met 1 par défaut ; les tests restent en direct)
 
     @property
     def demo(self):
@@ -111,4 +116,5 @@ def charger():
         base=os.environ.get("HIDEME_BASE") or str(Path(__file__).resolve().parents[1] / "runs" / "hideme.db"),
         cle_base=(os.environ.get("HIDEME_CLE_BASE") or "").strip(),
         conservation_jours=_entier("HIDEME_CONSERVATION_JOURS", 30),
+        mcp=_bool("HIDEME_MCP", True),
     )
