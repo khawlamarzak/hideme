@@ -685,6 +685,212 @@ mon téléphone et mon RIB ? ») : réponse juste. Un seul essai.
 - Valider un appel d'outil par une personne, et tenir un reçu de consentement (ISO/IEC TS 27560:2023), existent
   déjà. Aucune conformité n'est revendiquée. La qualification juridique (loi 09-08) n'a pas été validée.
 
+## Version 3.8 (27 décembre 2026) : les fuites trouvées en essayant le projet
+
+Les règles d'accès, R8 et R9 ne changent pas. Ce qui change est le bouclier : `hideme/detecteurs/regles.py`,
+`listes.py` et `noms.py`.
+
+**Le besoin.** Un essai complet du projet, avec les trois modèles et des noms inventés, a laissé quatre données en
+clair. Les messages 1 et 2 avaient été tapés tels quels sur le site.
+
+| # | Message du client | Ce que le modèle externe lisait (v3.7, trois modèles, filet actif) |
+|---|---|---|
+| 1 | `CIN dyali ZT083336` ; `bh083336` tapé seul | le message tel quel |
+| 2 | `casa gauthier rue theophile` | le message tel quel |
+| 3 | `sakna f douar Imlilène 7da Taskourt.` | `sakna f [ADRESSE_1] [NOM_1] 7da Taskourt.` |
+| 4 | `اسمي زلتان أوبرايم وأسكن في زنقة التمر الأزرق رقم 9 وهاتفي 0677889900` | `اسمي [NOM_1] في زنقة التمر الأزرق رقم 9 وهاتفي [TEL_1]` |
+
+**Les causes.**
+1. Le numéro d'un CIN devait commencer par un chiffre de 1 à 9 (`[1-9]\d{4,6}`), dans la règle du CIN et dans le
+   filet. Avec un zéro devant, aucune des deux ne le voyait.
+2. Une adresse demandait un numéro, une ville après la voie, ou un mot de résidence. « ville quartier rue nom », en
+   minuscules, n'a rien de tout cela.
+3. Après « 7da » (près de), le second lieu n'était rattaché à rien.
+4. Dans « وأسكن » (et j'habite), le « و » collé cachait le mot de résidence. Le mot était aussi pris comme troisième
+   mot du nom.
+
+**La solution.** Pas un mot ajouté à une liste de noms ou de lieux : des règles de forme et de grammaire.
+- **CIN.** Le premier chiffre peut être un zéro (`RE_CIN`, `RE_FILET_CIN`). Un identifiant écrit avec un espace est
+  pris quand il est tout le message (`BH 083336`). Au milieu d'une phrase il reste lisible, car « de 15000 » a la
+  même forme.
+- **Voie nommée** (`listes._adresses_designateur`). « rue », « avenue », « boulevard », « bd », « zen9at », « زنقة »,
+  « شارع » suivis d'un nom font une adresse, sans numéro et sans ville. Les mots qui ont un autre sens (« résidence »,
+  « av », « villa », « lot ») ne comptent que suivis d'une majuscule. La ville et le quartier écrits avant la voie
+  sont repris (`_reculer_adresse`). Le numéro qui suit le nom en fait partie : « Av Hassan II », « rue Tamaris 14 ».
+- **Lieu qui situe l'adresse** (`RE_PRES_DE`, `_lieu_apres_connecteur`). Après « 7da », « 9rib l », « près de »,
+  « à côté de », « قرب », le lieu fait partie de l'adresse.
+- **Écriture arabe.** Les mots de résidence « أسكن », « أقطن », « مقيم » sont reconnus, avec « و » ou « ف » collé. Un
+  mot qui continue la phrase n'entre jamais dans un nom (`listes.suite_arabe`, `noms.couper_avant_la_suite`).
+- **Procuration** (`RE_PROCURATION`). « درت وكالة ل X », « wakala l X », « procuration au nom de X » annoncent un nom.
+  Ce nom n'était masqué que par accident : « على » (sur), lu comme le prénom « علي », s'accrochait au nom de
+  famille, et le prénom sortait en clair. Corriger la fausse alerte aurait ouvert une fuite sans cette règle.
+
+**Les fausses alertes corrigées en même temps.**
+
+| Message | v3.7 | v3.8 |
+|---|---|---|
+| `السلام عليكم، سميتي لمياء السعدي وبغيت نشوف الحساب` | `… سميتي [NOM_1] نشوف الحساب` | `… سميتي [NOM_1] وبغيت نشوف الحساب` |
+| `انا مريض وبغيت نسول على الحساب` | `… نسول [NOM_1] الحساب` | inchangé |
+| `la rue est bloquée, je suis à Casablanca` | `la [ADRESSE_1]` | inchangé |
+| `hay tamaris` | `[NOM_1]` | inchangé |
+| `درت وكالة ل خويا على الحساب` | `درت وكالة ل [NOM_1] الحساب` | inchangé |
+
+Trois causes. « على » (sur) devenait « علي » (Ali) une fois normalisé. Les motifs « mot d'adresse … ville » avancent
+à l'aveugle sur 70 caractères : une phrase entière y passait (`_phrase_et_non_adresse` la refuse maintenant, sauf
+après un mot de résidence). Et les modèles prennent un quartier ou un lien de parenté pour une personne
+(`noms._quartier_designe`, `noms._exclu`).
+
+**Les essais qui ont montré une première règle trop large.** Première version de la voie nommée : tout désignateur
+suivi d'un nom. Deux tests sont tombés : « Agence Maarif, 45 boulevard… » avalait le nom de l'agence, et « agence f
+derb sultan » était masqué. Retenu : les voies seulement (pas « hay », « derb », « quartier », « douar » seuls),
+jamais l'adresse d'une agence (`_lieu_d_agence`), jamais une voie précédée d'un déterminant en minuscules (« la rue
+est bloquée », « f had zen9a »).
+
+**Résultats** (27 décembre, dans le conteneur, code monté, trois modèles en union, `entrainement/comparer.py`).
+
+| Jeu de test | Données | v3.7 : masquées, fuites, fausses alertes | v3.8 : masquées, fuites, fausses alertes |
+|---|---|---|---|
+| Noms sans mot d'annonce (102 messages) | 64 | 62, 2, 6 | 62, 2, **5** |
+| Noms inconnus des listes (45 messages) | 85 | 85, 0, 0 | 85, 0, 0 |
+| Messages écrits à la main (69 messages) | 100 | 100, 0, 2 | 100, 0, 2 |
+| Messages générés (50 messages) | 71 | 71, 0, 1 | 71, 0, 1 |
+| Contrôle : 150 messages du projet sans nom | 0 | 0 nom vu à tort | 0 nom vu à tort |
+
+- Sonde de la famille, trois modèles et filet, noms et lieux inventés : 34 phrases qui portent une donnée, 0 valeur
+  en clair ; 33 phrases ordinaires, 33 inchangées. Le même script avec le code de la v3.7 laisse les quatre fuites.
+- Sur le site (image reconstruite, bouclier 3.8) : les messages du tableau du besoin sortent en `[NUMERO_1]`,
+  `CIN dyali [CIN_1]`, `[ADRESSE_1]`, `sakna f [ADRESSE_1]`, `اسمي [NOM_1] وأسكن في [ADRESSE_1] وهاتفي [TEL_1]`.
+- Agent, vrai modèle externe (`openai/gpt-oss-120b` par Groq), deux messages qui portent un nom, un CIN à zéro, une
+  adresse sans numéro et un téléphone : 0 vraie valeur dans ce que le modèle a reçu (compteur `nb_fuites` de l'API).
+  Deux essais, pas une mesure.
+- Sans la couche 3, sur 11 159 textes du dépôt (jeux, données d'entraînement, documents de la banque) : 284 textes
+  changent. 51 CIN et 64 noms masqués en plus (les noms après une procuration) ; 51 noms en moins, qui étaient
+  « على » ou un mot de la suite. Les jeux de test, les 50 questions et les documents de la banque ne changent pas.
+- Tests unitaires : 475 (405 avant, 70 nouveaux dans `test_regles.py` et `test_bouclier.py`), environ 25 secondes.
+
+**Ce qui reste vrai.**
+- Un quartier seul reste lisible : « hay tamaris », « derb sultan ». C'est la règle du projet. « sakna f hay
+  tamaris » est masqué.
+- Un lieu sans mot qui le rattache à la personne reste lisible : `ana men Taskourt`, `dar dyali f Taskourt`.
+- Un CIN écrit avec un espace, au milieu d'une phrase, sans mot d'annonce : `ana zt 083336 w bghit` sort en clair.
+- Nous ne savons pas si un vrai CIN peut commencer par un zéro. Le masquer ne coûte rien.
+- Une voie avec un article, en minuscules, reste lisible : `je suis sur la rue tamaris`.
+- Un quartier inconnu écrit avant la voie, sans ville connue devant : `tamaris rue theophile` donne
+  `tamaris [ADRESSE_1]`.
+- Après un repère ordinaire, le lieu reste lisible : `kansken 9oddam jame3 Taskourt`.
+- « près de », « procuration », les verbes arabes courants sont des familles fermées, écrites à la main. Une
+  tournure absente passe encore.
+- Les fausses alertes des modèles restent : `ليا`, `وصلوش`, `deja`, `tahiyati`, `talib`, `3andi amal`, `bdelt`,
+  `ila bghito`.
+- Les phrases de la sonde et les corrections ont le même auteur. Ce n'est pas une mesure indépendante.
+
+## Version 3.9 (27 décembre 2026) : les mots ordinaires pris pour des noms
+
+Les règles d'accès, R8 et R9 ne changent pas. Ce qui change : `hideme/detecteurs/mots_courants.py` (nouveau dans ce
+dossier), `listes.py`, `noms.py`, `ner.py`.
+
+**Le besoin.** La version 3.8 masquait encore des mots ordinaires. Le modèle externe lit alors `[NOM_1]` à leur
+place et peut mal comprendre la demande. Sorties réelles, trois modèles :
+
+| Message du client | Ce que le modèle externe lisait (v3.8) |
+|---|---|
+| `ana deja 3ndi compte 3ndkom, bghit ghir carte jdida` | `ana [NOM_1] 3ndi compte 3ndkom, bghit ghir carte jdida` |
+| `خويا ماسين صيفط ليا الفلوس وما وصلوش` | `خويا [NOM_1] صيفط [NOM_2] الفلوس وما [NOM_3]` |
+| `chokran 3la lmosa3ada, tahiyati` | `chokran 3la lmosa3ada, [NOM_1]` |
+| `3andi amal f service dyalkom, mn fdlkom chofo liya lcheque…` | `[NOM_1] f service dyalkom, mn fdlkom chofo liya lcheque…` |
+| `…cnss dyali 152 427 868 ila bghito, ma3ndich l num client hna.` | `…cnss dyali [CNSS_1] [NOM_1], ma3ndich l num client hna.` |
+| `ana vraiment w bghit nchouf lcompte dyali` | `ana [NOM_1] w bghit nchouf lcompte dyali` |
+
+**Les causes**, lues dans les sorties de chaque modèle (un script de diagnostic a enregistré, pour 1 243 messages,
+ce que chaque modèle étiquette et avec quel score).
+1. **La copie à casse ciblée.** Après « ana », le mot suivant reçoit une majuscule avant de repasser dans XLM-R.
+   « Ana Deja » ressemble alors à un nom : 0,92. « Tahiyati » : 0,90. « Talib » : 0,99.
+2. **XLM-R hésite en écriture arabe.** Il étiquette le « ل » de « ليا » (0,58) et le « وش » de « وصلوش » (0,50). Le
+   post-traitement élargit ensuite la zone au mot entier.
+3. **Le modèle entraîné sur place** donne 0,999 à « amal » (Amal est aussi un prénom) et 0,97 à « ila bghito ».
+4. **Les listes.** L'annonce faible « ana X w bghit… » prenait pour un nom tout mot absent d'une courte liste d'états.
+
+**Ce qui a été essayé et écarté par la mesure.**
+- *Retirer la copie.* Cinq présentations courtes sortiraient en clair : `ana yufitran`, `c tarkane`, `c yufitran`,
+  `allo tarkane m3ak`, `moi tarkane`. La copie reste.
+- *Monter le seuil de XLM-R.* Entre 0,3 et 0,65, il rend 46 vrais noms et 42 mots ordinaires. En écriture arabe,
+  8 vrais noms et 14 mots ordinaires sous 0,65. Aucun seuil ne sépare les deux.
+- *Laisser le modèle entraîné trancher.* Sur un message de deux mots il donne presque zéro à tout :
+  « ana yufitran » (un nom) 0,0003, « ana deja » 0,0007.
+
+Ce qui distingue « ana yufitran » de « ana deja », ce n'est donc ni la place du mot ni le score. C'est le vocabulaire.
+
+**La solution.** Un mot ordinaire connu, écrit en minuscules, n'est pas un nom sur la seule parole d'un modèle.
+- **Une seule liste de mots ordinaires.** Celle des données d'entraînement (1 055 mots de darija, de français et
+  d'arabe, plus les verbes fabriqués par morceaux : « mchi » + « t », « kat » + « 3ti » + « ni », « nsa » -> « nsit »).
+  Elle était dans `entrainement/`, que l'image Docker ne contient pas. Elle est maintenant dans
+  `hideme/detecteurs/mots_courants.py` ; `entrainement/mots_courants.py` y renvoie. Les données générées sont
+  identiques à l'octet près (même graine, comparées avant et après).
+- **`listes.mot_ordinaire`**, avec trois garde-fous. Jamais un mot qui est aussi un prénom ou un nom (listes du
+  projet, et `mots_courants.AUSSI_DES_NOMS` : « ghali », « latif », « salah »…). Jamais un mot écrit avec une
+  majuscule au milieu d'une phrase : cette majuscule est le choix du client. La majuscule ne compte pas en début de
+  phrase (le clavier la met seul), dans un message tout en majuscules, ni après un article (« le Guichet »).
+- **Où la règle sert.** Dans `ner.DetecteurNER.detecter` : une zone faite seulement de mots ordinaires et de mots
+  outils est écartée (`noms.que_des_mots_ordinaires`). Dans `listes._presentations` : l'annonce faible ne prend plus
+  un mot ordinaire. Après une annonce forte, rien ne change : `smiti fer7an` donne `smiti [NOM_1]`.
+- **La possession** (`ner._apres_possession`). Après « 3andi », « ma3ndich », « عندي », « j'ai », ce qui suit est une
+  chose : `3andi amal f service dyalkom`. Avec une majuscule (« 3andi Amal ») ou un lien avant le nom (« 3andi khoya
+  karim »), le nom reste masqué.
+- **La copie n'est pas modifiée.** Les modèles lisent exactement ce qu'ils lisaient. On filtre seulement ce qu'on
+  accepte d'eux : un nom trouvé hier par un modèle est trouvé aujourd'hui.
+
+**Résultats** (27 décembre, dans le conteneur, code monté, trois modèles en union, `entrainement/comparer.py`).
+
+| Jeu de test | Données | v3.8 : masquées, fuites, fausses alertes | v3.9 : masquées, fuites, fausses alertes |
+|---|---|---|---|
+| Noms sans mot d'annonce (102 messages) | 64 | 62, 2, 5 | 62, 2, **0** |
+| Noms inconnus des listes (45 messages) | 85 | 85, 0, 0 | 85, 0, 0 |
+| Messages écrits à la main (69 messages) | 100 | 100, 0, 2 | 100, 0, **0** |
+| Messages générés (50 messages) | 71 | 71, 0, 1 | 71, 0, **0** |
+| Contrôle : 150 messages du projet sans nom | 0 | 0 nom vu à tort | 0 nom vu à tort |
+
+Dans les six messages du tableau du besoin, plus aucun mot ordinaire n'est masqué. Ce qui devait l'être le reste :
+`خويا [NOM_1] صيفط ليا الفلوس وما وصلوش`, `…cnss dyali [CNSS_1] ila bghito, ma3ndich l num client hna.`
+
+- **Contrôle neuf** : 70 phrases écrites avant tout réglage et lues seulement à la fin. 50 phrases ordinaires : 10
+  mots masqués à tort en v3.8, 3 en v3.9. 20 phrases avec un nom inventé : 19 noms masqués avant, 19 après ; 3 mots
+  masqués à tort avant, 0 après.
+- **Sonde**, mêmes places qu'un nom : 88 phrases de mots ordinaires, 35 masqués à tort en v3.8, 7 en v3.9. 139
+  phrases de noms inventés (« tarkane », « yufitran », « زلتان »…) : 133 zones de nom masquées sur 142, avant comme après.
+- **Données de validation de l'entraînement** (600 messages générés, 373 noms) : 370 noms masqués avant et après ;
+  35 mots masqués à tort avant, 15 après, dont un nouveau (voir plus bas).
+- **Sans la couche 3**, sur 11 159 textes du dépôt : 121 changent, tous dans les données d'entraînement générées
+  (« m3ak lazem bsr kantfini » n'est plus masqué). Aucun des 6 499 noms étiquetés n'est touché. Les jeux de test,
+  les 50 questions et les documents de la banque ne changent pas.
+- **Risque de confondre un nom avec un mot ordinaire** : sur les 11 750 mots de noms inventés des données
+  d'entraînement, 2 sont pris pour ordinaires (« taban », « tout »). Aucun des 587 prénoms et noms des listes.
+- Le rejeu sans modèle (les sorties enregistrées des trois modèles, rejouées dans le bouclier) et la mesure avec les
+  vrais modèles donnent les mêmes chiffres, ligne pour ligne.
+- **Sur le site** (image reconstruite, bouclier 3.9, filet actif) : 22 phrases, 22 conformes. 12 phrases de mots
+  ordinaires ressortent sans `[NOM]` ; 10 phrases de noms inventés sont masquées (`ana yufitran` -> `ana [NOM_1]`,
+  `c tarkane` -> `c [NOM_1]`, `3andi khoya zoltan obraim f dar` -> `3andi khoya [NOM_1] f dar`).
+- **Agent, vrai modèle externe** (`openai/gpt-oss-120b` par Groq), deux messages. Le modèle a reçu
+  `salam ana [NOM_1], ana deja 3ndi compte 3ndkom, bghit ghir carte jdida…` et `خويا [NOM_1] صيفط ليا الفلوس وما وصلوش، شنو ندير ؟` :
+  les mots ordinaires en clair, les noms masqués, compteur `nb_fuites` à 0. Deux essais, pas une mesure.
+- Tests unitaires : 490 (475 avant, 15 nouveaux dans `test_ner_regles.py`, `test_bouclier.py`, `test_entrainement.py`).
+
+**Ce qui reste vrai.**
+- Un mot ordinaire absent de la liste reste masqué quand un modèle y voit un nom : `ana khlest`, `ana mouwaddaf`,
+  `ana pressé`, `انا ديجا عندي حساب`, `ana taleb w bghit n7el compte jeune`, `إلا بغيتو نجي للوكالة غدا`.
+- Une fausse alerte nouvelle : `معاكم بومهطة زهرة بغيت نسول على الكريدي` donne `… بغيت [NOM_2] على الكريدي`. XLM-R voit un
+  nom dans « نسول » (0,55). Avant, ce mot disparaissait par accident, collé à « بغيت » dans la même zone.
+- Un nom qui est aussi un mot ordinaire, écrit en minuscules, sans annonce forte, et que seul un modèle voit, sort
+  en clair. `ana talib` : étudiant, ou Talib. Même chose pour « fellah », « tajer », « hadi », « dima », « safi ». C'est
+  un choix : les listes traitaient déjà « talib » et « fallah » comme des états. Pour protéger un de ces mots, il
+  suffit de l'ajouter à `mots_courants.AUSSI_DES_NOMS`.
+- Des noms sortaient en clair en v3.8 et sortent toujours : `salam ana yufitran`, `moi yufitran`,
+  `ana tarkane weld belghoz`, `lah y3tik sa7a, tarkane`, `انا زلتان`, `khti tilila ma wslatch liha lcarte`, et les deux
+  du jeu (`lah y3tik sa7a 3la lkhedma. lkhomsi`, `allo, tilila kat3eyyet`). Cette version ne les corrige pas.
+- La liste ne remplace pas un modèle qui connaît la langue. La suite logique : réentraîner le modèle sur place avec
+  des présentations très courtes (« ana X », « c X », « moi X ») et des mots ordinaires aux mêmes places. S'il sépare
+  enfin les deux, la copie à majuscules ne sera plus nécessaire.
+- La sonde, le contrôle neuf et les corrections ont le même auteur. Ce n'est pas une mesure indépendante.
+
 ## Annexe — plateforme Streamlit et console de démonstration (notre variante)
 
 Cette annexe documente la seconde implémentation (`hideme/plateforme/` + `app/streamlit_app.py`),

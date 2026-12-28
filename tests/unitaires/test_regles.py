@@ -133,6 +133,40 @@ def test_filet_forme_cin_reste_etroite(texte):
     assert types(texte, filet=True) == []
 
 
+# -- identifiant dont le numéro commence par un zéro (27 décembre 2026) ----------------------------
+
+@pytest.mark.parametrize("texte, valeur", [
+    ("CIN dyali ZT083336", "ZT083336"),
+    ("ma carte nationale c'est zt 083336", "zt 083336"),
+    ("cin : K036096", "K036096"),
+    ("رقم بطاقتي الوطنية T07742", "T07742"),
+])
+def test_cin_dont_le_numero_commence_par_zero(texte, valeur):
+    assert types(texte) == [("CIN", valeur)]
+
+
+@pytest.mark.parametrize("texte, valeur", [
+    ("bh083336", "bh083336"),                               # tapé seul, en réponse à « quel est votre CIN ? »
+    ("ana ZT083336 w bghit nchouf solde", "ZT083336"),
+    ("ZT-083336", "ZT-083336"),
+    ("BH 083336", "BH 083336"),                             # avec un espace : pris quand c'est tout le message
+    ("bh 083336.", "bh 083336"),
+])
+def test_filet_identifiant_qui_commence_par_zero(texte, valeur):
+    assert types(texte) == []
+    assert types(texte, filet=True) == [("NUMERO", valeur)]
+
+
+@pytest.mark.parametrize("texte", [
+    "de 15000", "b 20000", "le 05000",        # un petit mot devant un nombre n'est pas un préfixe de CIN
+    "DH 15000", "dh 05000",                   # ni la monnaie
+    "j ai payé 05000 dh", "virement de 05000 dh", "code 01234",
+    "ana zt 083336 w bghit",                  # limite connue : la forme espacée au milieu d'une phrase, sans mot d'annonce
+])
+def test_filet_forme_espacee_reste_lisible(texte):
+    assert types(texte, filet=True) == []
+
+
 def test_filet_ne_touche_pas_ce_qui_est_deja_pris():
     t = "tel 0612345678 et rib 007810000012345678901255"
     assert [x for x, _ in types(t, filet=True)] == ["RIB", "TEL"]

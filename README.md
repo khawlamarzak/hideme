@@ -262,7 +262,7 @@ ce cas la couche 3 n'existe que dans l'image Docker.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-make test       # 405 tests, environ 25 secondes, aucun modèle
+make test       # 490 tests, environ 25 secondes, aucun modèle
 make local      # http://localhost:8000, mode démo, modèle scripté
 ```
 
@@ -379,13 +379,26 @@ entraîné sur place. Une « fuite » est une donnée laissée entièrement en c
 
 Temps par message, machine au repos : environ 200 à 230 ms en v3.6, 280 à 330 ms en v3.7.
 
+**v3.8 (27 décembre 2026).** Quatre fuites trouvées en essayant le projet sont fermées : un CIN dont le numéro
+commence par un zéro (`ZT083336`), une adresse sans numéro (`casa gauthier rue theophile`), le second lieu après
+« 7da » ou « près de », et un nom suivi d'une adresse en écriture arabe. Mêmes jeux, mêmes trois modèles : 62, 2, **5**
+— 85, 0, 0 — 100, 0, 2 — 71, 0, 1, et toujours 0 nom vu à tort dans le contrôle. Aucune fuite en plus, une fausse
+alerte en moins. Le détail est dans le journal.
+
+**v3.9 (27 décembre 2026).** Les mots ordinaires que les modèles prenaient pour des noms (`ana deja 3ndi compte`,
+`صيفط ليا الفلوس`, `3andi amal`) restent lisibles. La règle : un mot ordinaire connu, écrit en minuscules, n'est pas un
+nom sur la seule parole d'un modèle. La liste est celle des données d'entraînement
+([`hideme/detecteurs/mots_courants.py`](hideme/detecteurs/mots_courants.py)). Mêmes jeux, mêmes trois modèles :
+62, 2, **0** — 85, 0, 0 — 100, 0, **0** — 71, 0, **0**, et 0 nom vu à tort dans le contrôle. Aucun nom perdu. Sur 70
+phrases écrites avant tout réglage : 13 mots masqués à tort avant, 3 après.
+
 Avec le filet de sécurité (réglage de l'API), le rappel reste à 100 % et les références (numéro de client, de
 contrat, de virement) sont masquées elles aussi : 12 à 25 par jeu, comptées comme fausses alertes par la mesure.
 Sans la couche 3, le jeu « noms inconnus » tombe à 68 % : c'est pour cela que la production la rend obligatoire.
 
 Agent, 20 scénarios, modèle scripté, avec la couche 3 : **0 vraie valeur vue par le modèle externe**.
 
-Tests unitaires : 405, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py))
+Tests unitaires : 490, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py))
 et 36 sur le visa de données ([`tests/unitaires/test_visa.py`](tests/unitaires/test_visa.py)).
 Une partie lance les vrais serveurs MCP. Chaque chemin de fuite a son test, et la même attaque est rejouée avec la
 passerelle d'avant R8 pour montrer qu'elle réussit sans la règle.
@@ -435,8 +448,14 @@ ne sont donc plus neutres. La vraie mesure est un jeu écrit par des personnes e
   entraîné sur place (v3.7), un nom de tiers sans mot d'annonce est trouvé le plus souvent (58 sur 60 dans notre
   jeu), mais `hna tarkane`, `allo, tilila kat3eyyet` et une signature comme `lah y3tik sa7a. lkhomsi` sortent
   encore en clair. Aucun des trois modèles n'est entraîné à reconnaître un lieu en darija.
-- **Le modèle entraîné masque parfois un mot ordinaire** : `3andi amal`, `ila bghito`. Le modèle externe lit alors
-  `[NOM_1]` à la place et peut mal comprendre la demande. Sans ce modèle, le service revient exactement à la v3.6.
+- **Un quartier seul reste lisible, une voie nommée ne l'est plus (v3.8).** `hay tamaris`, `derb sultan` : lisibles,
+  c'est la règle du projet. `rue des tamaris`, `bd tamaris` : masqués. Restent lisibles : un lieu sans mot qui le
+  rattache à la personne (`ana men Taskourt`), une voie avec un article en minuscules (`je suis sur la rue tamaris`),
+  et un CIN écrit avec un espace au milieu d'une phrase, sans mot d'annonce (`ana zt 083336 w bghit`).
+- **Un mot ordinaire absent de la liste peut encore être masqué (v3.9).** `ana khlest`, `ana mouwaddaf`,
+  `ana pressé` : un modèle y voit un nom, et la liste des mots ordinaires ne les connaît pas. Le modèle externe lit
+  alors `[NOM_1]` à la place. À l'inverse, un nom qui est aussi un mot ordinaire (`ana talib`), écrit en minuscules
+  et sans mot d'annonce, reste lisible.
 - **Un visiteur ne retrouve pas ses propres mots d'un message à l'autre.** Rien ne prouve que la personne qui écrit
   maintenant est celle qui écrivait avant : la réponse ne lui rend que l'échange en cours, et le modèle lit
   « (donnée expirée) » à la place de ce qu'elle avait écrit plus tôt. Il lui demande de le réécrire. C'est le prix

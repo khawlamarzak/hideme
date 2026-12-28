@@ -101,13 +101,20 @@ _RE_MONTANT_FINAL = re.compile(r"(?:(?<=\s)|^)(?:\d{1,3}(?: \d{3})+|\d+)$")
 _RE_MONNAIE = re.compile(r"\s*(?:dhs?|mad|dirhams?|درهم|دراهم|€|eur|euros?)(?![^\W\d_])", re.IGNORECASE)
 # Filet, forme d'un CIN sans mot de contexte : 1 ou 2 lettres collées à 5 ou 6 chiffres (« ana BK123456 »). Avec 7
 # chiffres ou plus, RE_FILET le prend déjà. La forme espacée (« BK 123456 ») n'y est pas : « de 15000 » lui ressemble.
-RE_FILET_CIN = re.compile(r"(?<![A-Za-z0-9])(?!dh\d)[A-Za-z]{1,2}-?[1-9]\d{4,5}(?![A-Za-z0-9])", re.IGNORECASE)
+# Le premier chiffre peut être un zéro. Jusqu'au 27 décembre 2026 il devait aller de 1 à 9 : « bh083336 » tapé seul,
+# et même « CIN dyali ZT083336 », partaient en clair.
+RE_FILET_CIN = re.compile(r"(?<![A-Za-z0-9])(?!dh\d)[A-Za-z]{1,2}-?\d{5,6}(?![A-Za-z0-9])", re.IGNORECASE)
+# Le message entier est un identifiant écrit avec un espace : « BH 083336 », la réponse à « quel est votre CIN ? ».
+# Hors de ce cas la forme espacée reste lisible. Un petit mot en minuscules devant le nombre n'est pas un préfixe de
+# CIN (« de 15000 », « b 20000 ») ; « dh » ne l'est jamais.
+RE_CIN_SEUL = re.compile(r"\s*(([A-Za-z]{1,2})[ -]\d{5,6})\s*[.!]?\s*")
+_PETITS_MOTS = set("a b d f l m n w x y de du le la au en ou et un no nr ne je tu il on ma ta sa si ya wa fi li mn km kg ha ok".split())
 RE_CNSS = re.compile(r"(?<![A-Za-z\d])(?:\d ?){7,9}\d(?![A-Za-z\d])")   # 8 à 10 chiffres, espaces tolérés
 
 # Chiffres arabes orientaux (٠١٢٣٤٥٦٧٨٩ et ۰..۹) -> chiffres ASCII. Même longueur, donc mêmes positions.
 _CHIFFRES_ARABES = {ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")}
 _CHIFFRES_ARABES.update({ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")})
-RE_CIN = re.compile(r"(?<![A-Za-z\d])[A-Za-z]{1,2}[ -]?[1-9]\d{4,6}(?![A-Za-z\d])")
+RE_CIN = re.compile(r"(?<![A-Za-z\d])[A-Za-z]{1,2}[ -]?\d{5,7}(?![A-Za-z\d])")   # le premier chiffre peut être un zéro
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MOIS = r"(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)"
 RE_DATE = re.compile(
@@ -333,6 +340,12 @@ def filet(texte_original, reserve):
     for m in RE_FILET_CIN.finditer(texte):
         if _libre(pris, m.start(), m.end()):
             ajouter(m.start(), m.end())
+            pris.append((m.start(), m.end()))
+    seul = RE_CIN_SEUL.fullmatch(texte)
+    if seul and _libre(pris, seul.start(1), seul.end(1)):
+        lettres = seul.group(2)
+        if lettres.lower() != "dh" and (lettres.isupper() or lettres.lower() not in _PETITS_MOTS):
+            ajouter(seul.start(1), seul.end(1))
 
     return sorted(trouves, key=lambda e: e["debut"])
 

@@ -64,3 +64,23 @@ def test_mots_ordinaires_jamais_etiquetes():
         assert mots_courants.phrase(rng, rng.choice(["darija", "fr", "ar", "mixte"])).strip()
     seuls = [e for e in _exemples() if not e["spans"]]
     assert any(e["texte"].lower().startswith(("ana ", "c ", "hna ", "je suis ")) for e in seuls)   # à la place d'un nom
+
+
+def test_une_seule_liste_de_mots_ordinaires():
+    """Depuis la version 3.9 le bouclier se sert des mêmes mots que les données d'entraînement : une seule liste, dans
+    hideme/detecteurs/, et l'ancien module `mots_courants` y renvoie."""
+    import mots_courants
+    from hideme.detecteurs import mots_courants as source
+    assert mots_courants.TOUS is source.TOUS and mots_courants.DARIJA is source.DARIJA
+    assert mots_courants.verbe is source.verbe and mots_courants.phrase is source.phrase
+
+
+def test_verbe_fabrique():
+    from hideme.detecteurs import mots_courants as source
+    for mot in ("kat3tini", "mchit", "bdelt", "sowelt", "fhemt", "nsit", "bghiti", "9rina", "ntsabtou"):
+        assert source.verbe_fabrique(mot), mot
+    for mot in ("tarkane", "yufitran", "khawla", "othmane", "taji", "amal", "bennani"):
+        assert not source.verbe_fabrique(mot), mot
+    rng = random.Random(4)
+    colles = [v for v in (source.verbe(rng) for _ in range(500)) if " " not in v]
+    assert sum(source.verbe_fabrique(v) for v in colles) > 0.9 * len(colles)   # ce que le générateur fabrique, la règle le reconnaît

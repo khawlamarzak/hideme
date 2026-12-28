@@ -323,3 +323,187 @@ def test_nom_annonce_s_arrete_avant_la_suite():
 ])
 def test_parler_de_son_nom_n_est_pas_donner_son_nom(texte):
     assert masque(texte) == texte
+
+
+# -- voie nommée, second lieu, écriture arabe (27 décembre 2026) -----------------------------------
+# Les noms de lieux et de personnes de ces tests sont inventés : aucun n'est dans les listes.
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("casa bourgogne rue des tamaris", "[ADRESSE_1]"),                     # la ville et le quartier écrits avant la voie
+    ("casa gauthier rue theophile", "[ADRESSE_1]"),
+    ("j'habite rue tamaris, merci", "j'habite [ADRESSE_1], merci"),
+    ("RUE DES TAMARIS CASA", "[ADRESSE_1]"),
+    ("zen9at tamaris", "[ADRESSE_1]"),
+    ("bd tamaris", "[ADRESSE_1]"),
+    ("Résidence Tamaris", "[ADRESSE_1]"),
+    ("زنقة التمر الأزرق", "[ADRESSE_1]"),
+    ("Av Hassan II", "[ADRESSE_1]"),                                       # le numéro du souverain fait partie du nom
+    ("avenue Taskourt 14 merci", "[ADRESSE_1] merci"),                     # celui de la maison aussi
+])
+def test_voie_nommee_sans_numero_ni_mot_d_annonce(texte, attendu):
+    assert masque(texte) == attendu
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("sakna f douar Imlilène 7da Taskourt.", "sakna f [ADRESSE_1]."),
+    ("sakna 7da Taskourt", "sakna 7da [ADRESSE_1]"),
+    ("j'habite près de Taskourt", "j'habite près de [ADRESSE_1]"),
+    ("j'habite à côté d'Imlilène", "j'habite à côté d'[ADRESSE_1]"),
+    ("ساكن في دوار تاسكورت قرب إمليل", "ساكن في [ADRESSE_1]"),
+])
+def test_lieu_qui_situe_l_adresse(texte, attendu):
+    assert masque(texte) == attendu
+
+
+@pytest.mark.parametrize("texte", [
+    "la rue est bloquée", "j'ai trouvé la carte dans la rue", "rue principale", "le bd est bloqué",
+    "crédit pour résidence secondaire", "certificat de résidence", "je suis av mon frère",
+    "f had derb kayn chefara", "f zen9a kaynin chefara", "le quartier est calme", "في حي شعبي",
+    "hay tamaris",                                   # un quartier seul reste lisible (règle du projet)
+    "kayn chi GAB f hay mohammadi ?",                # l'adresse d'une agence est publique
+    "wach kayna chi agence f bd zerktouni ?",
+    "j'habite à côté de l'agence", "j'habite près de Casablanca",
+])
+def test_voie_ou_quartier_qui_reste_lisible(texte):
+    assert masque(texte) == texte
+
+
+def test_l_etat_de_la_voie_et_le_montant_ne_sont_pas_dans_l_adresse():
+    assert masque("bd zerktouni bloqué") == "[ADRESSE_1] bloqué"
+    assert masque("rue Tamaris 500 dh") == "[ADRESSE_1] 500 dh"
+
+
+def test_nom_et_adresse_en_arabe_dans_la_meme_phrase():
+    texte = "اسمي زلتان أوبرايم وأسكن في زنقة التمر الأزرق رقم 9 وهاتفي 0677889900"
+    resultat, table = bouclier.masquer(texte)
+    assert resultat == "اسمي [NOM_1] وأسكن في [ADRESSE_1] وهاتفي [TEL_1]"
+    assert table == {"[NOM_1]": "زلتان أوبرايم", "[ADRESSE_1]": "زنقة التمر الأزرق رقم 9", "[TEL_1]": "0677889900"}
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("السلام عليكم، سميتي لمياء السعدي وبغيت نشوف الحساب", "السلام عليكم، سميتي [NOM_1] وبغيت نشوف الحساب"),
+    ("سميتي زلتان بغيت نبدل الكارط", "سميتي [NOM_1] بغيت نبدل الكارط"),
+    ("اسمي زلتان أوبرايم شكرا", "اسمي [NOM_1] شكرا"),
+    ("انا مريض وبغيت نسول على الحساب", "انا مريض وبغيت نسول على الحساب"),          # « على » (sur) n'est pas le prénom « علي »
+    ("اسمي علي بنعيسى", "اسمي [NOM_1]"),                                             # le prénom, lui, reste masqué
+])
+def test_mot_arabe_de_la_suite_jamais_dans_le_nom(texte, attendu):
+    assert masque(texte) == attendu
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("درت وكالة ل زلتان أوبرايم على الحساب ديالي", "درت وكالة ل [NOM_1] على الحساب ديالي"),
+    ("dert wakala l zoltan obraim 3la lcompte", "dert wakala l [NOM_1] 3la lcompte"),
+    ("procuration au nom de Zoltan Obraim", "procuration au nom de [NOM_1]"),
+    ("درت وكالة ل خويا على الحساب", "درت وكالة ل خويا على الحساب"),                # un proche, pas un nom
+    ("procuration à durée limitée", "procuration à durée limitée"),
+])
+def test_nom_de_la_personne_qui_recoit_la_procuration(texte, attendu):
+    assert masque(texte) == attendu
+
+
+def _vu_par_un_modele(texte, valeur):
+    """Ce que garde le post-traitement quand un modèle de la couche 3 étiquette `valeur` comme une personne."""
+    from hideme.detecteurs import noms
+    d = texte.index(valeur)
+    vu = [{"type": "NOM", "debut": d, "fin": d + len(valeur), "valeur": valeur, "score": 0.9}]
+    return [x["valeur"] for x in noms.post_traiter(texte, vu, [])]
+
+
+def test_un_quartier_designe_n_est_pas_une_personne():
+    """Rendu par les vrais modèles le 27 décembre 2026 : « hay tamaris » sortait en `[NOM_1]`."""
+    assert _vu_par_un_modele("hay tamaris", "hay tamaris") == []
+    assert _vu_par_un_modele("kayn chi GAB f hay tamaris ?", "tamaris") == []
+    assert _vu_par_un_modele("f derb lfouqara kayn chefara", "lfouqara") == []
+    assert _vu_par_un_modele("smiti hayat tazi", "hayat tazi") == ["hayat tazi"]      # « hayat » n'est pas « hay »
+    assert _vu_par_un_modele("je suis av karim", "karim") == ["karim"]                # « av » veut aussi dire « avec »
+
+
+def test_un_proche_designe_par_son_lien_n_est_pas_un_nom():
+    """Rendu par les vrais modèles le 27 décembre 2026 : dans « درت وكالة ل خويا », « خويا » sortait en `[NOM_1]`."""
+    assert _vu_par_un_modele("درت وكالة ل خويا على الحساب", "خويا") == []
+    assert _vu_par_un_modele("khoya ouissal sift liya flous", "khoya ouissal") == ["ouissal"]
+    assert _vu_par_un_modele("mama kelthoum bghat compte", "mama kelthoum") == ["kelthoum"]
+    assert _vu_par_un_modele("خويا كريم دار ليا حوالة", "خويا كريم") == ["كريم"]     # ni le lien, ni le verbe qui suit
+
+
+def test_le_nom_s_arrete_avant_la_suite_de_la_phrase_arabe():
+    """Rendu par les vrais modèles le 27 décembre 2026 : « كريم دار ليا حوالة » sortait en un seul `[NOM_1]`."""
+    assert _vu_par_un_modele("خويا كريم دار ليا حوالة", "كريم دار ليا حوالة") == ["كريم"]
+    assert _vu_par_un_modele("ولدي لطيفة دار ليا حوالة وما وصلوش", "لطيفة دار ليا حوالة") == ["لطيفة"]
+    assert _vu_par_un_modele("سميتي زلتان أوبرايم بغيت نبدل الكارط", "زلتان أوبرايم بغيت نبدل") == ["زلتان أوبرايم"]
+    assert _vu_par_un_modele("اسمي عبد الرحمان بنعيسى", "عبد الرحمان بنعيسى") == ["عبد الرحمان بنعيسى"]   # rien à couper
+
+
+@pytest.mark.parametrize("texte", [
+    "la rue est bloquée, je suis à Casablanca",                  # avant le 27 décembre 2026 : « la [ADRESSE_1] »
+    "le quartier est calme mais je préfère Rabat",
+    "j'ai perdu ma carte dans la rue hier à Casablanca",
+    "f had derb kayn chefara f casa",
+    "la rue est bloquée à Casablanca",
+])
+def test_une_phrase_avec_une_voie_et_une_ville_n_est_pas_une_adresse(texte):
+    assert masque(texte) == texte
+
+
+def test_l_adresse_reste_masquee_a_cote_d_une_zone_refusee():
+    assert masque("le guichet de Hay Salam, j'habite chari3 Ibn Batouta, Hay Al Qods, Guelmim") \
+        == "le guichet de Hay Salam, j'habite [ADRESSE_1]"
+    assert masque("rue ibn sina, je suis à Casablanca") == "[ADRESSE_1], je suis à Casablanca"
+    assert masque("j'habite 12 rue ibn sina et je travaille à Casablanca") == "j'habite [ADRESSE_1]"   # après « j'habite », on ne doute pas
+
+
+# ---------------------------------------------------------------------------
+# Version 3.9 : les mots ordinaires (hideme/detecteurs/mots_courants.py)
+# ---------------------------------------------------------------------------
+def _ordinaire(texte, mot):
+    from hideme.detecteurs import listes
+    d = texte.index(mot)
+    return listes.mot_ordinaire(texte, d, d + len(mot))
+
+
+@pytest.mark.parametrize("texte", [
+    "ana vraiment w bghit nchouf lcompte dyali",       # avant le 27 décembre 2026 : « ana [NOM_1] w bghit… »
+    "ana content w bghit nchouf lcompte dyali",
+    "ana fer7an w bghit nchouf lcompte dyali",
+    "ana nsit w bghit nchouf lcompte dyali",
+    "salam, m3akom chokran bzaf",
+])
+def test_une_annonce_faible_ne_fait_pas_un_nom_d_un_mot_ordinaire(texte):
+    assert masque(texte) == texte
+
+
+def test_une_annonce_faible_garde_le_nom_inconnu():
+    assert masque("ana tarkane w bghit nchouf lcompte dyali") == "ana [NOM_1] w bghit nchouf lcompte dyali"
+    assert masque("salam ana ouissal bghit compte") == "salam ana [NOM_1] bghit compte"
+    assert masque("ana amal w bghit nchouf lcompte dyali") == "ana [NOM_1] w bghit nchouf lcompte dyali"   # prénom connu
+
+
+def test_une_annonce_forte_fait_un_nom_de_n_importe_quel_mot():
+    """La règle des mots ordinaires ne touche pas « smiti », « je m'appelle » : là, le client annonce un nom."""
+    assert masque("smiti fer7an") == "smiti [NOM_1]"
+    assert masque("je m'appelle deja") == "je m'appelle [NOM_1]"
+
+
+def test_mot_ordinaire():
+    assert _ordinaire("ana deja 3ndi compte", "deja")
+    assert _ordinaire("ana mchit l lagence", "mchit")              # verbe fabriqué : mchi + t
+    assert _ordinaire("ana nsit lcode", "nsit")                    # nsa -> nsit
+    assert _ordinaire("صيفط ليا الفلوس", "ليا")
+    assert _ordinaire("c l'agence li ghalta", "l'agence")
+    # la majuscule qui ne dit rien : début de phrase, message tout en majuscules, nom commun après son article
+    assert _ordinaire("Deja 3ndi compte", "Deja") and _ordinaire("merci. Tahiyati", "Tahiyati")
+    assert _ordinaire("ANA DEJA 3NDI COMPTE", "DEJA")
+    assert _ordinaire("avalée par le Guichet", "Guichet")
+    # la majuscule choisie par le client
+    assert not _ordinaire("ana Deja 3ndi compte", "Deja") and not _ordinaire("ana DEJA 3ndi compte", "DEJA")
+    # un mot inconnu, un prénom des listes, un mot à double sens
+    for texte, mot in (("ana yufitran", "yufitran"), ("ana tarkane", "tarkane"), ("3andi amal", "amal"),
+                       ("عمر جا", "عمر"), ("ana ghali", "ghali"), ("ya latif", "latif"), ("ana taji", "taji")):
+        assert not _ordinaire(texte, mot), mot
+
+
+def test_aucun_nom_des_listes_n_est_un_mot_ordinaire():
+    from hideme.detecteurs import listes
+    for nom in sorted(listes.PRENOMS_SET | listes.NOMS_SET):
+        assert not listes.mot_ordinaire(nom, 0, len(nom)), nom

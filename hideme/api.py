@@ -81,7 +81,7 @@ from pydantic import BaseModel  # noqa: E402
 from hideme import bouclier, config as configuration  # noqa: E402
 from hideme.magasin import Compteurs, LimiteDebit, Magasin  # noqa: E402
 
-VERSION = "3.7"
+VERSION = "3.9"
 STATIQUE = Path(__file__).resolve().parent / "static"
 TAILLE_MAX_CORPS = 256 * 1024          # octets : aucune requête légitime n'approche cette taille
 MAX_ENTREES_TABLE = 500                # table fournie par l'appelant à /restaurer

@@ -13,6 +13,9 @@ Trois corrections, décidées après la lecture des détails du 11 décembre 202
    ou mot connu des listes, ou signature en fin de phrase en minuscules (abdelhadi guerraoui.).
    On ne traverse jamais une ponctuation ni une zone déjà masquée.
 
+4. mots ordinaires (27 décembre 2026) : un mot ordinaire connu, écrit en minuscules, n'est pas un nom sur la seule
+   parole d'un modèle (« ana deja 3ndi compte », « صيفط ليا الفلوس »). Voir `listes.mot_ordinaire`.
+
 Tout est purement lexical, sans modèle : c'est rapide et facile à expliquer devant un jury.
 """
 
@@ -36,11 +39,28 @@ sifr wa7ed wahed jouj tlata rb3a khamsa setta sb3a tmnya ts3oud 3achra
 bnt bint bent weld wld id identifiant
 urgent normal grave kart lkart فالكارط الكارط كارط لاكارط الحساب فالحساب
 """.split()) | listes._PARLE_DU_NOM
+# Verbes courants de la darija en écriture arabe, à la 3e personne : ce qu'a fait la personne qu'on vient de nommer
+# (« كريم دار ليا حوالة » : Karim m'a fait un virement). MOTS_EXCLUS a déjà les mêmes en lettres latines (dar, sift, gal…).
+VERBES_ARABES = set("""دار دارت دارو صيفط صيفطت صيفطات سيفط عطا عطات عطاني قال قالت قالو جا جات جاو مشا مشات خدا خدات
+بغا بغات بغاو""".split())
+MOTS_EXCLUS |= VERBES_ARABES
+
+
+# Un proche désigné par son lien (« khoya », « mrati », « خويا », « الواليدة ») : jamais un nom. Vu le 27 décembre 2026
+# avec les vrais modèles : dans « درت وكالة ل خويا », « خويا » (mon frère) sortait en `[NOM_1]`.
+_RE_PROCHE = re.compile(listes._PROCHE, re.IGNORECASE)
+# « hay tamaris », « f derb lfouqara » : ce qui suit un de ces mots est un quartier, pas une personne. Seuls les mots
+# qui n'ont pas d'autre sens y sont : « av » veut aussi dire « avec » (« je suis av karim »).
+DESIGNATEURS_DE_QUARTIER = {"hay", "7ay", "hayy", "derb", "douar", "dowar", "douwar", "quartier", "lotissement",
+                            "حي", "درب", "دوار", "تجزئة"}
 
 
 def _exclu(n):
-    """Mot outil, ou nom commun avec le préfixe darija « l » (lcarte, lcheque, lcompte)."""
-    return n in MOTS_EXCLUS or (len(n) > 3 and n[0] == "l" and n[1:] in MOTS_EXCLUS)
+    """Mot outil, ou nom commun avec le préfixe darija « l » (lcarte, lcheque, lcompte), ou mot arabe qui continue la
+    phrase (« وبغيت », « وأسكن » : avant le 27 décembre 2026 ils étaient pris pour un nom de famille après un prénom),
+    ou proche désigné par son lien."""
+    return (n in MOTS_EXCLUS or (len(n) > 3 and n[0] == "l" and n[1:] in MOTS_EXCLUS) or listes.suite_arabe(n)
+            or _RE_PROCHE.fullmatch(n) is not None)
 
 _MOT = r"[^\s,.;:!?()\[\]\"'«»<>/|\\،؛]+"
 _RE_APRES = re.compile(r"[ \t]+(" + _MOT + ")")
@@ -69,6 +89,21 @@ def _casse(mot):
     if lettres[0].isupper():
         return "titre"
     return None
+
+
+# ---------------------------------------------------------------------------
+# Mots ordinaires : ce qu'un modèle n'a pas le droit de transformer en nom
+# ---------------------------------------------------------------------------
+_BORDS = ",.;:!?()[]\"«»،؛…"
+_RE_JETON = re.compile(r"\S+")
+
+
+def que_des_mots_ordinaires(texte, debut, fin):
+    """Vrai si la zone, élargie aux mots entiers, n'est faite que de mots ordinaires et de mots outils : « Ana bdelt »,
+    « ana deja », le « ل » de « ليا ». Un seul mot inconnu suffit à garder la zone (« karim deja », « ana tarkane »)."""
+    debut, fin = _aligner(texte, debut, fin)
+    jetons = [(debut + m.start(), debut + m.end()) for m in _RE_JETON.finditer(texte[debut:fin])]
+    return bool(jetons) and all(_exclu(_normal(texte[d:f].strip(_BORDS))) or listes.mot_ordinaire(texte, d, f) for d, f in jetons)
 
 
 def fusionner(texte, spans):
@@ -123,6 +158,18 @@ def rogner(texte, span):
     return s
 
 
+def couper_avant_la_suite(texte, s):
+    """« كريم دار ليا حوالة » : en écriture arabe, un modèle étiquette parfois le nom ET la fin de la phrase (vu le
+    27 décembre 2026). Le nom s'arrête avant le premier mot qui continue la phrase : un verbe courant, « بغيت », « رقم »…
+    Le premier mot n'est pas regardé : `rogner` s'occupe des bords. Renvoie le span raccourci, ou le même."""
+    for m in re.finditer(_MOT, s["valeur"]):
+        n = _normal(m.group())
+        if m.start() > 0 and (n in VERBES_ARABES or listes.suite_arabe(n)):
+            fin = s["debut"] + len(s["valeur"][:m.start()].rstrip())
+            return rogner(texte, {**s, "fin": fin, "valeur": texte[s["debut"]:fin]})
+    return s
+
+
 def _que_des_lieux(valeur):
     """« Californie », « Maarif Casablanca » : un modèle NER prend parfois un lieu pour une personne. Une ville ou
     un quartier seul n'est pas une donnée personnelle (règle du projet). On ne jette rien si un des mots est aussi
@@ -154,10 +201,18 @@ def _morceau_de_lieu(texte, s):
     return False
 
 
+def _quartier_designe(texte, s):
+    """« hay tamaris » : un modèle NER prend parfois le quartier pour une personne. Vrai si la zone commence par un
+    désignateur de quartier, ou le suit directement. Un quartier seul reste lisible (règle du projet) ; rattaché à la
+    personne (« sakna f hay tamaris »), les listes l'ont déjà masqué comme adresse avant ce passage."""
+    mots = _mots(s["valeur"])
+    return bool(mots) and (_normal(mots[0]) in DESIGNATEURS_DE_QUARTIER or _mot_avant(texte, s["debut"]) in DESIGNATEURS_DE_QUARTIER)
+
+
 def _plausible(mot, span_valeur, loin, apres_prenom=False):
     """Le mot voisin peut-il faire partie du nom ?  loin = caractère au-delà du mot, côté opposé au span."""
     n = _normal(mot)
-    if _exclu(n) or "@" in mot or len(n) < 2:
+    if _exclu(n) or "@" in mot or len(n) < 2 or mot in listes.PREPOSITIONS_ARABES:
         return False
     lettres = len(_RE_LETTRE.findall(mot))
     chiffres = sum(c.isdigit() for c in mot)
@@ -187,7 +242,8 @@ def _mot_avant(texte, pos):
 def _acceptable(mot):
     n = _normal(mot)
     lettres = len(_RE_LETTRE.findall(mot))
-    return not _exclu(n) and "@" not in mot and lettres >= 3 and sum(c.isdigit() for c in mot) <= lettres
+    return (not _exclu(n) and "@" not in mot and lettres >= 3 and sum(c.isdigit() for c in mot) <= lettres
+            and mot not in listes.PREPOSITIONS_ARABES)
 
 
 def etendre(texte, span, occupe):
@@ -229,7 +285,10 @@ def post_traiter(texte, spans_ner, reserve):
     out = []
     for s in fusionner(texte, spans_ner):
         s = rogner(texte, s)
-        if s is None or (s["type"] == "NOM" and (_que_des_lieux(s["valeur"]) or _morceau_de_lieu(texte, s))):
+        if s is not None and s["type"] == "NOM":
+            s = couper_avant_la_suite(texte, s)
+        if s is None or (s["type"] == "NOM" and (_que_des_lieux(s["valeur"]) or _morceau_de_lieu(texte, s)
+                                                 or _quartier_designe(texte, s))):
             continue
         if s["type"] == "NOM":
             s = etendre(texte, s, occupe)

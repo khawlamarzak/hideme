@@ -23,6 +23,8 @@ API :
 import re
 import unicodedata
 
+from hideme.detecteurs import mots_courants
+
 # ---------------------------------------------------------------------------
 # 1. Listes
 # ---------------------------------------------------------------------------
@@ -113,7 +115,7 @@ cin rib tel tele num nmra numero numéro rqm carte compte iban mail email adress
 hna howa hiya homa je tu il elle on nous vous ils et est a à au aux pour par sur avec sans que qui
 rah ra rani raha ghadi ghir bzaf daba lbare7 lbar7 lyoum ghda salam bonjour bonsoir merci svp
 sakna saken sakn mzyoud mzyouda khoya khouti khti wldi bnti bba mama
-m3ak m3akom m3akoum m3aya m3ana m3ah m3aha m3ahom""".split())
+m3ak m3akom m3akoum m3aya m3ana m3ah m3aha m3ahom على إلى الى""".split())
 
 
 VILLES = """
@@ -274,8 +276,8 @@ MOTS_ADRESSE = ["rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "z
                 "zenqat", "chari3", "char3", "charia", "7ay", "hayy", "3imara", "3omara", "iqama", "i9ama", "cite", "cité",
                 "derb", "avenue", "av", "bd", "boulevard", "lot",
                 "lotissement", "hay", "quartier", "résidence", "residence", "res", "imm", "immeuble",
-                "appt", "appartement", "villa", "bloc", "secteur", "km",
-                "درب", "زنقة", "شارع", "حي", "إقامة", "اقامة", "عمارة", "تجزئة", "شقة", "فيلا"]
+                "appt", "appartement", "villa", "bloc", "secteur", "km", "douar", "dowar", "douwar",
+                "درب", "زنقة", "شارع", "حي", "إقامة", "اقامة", "عمارة", "تجزئة", "شقة", "فيلا", "دوار"]
 
 # ---------------------------------------------------------------------------
 # 2. Normalisation
@@ -407,13 +409,24 @@ def _libre(reserve, debut, fin):
 # Mots qui annoncent une adresse de résidence (« sakna f casa jamila 5 rue 189 ») : contexte, jamais masqués.
 CUES_RESIDENCE = ["sakna", "saken", "sakn", "sakin", "sakna f", "kanskon", "kanskn", "kansken", "3ayech", "3aych",
                   "habite", "j'habite", "jhabite", "domicile", "domicilié", "domiciliee", "domiciliée", "adresse",
-                  "adressa", "adress", "ساكن", "ساكنة", "كنسكن", "عنواني", "عنوان", "عنوان ديالي"]
+                  "adressa", "adress", "ساكن", "ساكنة", "كنسكن", "عنواني", "عنوان", "عنوان ديالي",
+                  "أسكن", "اسكن", "نسكن", "أقطن", "اقطن", "مقيم", "مقيمة", "قاطن", "قاطنة"]
+# « و » ou « ف » collé devant le mot arabe (« وأسكن في… ») : la conjonction ne cache pas le mot de résidence.
 RE_CUE_RESIDENCE = re.compile(
-    r"(?<![^\W\d_])(?:" + "|".join(re.escape(c) for c in sorted(CUES_RESIDENCE, key=len, reverse=True))
+    r"(?<![^\W\d_])[وف]?(?:" + "|".join(re.escape(c) for c in sorted(CUES_RESIDENCE, key=len, reverse=True))
     + r")\b\s*(?:(?:f|fi|fe|b|bi|à|a|au|en|dans|l|lla|hia|hiya|est|:|=|ديال|في|ف|هي)\s+)*", re.IGNORECASE)
 _RE_PREPOSITION_DE_LIEU = re.compile(r"(?:^|\s)(?:f|fi|fe|b|bi|à|au|في|ف)\s+$", re.IGNORECASE)
 RE_LIEU_ICI = re.compile(rf"(?:{VILLES_RE}|{QUARTIERS_RE})(?![^\W\d_])", re.IGNORECASE)
 RE_TOKEN = re.compile(r"\s*([^\W_]+)")
+# « à côté de », « 7da », « 9rib l » : le lieu qui suit situe l'adresse, il en fait partie (« douar X 7da Y »). Ajouté le
+# 27 décembre 2026 : dans « sakna f douar Imlilène 7da Taskourt », le second lieu sortait en clair. Après « habite »,
+# le « à » ou le « en » a pu être lu avec le mot de résidence : il est facultatif ici.
+RE_PRES_DE = re.compile(
+    r"\s*,?\s*(?<![^\W_])(?:7da|hda|9ri(?:b|ba)\s+(?:l|li|men|mn)|qri(?:b|ba)\s+(?:l|li|men|mn)|9oddam|9eddam|qoddam|b?jnb|b?janb"
+    r"|pr[èe]s\s+d(?:e|u|es|['’])|proche\s+d(?:e|u|es|['’])|(?:[àa]\s+)?c[ôo]t[ée]\s+d(?:e|u|es|['’])"
+    r"|(?:[àa]\s+)?proximit[ée]\s+d(?:e|u|es|['’])|(?:en\s+)?face\s+(?:d(?:e|u|es|['’])|[àa]|au)|derri[èe]re|devant"
+    r"|حدا|قرب|بالقرب\s+من|بجانب|جنب|أمام|امام|قدام|خلف)(?:(?<=['’])|(?![^\W_]))\s*", re.IGNORECASE)
+_RE_ARABE = re.compile(r"[\u0600-\u06FF]")
 _STOP_ADRESSE = None
 
 
@@ -428,7 +441,8 @@ def _stop_adresse():
         stop |= CUES_NOM
         stop |= {"3ayto", "3ayet", "3ayt", "3aytou", "3ayti", "appelez", "appelle", "call", "contact", "contactez",
                  "tel", "tél", "telephone", "téléphone", "portable", "gsm", "whatsapp", "mail", "email", "merci",
-                 "bghit", "brit", "3afak", "svp", "stp", "daba", "ghadi", "ila", "wach", "chno", "kifach", "kif"}
+                 "bghit", "brit", "3afak", "svp", "stp", "daba", "ghadi", "ila", "wach", "chno", "kifach", "kif",
+                 "شكرا", "عفاك", "بغيت", "اريد", "عندي", "لدي", "من", "في", "مع", "هو", "هي"}
         _STOP_ADRESSE = stop
     return _STOP_ADRESSE
 
@@ -448,11 +462,38 @@ CUES_NOM = {"smiti", "smiya", "smiyti", "smit", "smitek", "smito", "smitha", "sm
 DESIGNATEURS = {"derb", "hay", "7ay", "hayy", "rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "zn9at", "znqa",
                 "znqat", "zan9a", "zan9at", "zenqat", "avenue", "av", "bd", "boulevard", "lot", "lotissement", "quartier",
                 "cite", "cité", "secteur", "residence", "résidence", "res", "iqama", "i9ama", "chari3", "char3", "charia",
-                "villa", "حي", "درب", "زنقة", "شارع", "تجزئة", "إقامة", "اقامة"}
+                "villa", "douar", "dowar", "douwar", "حي", "درب", "زنقة", "شارع", "تجزئة", "إقامة", "اقامة", "دوار"}
+# Une voie nommée est une adresse même sans numéro, sans ville et sans mot de résidence : « rue des tamaris »,
+# « zen9at atlas », « bd zerktouni », « زنقة التمر ». Un quartier seul, lui, reste lisible (règle du projet : « hay
+# mohammadi », « derb sultan » ne désignent pas une personne) : « hay », « derb », « quartier », « douar » n'y sont pas.
+VOIES_NOMMEES = {"rue", "zanqat", "zen9at", "zn9at", "znqat", "zan9at", "zenqat", "avenue", "boulevard", "bd",
+                 "chari3", "char3", "زنقة", "شارع"}
+# Ces mots servent aussi de nom commun (« f zen9a kayn… », « résidence secondaire », « av » pour « avec ») : ils ne
+# comptent que suivis d'un nom écrit avec une majuscule (« Résidence Tamaris », « Av Hassan II »).
+VOIES_AVEC_MAJUSCULE = {"zanqa", "zenqa", "zen9a", "zn9a", "znqa", "zan9a", "av", "charia", "residence", "res", "villa",
+                        "lot", "iqama", "i9ama"}
+# « agence f derb sultan », « GAB avenue Hassan II » : l'adresse d'une agence est publique, ce n'est pas celle du client.
+MOTS_AGENCE = {"agence", "lagence", "agences", "gab", "guichet", "guichets", "wikala", "lwikala", "succursale",
+               "distributeur", "وكالة", "الوكالة", "شباك", "الشباك"}
+# Devant le désignateur, un de ces mots en fait un nom commun : « la rue est bloquée », « f had derb », « mazal 7ay ».
+DETERMINANTS = {"la", "le", "les", "l", "une", "un", "des", "cette", "cet", "ce", "ces", "ma", "mon", "ta", "ton", "sa",
+                "son", "notre", "votre", "leur", "nos", "vos", "leurs", "chaque", "quelle", "quel", "meme", "autre", "en",
+                "pleine", "toute", "had", "hadak", "hadik", "dak", "dik", "hadi", "hada", "wa7ed", "wahed", "chi", "kol",
+                "koul", "mazal", "mazala", "ba9i", "baqi", "rah", "raha", "raho", "هذا", "هذه", "هاد", "واحد", "شي", "كل",
+                "هو", "هي", "مازال"}
+# Après le désignateur, ces mots ne sont jamais un nom de voie : « rue principale », « حي شعبي ».
+PAS_UN_NOM_DE_VOIE = {"principale", "principal", "secondaire", "pietonne", "commercante", "commerciale", "voisine",
+                      "parallele", "suivante", "adjacente", "barree", "bloquee", "fermee", "inconnue", "sakani",
+                      "jdid", "jdida", "9dim", "9dima", "kbir", "kbira", "sghir", "sghira", "cha3bi", "nqi", "mzyan",
+                      "شعبي", "راقي", "هادئ", "قديم", "جديد", "كبير", "صغير", "نظيف"}
+# L'état d'une voie, écrit après son nom : « bd zerktouni bloqué », « rue tamaris fermée ». Il termine l'adresse.
+ETATS_DE_VOIE = {"bloque", "bloquee", "bloques", "fermee", "fermees", "barree", "barre", "coupee", "inondee", "inonde",
+                 "embouteillee", "msdoud", "msdouda", "mblokia", "مغلق", "مغلقة", "مسدود", "مسدودة", "مقطوع", "مقطوعة"}
 # Petits mots qui font partie d'un nom de lieu : « hay el fath », « sidi moumen », « ain sebaa », « oulad ziane ».
 PARTICULES_LIEU = {"el", "al", "l", "ben", "bent", "sidi", "lalla", "moulay", "oulad", "ouled", "ait", "ayt", "bni", "beni",
                    "dar", "bab", "bir", "ain", "aïn", "ras", "souk", "ksar", "sidi", "si", "la", "le", "les", "de", "du", "des",
-                   "d", "الـ", "بن", "سيدي", "عين", "باب", "دار", "اولاد", "أولاد", "آيت", "ايت"}
+                   "d", "ibn", "abou", "abi", "oum", "الـ", "بن", "ابن", "أبو", "ابو", "سيدي", "عين", "باب", "دار",
+                   "اولاد", "أولاد", "آيت", "ايت"}
 
 
 VOIES = ["rue", "zanqa", "zanqat", "zenqa", "zen9a", "zen9at", "zn9a", "zn9at", "znqa", "znqat", "zan9a", "zan9at", "zenqat",
@@ -469,41 +510,107 @@ def _etendre_adresse(texte, fin, precedent_adresse=True, maximum=8):
     d'une ponctuation. S'arrête sur un mot outil, un mot de contexte d'un autre type (3ayto, cin…) ou un mot court."""
     stop = _stop_adresse()
     apres_designateur = 0  # nombre de mots encore acceptés sans condition après « derb », « hay », « rue »…
+    nom = None             # le dernier mot pris comme nom de voie : sert à reconnaître la suite du même nom
     for _ in range(maximum):
+        pres = _lieu_apres_connecteur(texte, fin)
+        if pres:           # « douar X 7da Y », « rue X près de Y » : le lieu qui situe l'adresse en fait partie
+            fin, precedent_adresse, apres_designateur, nom = pres[1], False, 0, None
+            continue
         t = RE_TOKEN.match(texte, fin)
         if not t:
             break
         mot, n = t.group(1), norm(t.group(1))
         suite = RE_TOKEN.match(texte, t.end())
         if n in MOTS_ADRESSE_SET or n in MARQUEURS_NUMERO:
-            fin, precedent_adresse = t.end(), True
+            fin, precedent_adresse, nom = t.end(), True, None
             apres_designateur = 1 if n in DESIGNATEURS else 0  # un mot sans condition (« derb ghalaf »), la suite selon la règle générale
             continue
-        if apres_designateur and (n in PARTICULES_LIEU or (n not in stop and not mot.isdigit())):
+        if apres_designateur and (n in PARTICULES_LIEU or (not _mot_qui_arrete(n, stop) and not mot.isdigit())):
             # « derb ghalaf », « hay el fath » : le nom qui suit un désignateur est pris tel quel
             fin, precedent_adresse = t.end(), False
             apres_designateur -= 0 if n in PARTICULES_LIEU else 1
+            nom = None if n in PARTICULES_LIEU else mot
             continue
         apres_designateur = 0
+        if nom is not None and _RE_NUMERO_DE_VOIE.fullmatch(mot) and not _suivi_d_une_monnaie(texte, t.end()):
+            fin, precedent_adresse, nom = t.end(), True, None      # « avenue Hassan II », « bd Mohammed 6 », « rue Tamaris 14 »
+            continue
         if mot.isdigit():
             if precedent_adresse or (suite and norm(suite.group(1)) in MOTS_ADRESSE_SET):
-                fin, precedent_adresse = t.end(), True
+                fin, precedent_adresse, nom = t.end(), True, None
                 continue
             break
         lieu = RE_LIEU_ICI.match(texte, t.start(1))
         if lieu:
-            fin, precedent_adresse = lieu.end(), False
+            fin, precedent_adresse, nom = lieu.end(), False, None
             continue
-        if n in stop or len(n) < 3:
+        if _mot_qui_arrete(n, stop) or len(n) < 3 or n in ETATS_DE_VOIE:
             break
+        if nom is not None and _suite_du_nom(nom, mot) and texte[fin:t.start(1)].strip() == "":
+            fin, precedent_adresse, nom = t.end(), False, mot      # « rue des Tamaris Bleus », « زنقة التمر الأزرق »
+            continue
         apres = texte[t.end():t.end() + 1]
         suit_un_element = suite is not None and (suite.group(1).isdigit() or norm(suite.group(1)) in MOTS_ADRESSE_SET
+                                                 or norm(suite.group(1)) in MARQUEURS_NUMERO
                                                  or RE_LIEU_ICI.match(texte, suite.start(1)) is not None)
         if suite is None or apres in ".,;!?\n،" or suit_un_element:
-            fin, precedent_adresse = t.end(), False
+            fin, precedent_adresse, nom = t.end(), False, None
             continue
         break
     return fin
+
+
+# Ce qui suit le nom d'une voie et en fait partie : le numéro de la maison, ou celui du souverain (« Hassan II »,
+# « mohammed v », « Mohammed 6 »). Un montant n'en est pas un : « rue Tamaris 500 dh ».
+_RE_NUMERO_DE_VOIE = re.compile(r"\d{1,3}|[IVX]{1,4}|ii|iii|iv|v|vi|vii|viii")
+
+
+def _suivi_d_une_monnaie(texte, pos):
+    from hideme.detecteurs import regles
+    return regles._RE_MONNAIE.match(texte, pos) is not None
+
+
+def _formes_arabes(n):
+    """Un mot arabe sans ce qui s'y colle : la conjonction ou la préposition devant (« و », « ف », « ب », « ل »), le
+    possessif derrière (« ي », « نا », « ك »…). « وهاتفي » (et mon téléphone) donne aussi « هاتفي » et « هاتف »."""
+    formes = [n]
+    if _RE_ARABE.match(n):
+        if len(n) > 3 and n[0] in "وفبل":
+            formes.append(n[1:])
+        for f in list(formes):
+            for suffixe in ("ي", "نا", "ك", "ه", "ها", "كم", "هم"):
+                if len(f) > len(suffixe) + 2 and f.endswith(suffixe):
+                    formes.append(f[:-len(suffixe)])
+    return formes
+
+
+def _mot_qui_arrete(n, stop):
+    """Vrai si ce mot (normalisé) termine une adresse. En arabe, on regarde aussi le mot sans ce qui s'y colle."""
+    return any(f in stop for f in _formes_arabes(n))
+
+
+def _suite_du_nom(nom, mot):
+    """Le mot continue-t-il le nom de voie qui le précède ? Deux indices de grammaire, sans liste : en lettres latines,
+    les deux mots portent une majuscule (« Tamaris Bleus », « Ibn Sina ») ; en arabe, les deux portent l'article
+    (« التمر الأزرق »). Un verbe ou une préposition n'a ni l'un ni l'autre."""
+    if _RE_ARABE.match(nom) and _RE_ARABE.match(mot):
+        return nom.startswith("ال") and mot.startswith("ال")
+    return nom[:1].isupper() and mot[:1].isupper() and mot[:1].isalpha()
+
+
+def _lieu_apres_connecteur(texte, pos):
+    """Après « 7da », « près de », « قرب » : le lieu qui suit, connu ou non. Renvoie (debut, fin) ou None."""
+    pres = RE_PRES_DE.match(texte, pos)
+    if not pres:
+        return None
+    lieu = RE_LIEU_ICI.match(texte, pres.end())
+    if lieu:
+        return lieu.start(), lieu.end()
+    t = RE_TOKEN.match(texte, pres.end())
+    if t and norm(t.group(1)) in DESIGNATEURS:
+        fin = _etendre_adresse(texte, t.start(1), precedent_adresse=True)
+        return (t.start(1), fin) if fin > t.end() else None
+    return _lieu_inconnu(texte, pres.end())
 
 
 def _adresses_apres_cue(texte):
@@ -514,6 +621,9 @@ def _adresses_apres_cue(texte):
     spans = []
     for m in RE_CUE_RESIDENCE.finditer(texte):
         pos, debut = m.end(), None
+        pres = RE_PRES_DE.match(texte, pos)   # « sakna 7da X », « j'habite près de X » : vaut une préposition de lieu
+        if pres:
+            pos = pres.end()
         for _ in range(2):  # « 12 », « hay » … avant le lieu
             t = RE_TOKEN.match(texte, pos)
             if t and (t.group(1).isdigit() or (norm(t.group(1)) in MOTS_ADRESSE_SET and norm(t.group(1)) not in DESIGNATEURS)):
@@ -535,7 +645,7 @@ def _adresses_apres_cue(texte):
             fin = _etendre_adresse(texte, t.start(1), precedent_adresse=True)
             if fin > t.end():
                 spans.append((debut, fin))
-        elif debut is None and _RE_PREPOSITION_DE_LIEU.search(m.group()):
+        elif debut is None and (pres or _RE_PREPOSITION_DE_LIEU.search(m.group())):
             # « sakna f tamesna », « j'habite à tit mellil » : ni ville ni quartier connu, donc pas une grande ville.
             # Un lieu plus petit décrit mieux la personne : il est masqué. La préposition est exigée (« sakna bou7di »).
             inconnu = _lieu_inconnu(texte, pos)
@@ -578,7 +688,11 @@ maroc lmaghrib lmghrib maghrib france fransa espagne spania sbania italie italia
 janvier février fevrier mars avril mai juin juillet août aout septembre octobre novembre décembre decembre
 chhar ch7ar 3am sana nhar mois année annee
 عمي عمتي خالي خالتي خويا ختي اختي الناس البلاد بلادي الحومة الدار دار صغير صغيرة كبير كبيرة المغرب فرنسا الخارج
-عام شهر سنة""".split()}
+عام شهر سنة
+agence lagence banque banka gare mosquee mosquée jam3 jame3 ecole école mdrasa medrasa marche marché pharmacie cafe café
+9ahwa station tram tramway bus plage port aeroport aéroport universite université fac lycee lycée college collège stade
+parc jardin travail bureau magasin 7anout commissariat mairie commune poste posta bosta chez moi toi lui eux elle
+المسجد الجامع المدرسة السوق المحطة البنك الوكالة الصيدلية المقهى""".split()}
 _RE_ORDINAL = re.compile(r"\d+(?:e|eme|ème|er|ere|ère|nd|th)?", re.IGNORECASE)
 
 
@@ -649,13 +763,113 @@ def _adresses_voie_numero(texte):
     return [(m.start(), _etendre_adresse(texte, m.end(), precedent_adresse=True)) for m in RE_VOIE_NUMERO.finditer(texte)]
 
 
+_RE_MOT_AVANT = re.compile(r"([^\W_]+)['’]?\s*$")
+
+
+def _adresses_designateur(texte):
+    """« rue des tamaris », « zen9at atlas », « زنقة التمر الأزرق » : une voie et le nom qui la suit, sans numéro, sans
+    ville connue, sans mot de résidence. Ajouté le 27 décembre 2026 : « casa gauthier rue theophile » sortait en clair.
+    Restent lisibles : la voie déterminée (« la rue est bloquée », « f had zen9at »), l'adjectif (« rue principale »),
+    l'adresse d'une agence (« agence bd zerktouni »), le quartier seul (« hay mohammadi »)."""
+    spans = []
+    for t in RE_MOT.finditer(texte):
+        n = norm(t.group())
+        if n not in VOIES_NOMMEES and n not in VOIES_AVEC_MAJUSCULE:
+            continue
+        pos, suivant = t.end(), RE_TOKEN.match(texte, t.end())
+        while suivant and norm(suivant.group(1)) in PARTICULES_LIEU and texte[pos:suivant.start(1)].strip(" '’") == "":
+            pos, suivant = suivant.end(), RE_TOKEN.match(texte, suivant.end())
+        if not suivant or texte[pos:suivant.start(1)].strip(" '’") != "":
+            continue
+        mot = suivant.group(1)
+        if mot.isdigit() or not _mot_de_lieu(mot) or _lieu_d_agence(texte, t.start()):
+            continue
+        if norm(mot) in PAS_UN_NOM_DE_VOIE or norm(mot) in ETATS_DE_VOIE:
+            continue
+        majuscule = mot[:1].isupper() and not t.group().isupper()   # message tout en majuscules : la casse ne dit rien
+        avant = _RE_MOT_AVANT.search(texte, 0, t.start())
+        if n in VOIES_AVEC_MAJUSCULE and not majuscule:
+            continue
+        if not majuscule and avant and norm(avant.group(1)) in DETERMINANTS:
+            continue
+        fin = _etendre_adresse(texte, t.start(), precedent_adresse=True)
+        if fin >= suivant.end():
+            spans.append((t.start(), fin))
+    return spans
+
+
+# Une adresse est un groupe de noms : elle ne contient ni sujet, ni verbe, ni adverbe de temps. Les motifs « mot
+# d'adresse … ville » avancent à l'aveugle sur 70 caractères ; un de ces mots entre les deux montre une phrase.
+# Jusqu'au 27 décembre 2026, « la rue est bloquée, je suis à Casablanca » sortait en « la [ADRESSE_1] ».
+MOTS_DE_PHRASE = {"je", "j", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "suis", "es", "sont", "etait", "que",
+                  "qui", "mais", "car", "donc", "quand", "hier", "demain", "aujourd", "maintenant", "kayn", "kayna", "kaynin",
+                  "makaynch", "mazal", "wach", "chno", "bghit", "bgha", "bghina", "ana", "nta", "nti", "hna", "howa", "hiya",
+                  "homa", "rah", "rani", "raha", "ghadi", "lbare7", "lbar7", "lyoum", "ghda", "daba", "كاين", "كاينة", "انا",
+                  "بغيت", "واش", "غادي", "اليوم", "دابا"}
+
+
+def _phrase_et_non_adresse(texte, m):
+    """Vrai si ce que le motif « mot d'adresse … ville » a pris est une phrase : « la rue est bloquée, je suis à
+    Casablanca », « f had derb kayn chefara f casa ». Après un mot de résidence (« sakna f… »), on ne doute pas."""
+    phrase = re.split(r"[.!?\n]", texte[max(0, m.start() - 60):m.start()])[-1]
+    if RE_CUE_RESIDENCE.search(phrase):
+        return False
+    mots = list(RE_MOT.finditer(texte, m.start(), m.end()))
+    while mots and mots[0].group().isdigit():       # le numéro de la maison, devant
+        mots.pop(0)
+    for i, t in enumerate(mots[1:-1]):               # entre le mot d'adresse et la ville
+        n = norm(t.group())
+        if n in MOTS_DE_PHRASE or t.group() == "est" or (i == 0 and (n in PAS_UN_NOM_DE_VOIE or n in ETATS_DE_VOIE)):
+            return True
+    return False
+
+
+def _motifs(regex, texte):
+    """Les zones d'un motif d'adresse. Une zone refusée comme phrase ne cache pas l'adresse qu'elle contient : on
+    reprend la recherche juste après son premier mot (« guichet de Hay Salam, j'habite chari3 Ibn Batouta, Guelmim »)."""
+    pos = 0
+    while pos <= len(texte):
+        m = regex.search(texte, pos)
+        if not m:
+            break
+        if regex in (RE_ADR_VILLE, RE_ADR_QUARTIER) and _phrase_et_non_adresse(texte, m):
+            premier = RE_MOT.match(texte, m.start())
+            pos = premier.end() if premier else m.start() + 1
+            continue
+        yield m
+        pos = max(m.end(), m.start() + 1)
+
+
+def _lieu_d_agence(texte, debut):
+    """Vrai si un mot d'agence précède de près, dans la même phrase : « agence f derb sultan », « GAB avenue Hassan II »."""
+    phrase = re.split(r"[.!?;:\n]", texte[max(0, debut - 60):debut])[-1]
+    return any(norm(m) in MOTS_AGENCE for m in RE_MOT.findall(phrase)[-4:])
+
+
+def _reculer_adresse(texte, debut):
+    """« casa bourgogne rue des tamaris » : la ville, puis le quartier, écrits AVANT la voie, sans virgule. On recule
+    jusqu'à un lieu connu des listes s'il touche l'adresse, ou s'il n'en est séparé que par un mot qui peut être un nom
+    de quartier. Sans lieu connu devant, on ne recule pas : le mot d'avant peut être n'importe quoi. On ne recule pas
+    non plus sur le nom d'une agence (« Agence Maarif 45 boulevard… »)."""
+    for m in [m for m in RE_MOT.finditer(texte, max(0, debut - 80), debut)][-4:]:
+        lieu = RE_LIEU_ICI.match(texte, m.start())
+        if not lieu or lieu.end() > debut or _lieu_d_agence(texte, lieu.start()):
+            continue
+        entre = texte[lieu.end():debut]
+        inconnus = RE_MOT.findall(entre)
+        if re.sub(r"[^\W_]+", "", entre).strip() != "" or len(inconnus) > 1 or not all(_mot_de_lieu(x) for x in inconnus):
+            continue
+        return lieu.start()
+    return debut
+
+
 def detecter_adresses(texte, reserve):
     """Quatre motifs d'adresse, plus la résidence après un mot comme « sakna f » et l'origine après « bnt », « né à ». Quand deux motifs se chevauchent, on garde l'union : « 5 rue 189 n 43 casa jamila »
     est vu jusqu'à « casa » par le motif ville, et jusqu'à « jamila » par le motif numéro+rue. Avant, le premier
     motif réservait la zone et le second était jeté : « jamila » restait en clair (constaté le 13 décembre 2026)."""
     spans = []
     for regex in (RE_ADR_VILLE, RE_ADR_QUARTIER, RE_ADR_NUMERO, RE_QUARTIER_VILLE):
-        for m in regex.finditer(texte):
+        for m in _motifs(regex, texte):
             fin = m.end()
             if regex is RE_ADR_NUMERO:   # ce motif avance à l'aveugle : on le coupe au premier mot qui n'est pas d'une adresse
                 coupe = _FIN_ADRESSE.search(texte, m.start(), fin)
@@ -663,7 +877,7 @@ def detecter_adresses(texte, reserve):
                 fin = m.start() + len(texte[m.start():fin].rstrip(" ,،-"))
             if _libre(reserve, m.start(), fin):
                 spans.append([m.start(), fin])
-    for d, f in _adresses_apres_cue(texte) + _adresses_voie_numero(texte) + _origines(texte):
+    for d, f in _adresses_apres_cue(texte) + _adresses_voie_numero(texte) + _origines(texte) + _adresses_designateur(texte):
         if _libre(reserve, d, f):
             spans.append([d, f])
     spans.sort()
@@ -676,6 +890,16 @@ def detecter_adresses(texte, reserve):
             fusionnes.append([d, f])
     trouves = []
     for d, f in fusionnes:
+        # La ville écrite avant la voie, et le lieu annoncé par « près de » après elle, font partie de l'adresse.
+        d2 = _reculer_adresse(texte, d)
+        f2 = f
+        while True:
+            pres = _lieu_apres_connecteur(texte, f2)
+            if not pres:
+                break
+            f2 = pres[1]
+        if (d2, f2) != (d, f) and _libre(reserve, d2, f2) and (not trouves or trouves[-1]["fin"] <= d2):
+            d, f = d2, f2
         trouves.append({"debut": d, "fin": f, "type": "ADRESSE", "valeur": texte[d:f]})
         reserve.append((d, f))
     return trouves
@@ -755,6 +979,13 @@ RE_INDICE_FORT = re.compile(
     r"|الاسم\s+الكامل"
     r")(?:\s*:\s*|\s+|(?<=[:=\-–,'’]))",
     re.IGNORECASE)
+# « درت وكالة ل عثمان سراج », « dert wakala l karim tazi », « procuration à Karim Tazi » : le nom de la personne qui
+# reçoit la procuration. Ajouté le 27 décembre 2026 : ce nom n'était masqué que par accident, quand « على » (sur), lu
+# comme le prénom « علي », s'accrochait au nom de famille ; le prénom, lui, sortait en clair.
+RE_PROCURATION = re.compile(
+    r"(?<![^\W\d_])(?:وكالة|توكيل|l?wakala|l?wikala|tawkil|procuration)\s+(?:ل|l|li|à|a|au\s+nom\s+de|en\s+faveur\s+de)\s+",
+    re.IGNORECASE)
+_RE_PROCHE = re.compile(_PROCHE + r"|" + _PROCHE_FR, re.IGNORECASE)
 # Ce qui suit « mon nom est », « smiti hiya »… quand on parle DU nom et non de la personne : « smiti ghalta f lcarte »,
 # « mon nom est mal écrit ». Regardé seulement dans cette position : ces mots restent possibles ailleurs dans un nom.
 _PARLE_DU_NOM = set("""pas bien mal faux fausse incorrect incorrecte correct correcte errone erronee change changee modifie
@@ -770,7 +1001,11 @@ _LIAISONS = {norm(m) for m in """hiya hiyya hya hia howa howwa houwa houa huwa h
 # Noms communs de la banque et verbes courants juste après un nom écrit sans ponctuation : « smiti c douae lcarte dyali tsar9at ».
 _SUITE_BANQUE = {norm(m) for m in """carte lcarte lkarta karta compte lcompte lkont cheque lcheque virement lvirement solde sold agence lagence
 banque lbanka banka bghit bghina khdit 3ayto 3ayt sakna saken tsar9at tsr9at da3t bloquiw bloquer cin rib tel numero nmra nemra code
-comment stp svp 3afak 3afakom wach chno ch7al avec pour client cliente""".split()}
+comment stp svp 3afak 3afakom wach chno ch7al avec pour client cliente
+اسكن نسكن كنسكن ساكن ساكنة اقطن مقيم مقيمة اريد اود ارغب ارجو اطلب بغيت بغينا كنبغي عندي لدي ابحث اعمل اشتغل خدام خدامة
+هاتف رقم عنوان بطاقة حساب شكرا عفاك غلط مشكل مشكلة""".split()}
+# « على » (sur) et « إلى » (vers) : sans leur dernière lettre d'origine, la normalisation les confond avec le prénom « علي ».
+PREPOSITIONS_ARABES = {"على", "إلى", "الى"}
 _RE_JETON_NOM = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*")
 
 
@@ -780,17 +1015,46 @@ def _jeton_de_nom(mot):
     n = norm(mot)
     if n in PARTICULES:
         return True
+    if mot in PREPOSITIONS_ARABES:
+        return False
     if len(n) < 3 or n in MOTS_OUTILS or n in MOTS_ADRESSE_SET or n in TITRES_SET or n in _stop_adresse() or n in _LIAISONS:
         return False
     lettres = sum(c.isalpha() for c in mot)
     return lettres >= 2 and sum(c.isdigit() for c in mot) <= 2 and lettres > sum(c.isdigit() for c in mot)
 
 
+def _suite_en_arabe(mot, pleins):
+    """« اسمي زلتان أوبرايم وأسكن في… » : « وأسكن » (et j'habite) n'est pas le troisième mot du nom. Vrai si le mot, sans
+    la conjonction ni le possessif collés, est un mot de la suite (« وهاتفي », « وأريد ») ; ou s'il commence par « و »
+    après deux mots de nom déjà lus, sans être un prénom ou un nom connu (« وليد », « وهبي » restent des noms)."""
+    n = norm(mot)
+    if suite_arabe(n):
+        return True
+    return bool(_RE_ARABE.match(n)) and pleins >= 2 and len(n) > 3 and n[0] == "و" and n not in PRENOMS_SET and n not in NOMS_SET
+
+
+def suite_arabe(n):
+    """Un mot arabe (normalisé) qui continue la phrase après un nom, avec ou sans conjonction collée : « بغيت »,
+    « وبغيت », « وأسكن », « وهاتفي », « شكرا ». Jamais un mot de nom."""
+    return bool(_RE_ARABE.match(n)) and any(f in _SUITE_BANQUE or f in _stop_adresse() for f in _formes_arabes(n))
+
+
+def _pas_un_mandataire(mot, annonce):
+    """Après « وكالة ل », « procuration à » : vrai si le mot n'est pas un nom de personne. Un proche (« ل خويا », « l mrati »)
+    ou un mot commun reste lisible. En français, où la phrase continue souvent autrement (« procuration à durée
+    limitée »), on exige la majuscule ; l'arabe et l'arabizi n'en ont pas."""
+    n = norm(mot)
+    if n in PAS_UN_LIEU or _RE_PROCHE.fullmatch(n) or suite_arabe(n):
+        return True
+    return norm(annonce).startswith("procuration") and not mot[:1].isupper()
+
+
 def _noms_apres_indice_fort(texte, reserve):
     """« smiti tijani belkora w bghit… » -> « tijani belkora ». Au plus 3 mots (les particules ne comptent pas),
     arrêt au premier mot outil, à la première ponctuation, à la première zone déjà prise."""
     trouves = []
-    for m in RE_INDICE_FORT.finditer(texte):
+    annonces = [(m, False) for m in RE_INDICE_FORT.finditer(texte)] + [(m, True) for m in RE_PROCURATION.finditer(texte)]
+    for m, tiers in annonces:
         pos, debut, fin, pleins = m.end(), None, None, 0
         t = _RE_JETON_NOM.match(texte, pos)
         if t and norm(t.group()) in TITRES_SET:  # « je m'appelle Mme Tazi » : le titre reste en clair
@@ -800,9 +1064,13 @@ def _noms_apres_indice_fort(texte, reserve):
         premier = _RE_JETON_NOM.match(texte, pos)
         if premier and norm(premier.group()) in _PARLE_DU_NOM:
             continue
+        if tiers and (not premier or _pas_un_mandataire(premier.group(), m.group())):
+            continue
         while pleins < 3:
             t = _RE_JETON_NOM.match(texte, pos)
             if t and pleins and (norm(t.group()) in _SUITE_BANQUE or (t.group().islower() and norm(t.group()) in _PARLE_DU_NOM)):
+                break
+            if t and pleins and _suite_en_arabe(t.group(), pleins):
                 break
             if not t or not _jeton_de_nom(t.group()) or not _libre(reserve, t.start(), t.end()):
                 break
@@ -833,7 +1101,61 @@ baqa ba9a mazal kont kant kunt kan ghir bohdi bou7di wahdi wa7di merra mra rajel
 m3allem fallah retraite retraitee marocain marocaine maghribi maghribia fransa casa 3lach 3lah kifach fin mnin imta kanhder kantkellem
 kansewel kanswel nhar lyoum lbare7 ghedda sba7 bezaf chwia chwiya nit bessa7 bs7 walakin walaken 3reft ma3reft fhemt mafhemtch 9rit
 drt jit mchit khlast sift tsenit tsnit bloquit da3 da3t tlaft sm7 sme7 sme7liya tele telephone direct responsable service agence
-مريض مريضة خدام خدامة زبون زبونة ديما مازال غير واحد كنت""".split()}
+مريض مريضة خدام خدامة زبون زبونة ديما مازال غير واحد كنت مشكل مشكلة""".split()}
+
+
+# ---------------------------------------------------------------------------
+# Mots ordinaires : ni une annonce faible ni un modèle n'en font un nom (27 décembre 2026)
+# ---------------------------------------------------------------------------
+_ORDINAIRES = {norm(m) for m in mots_courants.CONNUS} | _ETATS
+_AUSSI_DES_NOMS = {norm(m) for m in mots_courants.AUSSI_DES_NOMS}
+_BORDS_DE_MOT = ",.;:!?()[]\"«»،؛…'’"
+# « le Guichet », « ma Carte » : après un article ou un possessif français vient un nom commun, jamais une personne.
+_ARTICLES = set("""le la les l un une des du au aux ce cet cette ces mon ma mes ton ta tes son sa ses notre votre nos vos
+leur leurs""".split())
+_RE_DERNIER_MOT = re.compile(r"([^\W\d_]+)['’]?[ \t]*$")
+
+
+def _majuscule_sans_valeur(texte, debut, mot):
+    """La majuscule du mot ne dit rien sur lui : première lettre d'une phrase (le clavier du téléphone la met tout
+    seul), message entier écrit en majuscules, ou nom commun français après son article (« le Guichet »)."""
+    lettres = [c for c in mot if c.isalpha()]
+    if len(lettres) > 1 and all(c.isupper() for c in lettres):
+        return not any(c.islower() for c in texte)
+    avant = texte[:debut].rstrip(" \t")
+    if avant == "" or avant[-1] in ".!?؟\n":
+        return True
+    m = _RE_DERNIER_MOT.search(texte[:debut])
+    return m is not None and norm(m.group(1)) in _ARTICLES
+
+
+def mot_ordinaire(texte, debut, fin):
+    """Vrai si texte[debut:fin] est un mot ordinaire connu du projet (mots_courants.py, et les états courants ci-dessus)
+    que le client n'a pas distingué par une majuscule : « deja », « mchit », « tahiyati », « ليا ».
+
+    Le besoin, vu le 27 décembre 2026 avec les vrais modèles : XLM-R masquait « deja » dans « ana deja 3ndi compte »
+    (le mot suit « ana », donc la copie à casse ciblée lui met une majuscule, et « Ana Deja » ressemble à un nom), et
+    « ليا » dans « صيفط ليا الفلوس ». Sa confiance ne sépare rien : « Ana Deja » sort à 0,92, « Ana Tijani » à 0,96.
+    Les listes faisaient la même erreur après une annonce faible : « ana vraiment w bghit… » masquait « vraiment ».
+    Ce qui sépare un nom d'un mot ordinaire à cette place, c'est le vocabulaire.
+
+    Trois garde-fous, parce qu'un nom en clair coûte plus cher qu'un mot masqué :
+    - jamais un mot qui est aussi un prénom ou un nom (listes du projet, mots_courants.AUSSI_DES_NOMS) ;
+    - jamais un mot écrit avec une majuscule au milieu d'une phrase : cette majuscule est le choix du client ;
+    - la règle ne sert qu'aux annonces faibles et aux zones venues d'un modèle seul. Après « smiti » ou « je
+      m'appelle », tout mot reste un nom."""
+    mot = texte[debut:fin].strip(_BORDS_DE_MOT)
+    if not mot:
+        return False
+    formes = {norm(mot)}
+    tete, apostrophe, queue = mot.replace("’", "'").partition("'")
+    if apostrophe and len(tete) <= 2 and queue:   # « l'agence », « d'accord » : le mot qui suit l'élision
+        formes.add(norm(queue))
+    if any(f in PRENOMS_SET or f in NOMS_SET or f in _AUSSI_DES_NOMS for f in formes):
+        return False
+    if not any(f in _ORDINAIRES or mots_courants.verbe_fabrique(f) for f in formes):
+        return False
+    return not any(c.isupper() for c in mot) or _majuscule_sans_valeur(texte, debut, mot)
 
 
 def _presentations(texte, reserve):
@@ -847,7 +1169,8 @@ def _presentations(texte, reserve):
             for t in mots:
                 n = norm(t.group())
                 if (not _jeton_de_nom(t.group()) or n in PARTICULES and not pris or n in _ETATS or n in _SUITE_BANQUE
-                        or n in _PARLE_DU_NOM or n in VILLES_FORMES or n in CUES_NOM):
+                        or n in _PARLE_DU_NOM or n in VILLES_FORMES or n in CUES_NOM
+                        or mot_ordinaire(texte, t.start(), t.end())):   # « ana vraiment w bghit… », « m3ak ntsabtou »
                     break
                 pris.append(t)
             if pris and _libre(reserve, pris[0].start(), pris[-1].end()):
@@ -932,7 +1255,8 @@ def _lire_nom_apres_contexte_fort(mots, texte, i):
 
 
 def detecter_noms(texte, reserve):
-    mots = [(norm(m.group()), m.start(), m.end()) for m in RE_MOT.finditer(texte)]
+    # Une préposition arabe garde sa forme d'origine : normalisée, « على » deviendrait le prénom « علي ».
+    mots = [(m.group() if m.group() in PREPOSITIONS_ARABES else norm(m.group()), m.start(), m.end()) for m in RE_MOT.finditer(texte)]
     trouves = _noms_apres_indice_fort(texte, reserve) + _presentations(texte, reserve)
     i = 0
     while i < len(mots):

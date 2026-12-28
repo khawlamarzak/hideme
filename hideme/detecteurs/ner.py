@@ -132,6 +132,22 @@ def _apres_possessif_d_objet(texte, debut):
     return not re.fullmatch(listes._PROCHE + "|" + _ROLE, m.group(1), re.IGNORECASE)
 
 
+# Un mot de possession : « 3andi », « 3ndna », « ma3ndich », « عندي », « j'ai », et rien d'autre jusqu'à la zone.
+RE_POSSESSION = re.compile(r"(?:^|[\s,.;:!?،])(?:(?:ma\s?)?3a?nd(?:i|ek|k|o|ou|ha|na|kom|hom)(?:ch)?|(?:ما)?عند(?:ي|ك|و|ها|نا|كم|هم)ش?"
+                           r"|j['’ ]?ai|nous\s+avons)[ \t]+$", re.IGNORECASE)
+
+
+def _apres_possession(texte, debut, fin):
+    """Vrai si la zone suit directement un mot de possession et ne porte aucune majuscule : « 3andi amal f service
+    dyalkom » (j'ai espoir en votre service), « 3andi mouchkila », « عندي مشكل ».
+
+    Ce qu'on possède est une chose : un espoir, un problème, un compte. Vu le 27 décembre 2026 : le modèle entraîné sur
+    place donnait 0,999 à « amal » à cette place, parce qu'Amal est aussi un prénom. Avec une majuscule (« 3andi Amal »),
+    le client a désigné quelqu'un : la règle ne s'applique pas. Pour une personne, on dit d'ailleurs qui elle est avant
+    son nom (« 3andi khoya karim ») : le nom ne suit plus le mot de possession, et la règle ne le touche pas."""
+    return RE_POSSESSION.search(texte[:debut]) is not None and not any(c.isupper() for c in texte[debut:fin])
+
+
 def _fusionner(texte, spans):
     """Fusionne deux spans voisins du même type séparés par un seul espace ("Ettalbi" + "Soufiane")."""
     spans = sorted(spans, key=lambda s: s["debut"])
@@ -236,6 +252,10 @@ class DetecteurNER:
                 continue
             debut, fin = borne
             if texte[debut:fin].strip().lower() in MOTS_NER_A_IGNORER:
+                continue
+            if noms.que_des_mots_ordinaires(texte, debut, fin):   # « ana deja », « Ana bdelt », le « ل » de « ليا »
+                continue
+            if _apres_possession(texte, debut, fin):   # « 3andi amal f service dyalkom »
                 continue
             if self.sur_place and (_fragment_de_mot(texte, debut, fin) or _apres_possessif_d_objet(texte, debut)):
                 continue
