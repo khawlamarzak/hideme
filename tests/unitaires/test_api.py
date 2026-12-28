@@ -223,3 +223,15 @@ def test_modele_entraine_absent_est_ignore(monkeypatch, tmp_path):
     svc = api.Service(Config(mode="demo"))
     svc.charger_ner()
     assert svc.modeles_ner == ["modele-a", "modele-b", str(present)] and "union de 3 modèles" in svc.version
+
+    # Le second modèle entraîné sur place (v3.10) : même règle, un dossier absent est ignoré.
+    second = tmp_path / "ner-hideme-2"
+    monkeypatch.setenv("HIDEME_NER_MODELE4", str(second))
+    svc = api.Service(Config(mode="demo"))
+    svc.charger_ner()
+    assert svc.modeles_ner == ["modele-a", "modele-b", str(present)]
+    second.mkdir()
+    (second / "config.json").write_text("{}")
+    svc = api.Service(Config(mode="demo"))
+    svc.charger_ner()
+    assert svc.modeles_ner == ["modele-a", "modele-b", str(present), str(second)] and "union de 4 modèles" in svc.version

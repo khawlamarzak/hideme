@@ -110,3 +110,85 @@ def test_apres_un_mot_de_possession():
     assert _masque("3andi Amal f dar", vu={"Amal": 0.99}, sur_place=True) == "3andi [NOM_1] f dar"
     assert not ner._apres_possession("lcompte dyal amal", 13, 17)
     assert ner._apres_possession("j'ai espoir", 5, 11) and ner._apres_possession("nous avons confiance", 11, 20)
+
+
+def test_un_nom_qui_est_aussi_un_lieu_reste_un_nom_quand_on_parle_d_une_personne():
+    """« khti tilila » : Tilila est un quartier d'Agadir et un prénom. Avant le 28 décembre 2026, le nom sortait en clair
+    alors que deux modèles le voyaient (0,99) : la règle « un lieu seul n'est pas une personne » l'écartait."""
+    t = "khti tilila ma wslatch liha lcarte"
+    assert _masque(t, vu={"tilila": 0.997}, sur_place=True) == "khti [NOM_1] ma wslatch liha lcarte"   # un proche avant
+    t = "allo, tilila kat3eyyet 3la 9bel lcarte"
+    assert _masque(t, vu={"tilila": 0.95}, sur_place=True) == "allo, [NOM_1] kat3eyyet 3la 9bel lcarte"   # elle parle après
+    t = "berkane m3akom, wach lcarte wjdat ?"
+    assert _masque(t, vu={"berkane": 0.95}, sur_place=True) == "[NOM_1] m3akom, wach lcarte wjdat ?"
+    t = "ana tilila"
+    assert _masque(t, vu={"tilila": 0.95}, sur_place=True) == "ana [NOM_1]"                              # elle se présente
+    t = "m3ak souissi"
+    assert _masque(t, vu={"souissi": 0.95}, sur_place=True) == "m3ak [NOM_1]"
+
+
+def test_un_lieu_seul_reste_lisible():
+    """La règle du projet ne change pas : une ville ou un quartier seul n'est pas une donnée personnelle."""
+    for t, mot in (("wach kayn chi guichet f tilila ?", "tilila"), ("lagence dyal berkane msdouda", "berkane"),
+                   ("souissi b3ida 3liya, kayn chi agence 9riba ?", "souissi"), ("lagence li f sidi maarouf msdouda", "maarouf"),
+                   ("ana casa daba, wach n9der nakhod lcarte mn hna ?", "casa")):   # « je suis à Casa », pas « je m'appelle Casa »
+        assert _masque(t, vu={mot: 0.95}, sur_place=True) == t, t
+        assert _masque(t, vu_copie={mot: 0.95}) == t, t
+
+
+def test_un_mot_ordinaire_n_est_pas_absorbe_dans_un_nom():
+    """Un nom trouvé à moitié est complété par le mot voisin (noms.etendre). Avant le 28 décembre 2026, ce voisin pouvait
+    être un verbe : « tarkane kay3eyyet » partait en un seul `[NOM_1]`, et le modèle externe perdait le verbe."""
+    t = "tarkane kay3eyyet, lcarte ma khdamach"
+    assert _masque(t, vu={"tarkane": 0.95}, sur_place=True) == "[NOM_1] kay3eyyet, lcarte ma khdamach"
+    t = "khoya ahmed mrid w ma y9derch yji"
+    assert _masque(t, vu={"ahmed": 0.95}, sur_place=True) == "khoya [NOM_1] mrid w ma y9derch yji"
+    t = "j'ai encaissé un chèque de laila ilafzrarti hier"
+    assert _masque(t, vu={"laila ilafzrarti": 0.99}, sur_place=True) == "j'ai encaissé un chèque de [NOM_1] hier"
+    # Le nom de famille, lui, est toujours repris : inconnu, ou mot ordinaire qui est aussi un nom, ou écrit avec une majuscule.
+    assert _masque("chokran. othmane zerhdoud", vu={"othmane": 0.95}, sur_place=True) == "chokran. [NOM_1]"
+    assert _masque("merci, karim ghali.", vu={"karim": 0.95}, sur_place=True) == "merci, [NOM_1]."
+    assert _masque("Bonjour, ici Karim Deja client", vu={"Karim": 0.95}) == "Bonjour, ici [NOM_1] client"
+
+
+
+# ---------------------------------------------------------------------------
+# Version 3.10 : deux modèles entraînés sur place, en union
+# ---------------------------------------------------------------------------
+def test_deux_modeles_entraines_ne_ratent_pas_les_memes_noms():
+    """Scores réels du 28 décembre 2026. Le premier modèle (messages longs) voit « lkhomsi » à 0,995 ; le second
+    (avec les présentations très courtes) ne le voit pas. Le second voit « dassine » à 0,9995 dans un message de trois
+    mots ; le premier n'en voit qu'un morceau, « ine », à 0,61. Ensemble, les deux noms sont masqués."""
+    from hideme import bouclier
+    t = "lpuce msjla 3la lkhomsi machi 3liya, kifach nbdelha ?"
+    premier, second = _modele(t, vu={"lkhomsi": 0.995}, sur_place=True), _modele(t, sur_place=True)
+    assert bouclier.masquer(t, [second])[0] == t
+    assert bouclier.masquer(t, [premier, second])[0] == "lpuce msjla 3la [NOM_1] machi 3liya, kifach nbdelha ?"
+    t = "slm, ana dassine"
+    premier, second = _modele(t, vu={"ine": 0.614}, sur_place=True), _modele(t, vu={"dassine": 0.9995}, sur_place=True)
+    assert bouclier.masquer(t, [premier])[0] == t
+    assert bouclier.masquer(t, [premier, second])[0] == "slm, ana [NOM_1]"
+
+
+def test_ce_que_le_second_modele_trouve_dans_un_message_tres_court():
+    """Des présentations du jeu « présentations courtes » que la v3.9 laissait en clair, avec le score réel du second
+    modèle. Une ville écrite seule reste lisible, même quand il en est sûr : c'est la règle du projet."""
+    for texte, vu, attendu in (
+            ("damya m3ak", {"damya": 0.9492}, "[NOM_1] m3ak"),
+            ("hadi ourdia", {"ourdia": 0.9996}, "hadi [NOM_1]"),
+            ("lah y3tik sa7a, tanirt", {"tanirt": 0.9785}, "lah y3tik sa7a, [NOM_1]"),
+            ("je suis zrikem", {"zrikem": 0.9996}, "je suis [NOM_1]"),
+            ("داسين معاكم", {"داسين": 0.9996}, "[NOM_1] معاكم"),
+            ("ana tilila", {"tilila": 0.9993}, "ana [NOM_1]")):
+        assert _masque(texte, vu=vu, sur_place=True) == attendu, texte
+    assert _masque("ana berkane", vu={"berkane": 0.99}, sur_place=True) == "ana berkane"
+
+
+def test_une_forme_de_verbe_vue_par_le_second_modele_reste_lisible():
+    """Message du jeu manuel. Le second modèle y voyait un nom de trois mots, « nefhem 3lach zado », à 0,85 : le modèle
+    externe ne lisait plus la demande. Ce sont trois mots ordinaires (mots_courants.verbe_fabrique)."""
+    t = "La facture dyal téléphone had chhar tal3a bzaf, numéro dyali 0612345678, bghit nefhem 3lach zado liya les frais."
+    assert "bghit nefhem 3lach zado liya les frais." in _masque(t, vu={"nefhem 3lach zado": 0.8539}, sur_place=True)
+    # le garde-fou ne bouge pas : un mot inconnu à la même place reste un nom
+    t = "numéro dyali 0612345678, bghit yufitran 3lach zado liya"
+    assert "yufitran" not in _masque(t, vu={"yufitran 3lach zado": 0.85}, sur_place=True)

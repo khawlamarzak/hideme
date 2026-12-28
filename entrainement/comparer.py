@@ -27,7 +27,8 @@ sys.path.insert(0, str(RACINE))
 from hideme import bouclier  # noqa: E402
 from hideme.evaluation import evaluer, lire_jsonl  # noqa: E402
 
-JEUX = ["jeu_test_noms_sans_indice.jsonl", "jeu_test_noms_inconnus_45.jsonl", "jeu_test_manuel.jsonl", "jeu_test_v0_50.jsonl"]
+JEUX = ["jeu_test_noms_sans_indice.jsonl", "jeu_test_noms_inconnus_45.jsonl", "jeu_test_manuel.jsonl", "jeu_test_v0_50.jsonl",
+        "jeu_test_presentations_courtes.jsonl"]
 
 
 def mesurer(lignes, ner):

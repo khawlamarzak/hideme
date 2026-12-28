@@ -47,6 +47,8 @@ Couche 3 (modèles NER locaux) :
     HIDEME_NER_MODELE2          second modèle, en union (ex. Oelbourki/ner-DarijaBERT-arabizi)
     HIDEME_NER_MODELE3          troisième modèle, en union : le modèle entraîné sur place (dossier modeles/ner-hideme,
                                 fabriqué par `make entrainer`). Un dossier absent est ignoré avec un avertissement.
+    HIDEME_NER_MODELE4          quatrième modèle, en union : le second modèle entraîné sur place (modeles/ner-hideme-2),
+                                celui qui a vu les présentations très courtes. Même règle pour un dossier absent.
     HIDEME_NER_SEUIL            seuil de confiance (défaut 0.5 ; le Dockerfile met 0.3)
     HIDEME_NER_CASSE=1          ancienne expérience : relance le NER sur tout le texte en Initiales Majuscules
 
@@ -81,7 +83,7 @@ from pydantic import BaseModel  # noqa: E402
 from hideme import bouclier, config as configuration  # noqa: E402
 from hideme.magasin import Compteurs, LimiteDebit, Magasin  # noqa: E402
 
-VERSION = "3.9"
+VERSION = "3.10"
 STATIQUE = Path(__file__).resolve().parent / "static"
 TAILLE_MAX_CORPS = 256 * 1024          # octets : aucune requête légitime n'approche cette taille
 MAX_ENTREES_TABLE = 500                # table fournie par l'appelant à /restaurer
@@ -210,7 +212,7 @@ class Service:
         from hideme.detecteurs.ner import DetecteurNER, MODELE_PAR_DEFAUT
         seuil = float(os.environ.get("HIDEME_NER_SEUIL", "0.5"))
         noms = [os.environ.get("HIDEME_NER_MODELE", MODELE_PAR_DEFAUT)]
-        for variable in ("HIDEME_NER_MODELE2", "HIDEME_NER_MODELE3"):
+        for variable in ("HIDEME_NER_MODELE2", "HIDEME_NER_MODELE3", "HIDEME_NER_MODELE4"):
             nom = os.environ.get(variable)
             if not nom:
                 continue

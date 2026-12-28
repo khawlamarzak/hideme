@@ -91,11 +91,26 @@ ARABE = """حساب الحساب بطاقة البطاقة الكارط رصيد
 الفلوس الخدمة الدار الدري الناس السلام عليكم مرحبا أهلا تحياتي مع السلامة إن شاء الله الحمد لله والو شي حاجة نهار سيمانة
 شهر عام الصباح العشية الليل جواب سؤال خطأ غلط كود انترنت ويفي ريزو رصيدي حسابي بطاقتي رقمي هاتفي عنواني طلبي""".split()
 
+# États et humeurs, ajoutés le 28 décembre 2026 : ce qu'on dit de soi après « ana », « je suis », « انا » (« ana fahem »,
+# « je suis inquiet », « انا مشغول »). C'est la place d'un nom dans une présentation courte, et rien d'autre que le mot
+# ne dit lequel des deux c'est : le modèle doit en avoir vu beaucoup. Les mots de la partie 2b du jeu de test
+# « présentations courtes » n'y sont pas, exprès : ils mesurent ce que le bouclier fait d'un mot qu'il ne connaît pas.
+DARIJA += """fahem fahma 3aref 3arfa nasi nasya gales galsa wa9ef wa9fa raje3 raj3a kharej kharja na3es na3sa ji3an 3etchan
+mertah mertaha mkhasem mwafe9 mwaf9a mt2ekked mt2ekkda mtassef mtassfa m3ettel mechghoul mechghoula 7ader 7adra ghayeb ghayba
+mes2oul mes2oula skhoun bared wa3er wa3ra wa7di wa7dha b3da 3ad fissa3 bel3ani""".split()
+FRANCAIS += """inquiet inquiète surpris surprise choqué choquée perdue coincé occupé occupée indisponible prêt prête jeune
+seul seule sûr sûre certain certaine d'accord ravi ravie triste heureux heureuse furieux furieuse étonné étonnée gêné gênée
+embêté obligé obligée concerné concernée intéressé intéressée célibataire divorcé divorcée veuf veuve chômeur commerçant
+commerçante employé employée cadre ouvrier ouvrière infirmier infirmière enseignant enseignante avocat avocate comptable
+gérant gérante entrepreneur étranger étrangère marocain marocaine résident résidente absente présent présente""".split()
+ARABE += """ناسي جالس جالسة واقف راجع راجعة خارج ناعس جيعان عطشان مرتاح مرتاحة موافق موافقة متأكد متأكدة متأسف آسف معطل
+مشغول مشغولة حاضر غايب مسؤول حزين قلقان تعبان تعبانة ساكن ساكنة مزيان مزيانة واعر بوحدي دغيا فيسع بعدا عاد""".split()
+
 DEBUTS = {   # ce qui précède souvent un nom… et souvent un mot ordinaire
     "darija": ["ana", "ana", "c", "hna", "m3ak", "m3akom", "hada", "hadi", "salam ana", "slm c", "ana li", "rah", "rani",
-               "wach", "ila", "salam", "slm", "bjr", "", "", ""],
-    "mixte": ["ana", "c", "hna", "bonjour ana", "salam c", "slt c", "bjr", "", ""],
-    "fr": ["je suis", "c'est", "ici", "bonjour je suis", "moi c'est", "c", "bonjour", "bonsoir", "", ""],
+               "wach", "ila", "salam", "slm", "bjr", "moi", "allo", "", "", ""],
+    "mixte": ["ana", "c", "hna", "bonjour ana", "salam c", "slt c", "bjr", "moi", "", ""],
+    "fr": ["je suis", "c'est", "ici", "bonjour je suis", "moi c'est", "c", "bonjour", "bonsoir", "moi", "", ""],
     "ar": ["انا", "أنا", "معاك", "معاكم", "هادي", "سلام", "السلام عليكم", "", ""],
 }
 FINS = {     # ce qui précède souvent une signature… et souvent un mot ordinaire
@@ -114,7 +129,11 @@ CONNUS = TOUS | {m.lower() for p in PHRASES_DARIJA + PHRASES_FRANCAIS for m in p
 # n'ont pas leur place ici : le bouclier regarde un mot à la fois.
 _DEBUTS_COLLES = tuple(sorted({d for d in DEBUTS_VERBES if " " not in d}, key=len, reverse=True))
 _FINS_COLLEES = tuple(sorted(set(FINS_VERBES), key=len, reverse=True))
-_RACINES = frozenset(RACINES_VERBES)
+# Racines connues du bouclier seulement. Elles ne sont pas dans RACINES_VERBES pour que le générateur refasse, à
+# l'octet près, les données qui ont servi à entraîner le modèle du 28 décembre 2026. Vues ce jour-là : le nouveau
+# modèle prenait « bghit nefhem 3lach zado liya » pour un nom (0,99). « zad » est le passé de « zid ».
+_RACINES_DU_BOUCLIER = frozenset("zad".split())
+_RACINES = frozenset(RACINES_VERBES) | _RACINES_DU_BOUCLIER
 # Mots ordinaires qui sont AUSSI un prénom ou un nom de famille porté au Maroc (« ghali » : cher, et Ghali ; « latif »
 # dans « ya latif », et Latif ; « mchich » : mchi + ch, et Mchich). Le bouclier ne les rend jamais lisibles quand un
 # modèle y voit un nom : dans le doute, masquer coûte moins cher que laisser passer un nom.
@@ -138,6 +157,9 @@ def verbe_fabrique(mot):
                     if len(racine) >= 3 and (racine in _RACINES or (fin[:1] in ("t", "n") and racine[-1:] == "i"
                                                                        and racine[:-1] + "a" in _RACINES)):
                         return True
+    # « nefhem », « tefhem », « yefhem » : la même forme que « nfhem », écrite avec une voyelle d'appui.
+    if len(mot) > 4 and mot[0] in "nty" and mot[1] == "e" and mot[2] != "e":
+        return verbe_fabrique(mot[0] + mot[2:])
     return False
 
 

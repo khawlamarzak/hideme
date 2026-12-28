@@ -209,6 +209,30 @@ def _quartier_designe(texte, s):
     return bool(mots) and (_normal(mots[0]) in DESIGNATEURS_DE_QUARTIER or _mot_avant(texte, s["debut"]) in DESIGNATEURS_DE_QUARTIER)
 
 
+# Ce qui montre qu'on parle d'une personne, même si son nom est aussi celui d'un lieu.
+_SE_PRESENTE = {"ana", "c", "moi", "m3ak", "m3akom", "si", "انا", "معاك", "معاكم"}
+_PARLE = {"m3ak", "m3akom", "m3akoum", "kat3eyyet", "kay3eyyet", "kathder", "kayhder", "معاك", "معاكم", "كيهدر", "كتهدر"}
+_RE_VILLE = re.compile(listes.VILLES_RE, re.IGNORECASE)
+
+
+def _designe_comme_personne(texte, s):
+    """« khti tilila ma wslatch liha lcarte » : Tilila est un quartier d'Agadir, et aussi un prénom. Vu le 28 décembre
+    2026 : deux modèles donnaient 0,99 à « tilila », et la règle « un lieu seul n'est pas une personne » l'écartait.
+    « Ma sœur Tilila » ne peut pourtant être qu'une personne. Vrai dans trois cas :
+    - un proche ou un titre précède : « khti tilila », « mme souissi » (pas « sidi », « lalla » : « sidi maarouf » est un lieu) ;
+    - la personne parle juste après : « berkane m3akom », « tilila kat3eyyet » ;
+    - elle se présente : « ana tilila », « m3ak souissi ». Sauf si le mot est une ville : « ana casa daba » veut dire
+      « je suis à Casa », et une ville seule reste lisible (règle du projet)."""
+    avant = _mot_avant(texte, s["debut"])
+    if avant and (_RE_PROCHE.fullmatch(avant) or (avant in listes.TITRES_SET and avant != "si" and avant not in listes.PARTICULES_LIEU)):
+        return True
+    apres = _RE_APRES.match(texte, s["fin"])
+    if apres and _normal(apres.group(1)) in _PARLE:
+        return True
+    return (avant in _SE_PRESENTE and not _RE_VILLE.fullmatch(s["valeur"].strip())
+            and not any(_RE_VILLE.fullmatch(m) for m in _mots(s["valeur"])))
+
+
 def _plausible(mot, span_valeur, loin, apres_prenom=False):
     """Le mot voisin peut-il faire partie du nom ?  loin = caractère au-delà du mot, côté opposé au span."""
     n = _normal(mot)
@@ -262,7 +286,7 @@ def etendre(texte, span, occupe):
         annonce_apres = suivant is not None and _normal(suivant.group(1)) in _ANNONCES_APRES
         if (_plausible(mot, texte[debut:fin], loin, apres_prenom=dernier in listes.PRENOMS_SET)
                 or ((cue_avant_span or annonce_apres) and len(_mots(texte[debut:fin])) == 1 and _acceptable(mot))) \
-                and all(f2 <= d or fin >= f for d, f in occupe):
+                and all(f2 <= d or fin >= f for d, f in occupe) and not listes.mot_ordinaire(texte, m.start(1), f2):
             fin = f2
     m = _RE_AVANT.search(texte, 0, debut)
     if m:
@@ -270,7 +294,7 @@ def etendre(texte, span, occupe):
         loin = texte[:d2].rstrip(" \t")[-1:]
         cue_avant_mot = _mot_avant(texte, d2) in listes.CUES_NOM
         if (_plausible(mot, texte[debut:fin], loin) or (cue_avant_mot and _acceptable(mot))) \
-                and all(d2 >= f or debut <= d for d, f in occupe):
+                and all(d2 >= f or debut <= d for d, f in occupe) and not listes.mot_ordinaire(texte, d2, m.end(1)):
             debut = d2
     if (debut, fin) == (span["debut"], span["fin"]):
         return span
@@ -287,8 +311,10 @@ def post_traiter(texte, spans_ner, reserve):
         s = rogner(texte, s)
         if s is not None and s["type"] == "NOM":
             s = couper_avant_la_suite(texte, s)
-        if s is None or (s["type"] == "NOM" and (_que_des_lieux(s["valeur"]) or _morceau_de_lieu(texte, s)
-                                                 or _quartier_designe(texte, s))):
+        if s is None:
+            continue
+        if s["type"] == "NOM" and ((_que_des_lieux(s["valeur"]) and not _designe_comme_personne(texte, s))
+                                   or _morceau_de_lieu(texte, s) or _quartier_designe(texte, s)):
             continue
         if s["type"] == "NOM":
             s = etendre(texte, s, occupe)

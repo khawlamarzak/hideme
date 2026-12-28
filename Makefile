@@ -3,9 +3,10 @@ IMAGE = hideme-api
 PORT ?= 8000
 # --env-file seulement si le fichier existe
 ENV = $(shell test -f .env && echo --env-file .env)
-# Le modèle de noms entraîné sur place (make entrainer). S'il existe, il est monté en lecture seule et ajouté à la
-# couche 3. S'il n'existe pas, rien ne change : le service tourne avec les deux modèles de l'image.
-MODELE = $(shell test -f modeles/ner-hideme/config.json && echo '-v "$(CURDIR)/modeles/ner-hideme":/modeles/ner-hideme:ro -e HIDEME_NER_MODELE3=/modeles/ner-hideme')
+# Les deux modèles de noms entraînés sur place (make entrainer). Chacun, s'il existe, est monté en lecture seule et
+# ajouté à la couche 3. S'il n'existe pas, rien ne change : le service tourne avec les modèles qu'il a.
+MODELE = $(shell test -f modeles/ner-hideme/config.json && echo '-v "$(CURDIR)/modeles/ner-hideme":/modeles/ner-hideme:ro -e HIDEME_NER_MODELE3=/modeles/ner-hideme') \
+         $(shell test -f modeles/ner-hideme-2/config.json && echo '-v "$(CURDIR)/modeles/ner-hideme-2":/modeles/ner-hideme-2:ro -e HIDEME_NER_MODELE4=/modeles/ner-hideme-2')
 DEUX_MODELES = Davlan/xlm-roberta-base-ner-hrl,Oelbourki/ner-DarijaBERT-arabizi
 
 aide:
@@ -15,8 +16,10 @@ aide:
 	@echo "make demo         lance l'image en mode démo sur http://localhost:$(PORT)"
 	@echo "make prod         lance l'image en mode production (clé d'API dans le journal ou HIDEME_API_KEY)"
 	@echo "make mesures      mesure le bouclier sur les trois jeux de test, dans le conteneur"
-	@echo "make entrainer    entraîne le modèle de noms sur place (30 à 60 min, processeur) -> modeles/ner-hideme"
-	@echo "make comparer     compare le bouclier avec et sans le modèle entraîné, sur les quatre jeux de test"
+	@echo "make entrainer    entraîne les deux modèles de noms sur place (processeur) : entrainer-1 puis entrainer-2"
+	@echo "make entrainer-1  messages longs seulement, environ 30 min              -> modeles/ner-hideme"
+	@echo "make entrainer-2  avec les présentations très courtes, environ 60 min   -> modeles/ner-hideme-2"
+	@echo "make comparer     compare le bouclier sans modèle entraîné, avec un, avec les deux, sur les cinq jeux de test"
 
 test:
 	.venv/bin/python -m pytest
@@ -37,14 +40,31 @@ mesures:
 	bash tests/mesurer_docker.sh
 
 # L'entraînement prend 3 Go de mémoire : arrêter d'abord le conteneur de démonstration (docker stop hideme).
-entrainer:
+# Sur un portable, empêcher la veille pendant le calcul (macOS : caffeinate -i -s make entrainer-2) : le modèle n'est
+# écrit qu'à la fin de chaque passage.
+# Deux modèles, parce que deux entraînements ne ratent pas les mêmes noms (journal, version 3.10) :
+#   entrainer-1 : des messages longs seulement, comme le modèle du 24 décembre 2026 ;
+#   entrainer-2 : les mêmes, plus les présentations très courtes (« ana X », « c X »), comme celui du 28 décembre.
+# Un modèle déjà là n'est jamais écrasé : il a coûté une heure de calcul et ses chiffres sont dans le journal.
+ENTRAINEMENT = docker run --rm --memory 3500m --memory-swap 3500m -v "$(CURDIR)":/app $(IMAGE) python entrainement/entrainer.py
+
+entrainer: entrainer-1 entrainer-2
+
+entrainer-1:
+	@test ! -f modeles/ner-hideme/config.json || (echo "modeles/ner-hideme existe déjà : le déplacer avant de le refaire" && false)
+	.venv/bin/python entrainement/generer_donnees.py --courts 0 --n 10000 --dossier runs/ner/longs
+	$(ENTRAINEMENT) --donnees runs/ner/longs --sortie modeles/ner-hideme
+
+entrainer-2:
+	@test ! -f modeles/ner-hideme-2/config.json || (echo "modeles/ner-hideme-2 existe déjà : le déplacer avant de le refaire" && false)
 	.venv/bin/python entrainement/generer_donnees.py
-	docker run --rm --memory 3500m --memory-swap 3500m -v "$(CURDIR)":/app $(IMAGE) python entrainement/entrainer.py
+	$(ENTRAINEMENT) --sortie modeles/ner-hideme-2
 
 comparer:
 	docker run --rm -v "$(CURDIR)":/app $(IMAGE) python entrainement/comparer.py \
-		--reglage "sans le modèle entraîné=$(DEUX_MODELES)" \
-		--reglage "avec le modèle entraîné=$(DEUX_MODELES),modeles/ner-hideme" \
+		--reglage "sans modèle entraîné=$(DEUX_MODELES)" \
+		--reglage "avec le premier=$(DEUX_MODELES),modeles/ner-hideme" \
+		--reglage "avec les deux=$(DEUX_MODELES),modeles/ner-hideme,modeles/ner-hideme-2" \
 		--details --json runs/ner/comparaison.json
 
-.PHONY: aide test local image demo prod mesures entrainer comparer
+.PHONY: aide test local image demo prod mesures entrainer entrainer-1 entrainer-2 comparer

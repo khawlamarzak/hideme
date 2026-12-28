@@ -1,0 +1,198 @@
+# Jeu de test « présentations courtes » : le même cadre, une fois avec un nom, une fois avec un mot ordinaire.
+#   « ana sifaw »  -> un nom, à masquer          « ana khayef » -> j'ai peur, à laisser lisible
+# Rien d'autre dans le message ne dit lequel des deux c'est. Il faut connaître la langue.
+# Même format que messages_manuels.txt : [NOM:valeur] = à masquer, {MOT:valeur} = mot ordinaire, à laisser lisible.
+#
+# Écrit par Claude le 28 décembre 2026, AVANT de modifier les données d'entraînement et AVANT le réentraînement.
+# Aucun de ces noms n'est dans les listes du bouclier ni dans un autre jeu de test (vérifié par script), sauf « tilila »,
+# repris exprès du jeu « noms sans indice » dans la partie 1f. Les données d'entraînement les écartent d'elles-mêmes
+# (entrainement/generer_donnees.py lit tous les jeux de test).
+# Trois lignes viennent des essais de la version 3.9 et étaient déjà connues comme fausses alertes : elles sont marquées
+# « déjà vu ». Les mots ordinaires de la partie 2b ne sont PAS ajoutés à la liste du bouclier ni au générateur : ils
+# servent à mesurer ce que le bouclier fait d'un mot qu'il ne connaît pas.
+# Limite : l'auteur de ce jeu, des données d'entraînement et des corrections est le même.
+## auteur claude
+
+## banque darija
+# ===== 1. Avec un nom =====
+# --- 1a. une annonce et un nom, rien d'autre
+ana [NOM:sifaw]
+ana [NOM:tifawt aghbalou]
+salam ana [NOM:nawfal]
+slm, ana [NOM:dassine]
+c [NOM:yuba]
+slm c [NOM:massilia boukdir]
+moi [NOM:aylan]
+moi c [NOM:thiziri]
+hna [NOM:lounis]
+[NOM:damya] m3ak
+[NOM:aksel amehrouq] m3akom
+allo [NOM:ziri]
+allo, [NOM:gaya] m3ak
+[NOM:badis] hna
+hada [NOM:yidir]
+hadi [NOM:ourdia]
+m3ak [NOM:amayas]
+m3akom [NOM:koceila iguidr]
+salam, [NOM:taos]
+[NOM:soulaf azergui]
+# --- 1b. la filiation
+ana [NOM:ghaith] weld [NOM:boutgayout]
+ana [NOM:loujayn] bent [NOM:lamtiri]
+c [NOM:mazigh] ould [NOM:hsaine]
+# --- 1c. une signature après une formule courte
+lah y3tik sa7a, [NOM:tanirt]
+lah y3tik sa7a 3la lkhedma. [NOM:akhiyat]
+chokran bzaf [NOM:numidia]
+merci, [NOM:tinhinan]
+tahiyati [NOM:yaqout bouferra]
+bslama, [NOM:abla]
+lah ykhelik. [NOM:nawar idlhaj]
+lah y7fdek a khoya, [NOM:oubaha]
+wakha chokran. [NOM:chahd]
+# --- 1d. un proche, puis ce qu'il fait
+khti [NOM:raghad] ma wslatch liha lcarte
+khoya [NOM:aws] bgha y7el compte 3ndkom
+mama [NOM:tasnim] 3ndha mochkil f lcarte
+rajli [NOM:boubacar] t9t3o lih lflous bla sbab
+bnti [NOM:oumou] bghat carte jdida
+sa7bi [NOM:seydou] gal liya nji 3ndkom
+weldi [NOM:kwame] da3t lih lcarte
+# --- 1e. la personne appelle
+[NOM:adjoua] kat3eyyet
+allo, [NOM:elguerch] kayhder m3akom
+[NOM:mjahed] kathder, wach lcarte wjdat ?
+# --- 1f. un nom qui est aussi un lieu connu, désigné comme une personne
+khoya [NOM:bernoussi] sift liya flous w ma wsloch
+m3ak [NOM:souissi]
+[NOM:berkane] m3akom, wach lcarte wjdat ?
+ana [NOM:tilila]
+
+## banque fr
+c'est [NOM:yannick]
+ici [NOM:ingrid bouizgaren]
+moi c'est [NOM:ludovic]
+[NOM:matteo taghbalout] à l'appareil
+bonjour, [NOM:svetlana]
+merci. [NOM:ouhmad]
+cdlt, [NOM:arjdal]
+Bien à vous, [NOM:Lakhsassi]
+je suis [NOM:zrikem]
+
+## banque mixte
+bjr c [NOM:kandoussi]
+salam c [NOM:mchachti] svp
+merci d'avance, [NOM:bouhaddou]
+
+## banque ar
+انا [NOM:يوبا]
+أنا [NOM:تيفاوت أغبالو]
+سلام انا [NOM:سيفاو]
+معاك [NOM:إيدير]
+[NOM:داسين] معاكم
+شكرا، [NOM:لمتيري]
+تحياتي [NOM:غيث أزركي]
+ختي [NOM:لجين] ما وصلاتش ليها الكارط
+ماما [NOM:نوميديا] عندها مشكل فالكارط
+ألو، [NOM:بوتكايوت] كيهدر معاكم
+هادا [NOM:زرهون]
+بارك الله فيكم. [NOM:تازارين]
+
+## banque darija
+# ===== 2. Avec un mot ordinaire à la même place =====
+# --- 2a. un mot que la liste du bouclier connaît (il doit rester lisible)
+ana {MOT:deja}
+ana {MOT:mrid}
+salam ana {MOT:msafer}
+c {MOT:urgent}
+hna {MOT:bikhir}
+ana {MOT:labas}
+ana {MOT:m9elle9}
+lah y3tik sa7a, {MOT:chokran}
+merci, {MOT:tahiyati}
+khti ma wslatch liha lcarte
+allo, {MOT:wach} lcarte wjdat ?
+rajli {MOT:khdam} f lkharij
+weldi {MOT:mazal} sghir
+# --- 2b. un mot que la liste ne connaît pas
+# déjà vu : les trois lignes suivantes étaient des fausses alertes connues de la version 3.9
+ana {MOT:khlest}
+ana {MOT:mouwaddaf}
+ana {MOT:pressé}
+# jamais essayé avant l'écriture de ce jeu
+ana {MOT:3yit}
+ana {MOT:wajed}
+salam ana {MOT:mzrob}
+slm, ana {MOT:ferhan}
+ana {MOT:mzawej}
+ana {MOT:khayef}
+ana {MOT:t3ebt}
+ana {MOT:jay}
+ana {MOT:mgharbi}
+c {MOT:chaud}
+c {MOT:nul}
+slm c {MOT:bizarre}
+c {MOT:cher}
+moi {MOT:pareil}
+moi {MOT:fatigué}
+hna {MOT:wajdin}
+hna {MOT:mojoudin}
+{MOT:ntfahmou} m3akom
+{MOT:nt3amel} m3ak
+allo {MOT:sm3tini} ?
+hada {MOT:mounkar}
+hadi {MOT:fdi7a}
+m3ak {MOT:l7e9}
+salam, {MOT:tbarkellah}
+lah y3tik sa7a, {MOT:tbarkellah} 3lik
+chokran bzaf {MOT:akhouya}
+merci, {MOT:bye}
+tahiyati {MOT:lkhalissa}
+bslama, {MOT:tsba7} 3la khir
+lah ykhelik. {MOT:ntsennak}
+wakha chokran. {MOT:mfhoum}
+khti {MOT:7amla} w ma t9derch tji l lagence
+khoya {MOT:mzawej} w bgha crédit
+bnti {MOT:9arya} f fransa
+sa7bi {MOT:m7taj} l crédit
+{MOT:kantsana} mn sba7
+{MOT:kansoni} w 7ed ma jaweb
+# --- 2c. un lieu seul reste lisible (règle du projet), même si c'est aussi un nom de famille
+lagence dyal {VILLE_SEULE:nador} msdouda
+wach kayn chi guichet f {VILLE_SEULE:anfa} ?
+{VILLE_SEULE:souissi} b3ida 3liya, kayn chi agence 9riba ?
+
+## banque fr
+je suis {MOT:désolé}
+c'est {MOT:urgent}
+c'est {MOT:honteux}
+ici {MOT:rien} ne marche
+moi c'est {MOT:pareil}
+je suis {MOT:navré}
+je suis {MOT:enceinte}
+je suis {MOT:stagiaire}
+bonjour, {MOT:pardon}
+merci. {MOT:bonne} continuation
+
+## banque mixte
+bjr c {MOT:possible} svp ?
+salam c {MOT:chiant}
+merci d'avance, {MOT:bonne} réception
+
+## banque ar
+انا {MOT:مريض}
+شكرا، {MOT:تحياتي}
+# déjà vu : les deux lignes suivantes étaient des fausses alertes connues de la version 3.9
+انا {MOT:ديجا} عندي حساب
+إلا {MOT:بغيتو} نجي للوكالة غدا
+# jamais essayé avant l'écriture de ce jeu
+انا {MOT:مزروب}
+أنا {MOT:فرحان}
+سلام انا {MOT:عيان}
+انا {MOT:متزوج}
+انا {MOT:خايف}
+معاك {MOT:الحق}
+هادا {MOT:منكر}
+شكرا، {MOT:الله} يحفظكم
+تحياتي {MOT:الخالصة}
+ختي {MOT:حاملة} وما تقدرش تجي

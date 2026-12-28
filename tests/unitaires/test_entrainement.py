@@ -32,6 +32,7 @@ def test_aucun_nom_des_jeux_de_test():
     """Sinon la mesure serait fausse : le modèle aurait vu les réponses."""
     interdits = g.noms_des_jeux_de_test()
     assert {"tarkane", "belghoz", "ouissal"} <= interdits       # le jeu « noms sans indice » est bien lu
+    assert {"sifaw", "tifawt", "aghbalou", "سيفاو"} <= interdits  # le jeu « présentations courtes » aussi
     for e in _exemples(3000):
         for debut, fin, type_ in e["spans"]:
             if type_ == "PER":
@@ -84,3 +85,52 @@ def test_verbe_fabrique():
     rng = random.Random(4)
     colles = [v for v in (source.verbe(rng) for _ in range(500)) if " " not in v]
     assert sum(source.verbe_fabrique(v) for v in colles) > 0.9 * len(colles)   # ce que le générateur fabrique, la règle le reconnaît
+
+
+def test_messages_courts_avec_et_sans_nom():
+    """Le défaut mesuré le 27 décembre 2026 : dans les données, un message de deux mots n'avait jamais de nom. Le modèle
+    donnait donc 0,0003 à « ana yufitran ». Le même cadre doit exister dans les deux versions, en nombre comparable."""
+    lot = _exemples(6000)
+    courts = [e for e in lot if len(e["texte"].split()) <= 3]
+    avec = sum(any(s[2] == "PER" for s in e["spans"]) for e in courts)
+    assert len(courts) > 0.12 * len(lot) and 0.4 <= avec / len(courts) <= 0.6, (len(courts), avec)
+    for annonce in ("ana", "c", "moi", "انا"):
+        deux = [e for e in lot if len(e["texte"].split()) == 2 and e["texte"].split()[0].lower() == annonce]
+        assert any(e["spans"] for e in deux) and any(not e["spans"] for e in deux), annonce
+    assert any(e["spans"] and e["texte"].lower().startswith("lah y3tik sa7a") and len(e["texte"].split()) <= 5 for e in lot)
+
+
+def test_sans_messages_courts():
+    """`--courts 0` refait des données du type de celles du premier modèle (24 décembre 2026) : des messages longs, et
+    presque jamais de nom dans un message de deux mots. C'est ce qui rend les deux modèles complémentaires."""
+    rng = random.Random(5)
+    tirage = g.Noms(rng, g.noms_des_jeux_de_test(), g.vocabulaire_des_gabarits())
+    lot = [g.exemple(rng, tirage, part_courts=0) for _ in range(4000)]
+    deux = [e for e in lot if len(e["texte"].split()) == 2]
+    assert sum(any(s[2] == "PER" for s in e["spans"]) for e in deux) <= 0.2 * len(deux), len(deux)
+    avec_courts = [e for e in _exemples(4000) if len(e["texte"].split()) == 2]
+    assert len(avec_courts) > 3 * len(deux)
+
+
+def test_verbes_reconnus_par_le_bouclier_seulement():
+    """Version 3.10. « nefhem » est « nfhem » écrit avec une voyelle d'appui ; « zado » est le passé de « zid ». Le
+    bouclier les reconnaît. Le générateur ne les fabrique pas : ses données restent celles du modèle entraîné."""
+    from hideme.detecteurs import mots_courants as source
+    for mot in ("nefhem", "tefhem", "yefhem", "nemchi", "zado", "zadou"):
+        assert source.verbe_fabrique(mot), mot
+    for nom in ("nezha", "nejma", "yemna", "nesrine", "tessa", "teddy", "neila"):
+        assert not source.verbe_fabrique(nom), nom
+    assert "zad" not in source.RACINES_VERBES and "zad" not in source.TOUS
+
+
+def test_cadres_courts():
+    """Chaque cadre court se remplit sans reste, dans les deux versions, et le nom est bien étiqueté."""
+    rng = random.Random(7)
+    tirage = g.Noms(rng, g.noms_des_jeux_de_test(), g.vocabulaire_des_gabarits())
+    assert sum(len(set(c)) for c in g.COURTS.values()) >= 35
+    for _ in range(1500):
+        texte, spans = g.court(rng, tirage)
+        assert "{" not in texte and "|" not in texte and "*" not in texte, texte
+        for debut, fin, type_ in spans:
+            assert texte[debut:fin] == texte[debut:fin].strip() and fin > debut, (texte, debut, fin)
+

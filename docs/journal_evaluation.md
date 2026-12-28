@@ -891,6 +891,163 @@ Dans les six messages du tableau du besoin, plus aucun mot ordinaire n'est masqu
   enfin les deux, la copie à majuscules ne sera plus nécessaire.
 - La sonde, le contrôle neuf et les corrections ont le même auteur. Ce n'est pas une mesure indépendante.
 
+## Version 3.10 (28 décembre 2026) : les présentations très courtes, et un second modèle entraîné
+
+Les règles d'accès, R8 et R9 ne changent pas. Ce qui change : `entrainement/generer_donnees.py`,
+`hideme/detecteurs/noms.py`, `hideme/detecteurs/mots_courants.py`, `hideme/api.py` (un quatrième modèle), le
+`Makefile`, et un cinquième jeu de test.
+
+**Le besoin.** La v3.9 laissait en clair un nom donné dans un message très court : `salam ana yufitran`,
+`lah y3tik sa7a, tarkane`. Pour le mesurer, un jeu a été écrit avant toute modification :
+`data/jeu_test_presentations_courtes.jsonl`, 153 messages (darija 102, arabe 26, français 19, mélange 6).
+70 messages contiennent un nom : 73 noms, aucun dans les listes ni dans les autres jeux, sauf « tilila », repris
+exprès. 83 n'en contiennent pas : le même cadre avec un mot ordinaire à la place du nom (« ana ferhan », « c
+urgent »), ou un lieu seul. Sorties réelles de la v3.9, trois modèles : 56 noms masqués sur 73, 17 en clair.
+
+| Message du client | Ce que le modèle externe lisait (v3.9) |
+|---|---|
+| `slm, ana dassine` | `slm, ana dassine` |
+| `damya m3ak` | `damya m3ak` |
+| `lah y3tik sa7a, tanirt` | `lah y3tik sa7a, tanirt` |
+| `khoya bernoussi sift liya flous w ma wsloch` | `khoya bernoussi sift liya flous w ma wsloch` |
+| `je suis zrikem` | `je suis zrikem` |
+| `داسين معاكم` | `داسين معاكم` |
+
+**Les causes.**
+1. **Les données d'entraînement.** Dans les 10 000 messages de la v3.7, 181 font deux mots et 11 seulement
+   contiennent un nom. « ana » suivi d'un seul mot : 9 messages, jamais un nom. Le modèle a donc appris « message
+   très court = pas de nom ». Il donnait 0,0003 à « ana yufitran ».
+2. **Un nom qui est aussi un lieu.** « bernoussi », « souissi », « berkane », « tilila » sont portés par des
+   personnes et sont aussi des lieux. Le post-traitement écartait toute zone faite seulement de lieux, même dans
+   `khoya bernoussi sift liya flous`, où la phrase parle d'une personne.
+
+**La solution.**
+- **Deux corrections dans `noms.py`.** `_designe_comme_personne` : un nom qui est aussi un lieu reste un nom quand
+  la phrase désigne une personne. Trois signes : un proche ou un titre juste avant (« khoya », « sa7bi », « mme ») ;
+  « m3ak », « kat3eyyet », « kayhder » juste après ; « ana », « c », « moi », « m3ak » juste avant, si le mot n'est
+  pas une ville. `ana berkane` reste lisible : une ville écrite seule n'est pas une donnée personnelle (règle du
+  projet). Seconde correction : `etendre` n'ajoute plus un mot ordinaire à un nom (`tarkane kay3eyyet` donnait une
+  zone de deux mots). Effet de ces deux corrections seules, avec l'ancien modèle : 59 noms masqués sur 73 au lieu de
+  56, `allo, tilila kat3eyyet` masqué dans le jeu « noms sans mot d'annonce », 11 mots ordinaires de moins avalés
+  avec un nom, aucun nom perdu.
+- **155 mots ordinaires de plus** (`mots_courants.py`, 1 210 mots connus) : des états, qui se disent après « ana »
+  (« fahem », « mechghoul », « inquiet », « célibataire », « مشغول »). Le générateur peut ainsi les mettre à la place
+  d'un nom. Les mots ordinaires du nouveau jeu de test n'y ont pas été ajoutés.
+- **Des messages très courts dans les données** (`generer_donnees.py`, partie 4). 39 cadres : « ana X », « c X »,
+  « X m3ak », « lah y3tik sa7a, X », « khti X ma wslatch liha lcarte ». Chaque cadre est tiré tantôt avec un nom,
+  tantôt avec un mot ordinaire à la même place. 14 000 messages au lieu de 10 000. 2 565 font trois mots au plus :
+  1 276 avec un nom, 1 289 sans. Deux mots : 1 103 messages, dont 543 avec un nom (11 sur 181 avant). Un test
+  unitaire vérifie cet équilibre, un autre que les noms du nouveau jeu sont écartés des données.
+- **Un second modèle** (`modeles/ner-hideme-2`). Même départ (`Davlan/xlm-roberta-base-ner-hrl`), mêmes réglages
+  (2 passages, lots de 16), nouvelles données. Sur les 600 messages de contrôle générés : rappel 41,0 % avant,
+  98,2 % après un passage, 99,1 % après deux ; précision 84,5 %, 96,1 %, 97,4 %. Environ une heure de calcul (29,8
+  minutes pour le premier passage).
+- **Les deux modèles entraînés servent ensemble.** `HIDEME_NER_MODELE4` dans `api.py` ; `make demo` monte chaque
+  dossier s'il existe. Le service annonce « union de 4 modèles ».
+
+**Le réglage, choisi par les chiffres.** 2 730 phrases, 1 795 noms : les cinq jeux, la sonde et le contrôle neuf de
+la v3.9, les 600 messages de contrôle de chaque entraînement, et 664 phrases de noms jamais vus (voir plus bas).
+Mesure par rejeu : les sorties de chaque modèle sont enregistrées une fois, puis le bouclier est rejoué dessus.
+
+| Réglage | Noms en clair | Noms perdus par rapport à l'ancien modèle | Mots ordinaires inconnus masqués (sur 57) |
+|---|---|---|---|
+| Ancien modèle (v3.9, avec les deux corrections de code) | 35 | — | 23 |
+| Nouveau modèle à la place de l'ancien | 16 | 5 | 27 |
+| Nouveau modèle après un seul passage | 27 | 13 | 27 |
+| Les deux ensemble (retenu) | 11 | 0 | 28 |
+| Un seul modèle, moyenne des poids des deux | 18 | 0 | 25 |
+| Les deux ensemble, sans la copie à majuscules | 16 | 5 | 18 |
+
+**Ce qui a été essayé et écarté par la mesure.**
+- *Remplacer l'ancien modèle par le nouveau.* Il perd cinq noms que l'ancien trouve. Dans
+  `lpuce msjla 3la lkhomsi machi 3liya`, l'ancien donne 0,995 à « lkhomsi », le nouveau ne voit rien. Dans
+  `slm, ana dassine`, c'est l'inverse : 0,9995 pour le nouveau, un morceau de mot à 0,61 pour l'ancien. Deux
+  entraînements ne ratent pas les mêmes noms : on garde les deux.
+- *Fusionner les deux modèles en un seul* (moyenne de leurs poids). Un modèle de moins à charger, et aucun nom
+  perdu par rapport à l'ancien. Mais 18 noms en clair au lieu de 11.
+- *Retirer la copie à majuscules.* Cinq noms perdus : `moi aylan`, `allo ziri`, `salam c mchachti svp`,
+  `allo tarkane m3ak`, `salam ana ltlene`. La copie reste.
+- *Laisser le modèle entraîné trancher* : écarter ce que seule la copie ou une annonce faible de la couche 2 a vu,
+  quand le modèle entraîné donne moins de 0,10 au mot. Sur nos jeux, la marge semblait large : les 42 vrais noms
+  après une annonce faible sortent au-dessus de 0,76, les mots ordinaires sous 0,01, et six mots redevenaient
+  lisibles sans perdre un nom. Puis la sonde de noms jamais vus : 95 noms d'autres origines, choisis à la main
+  (« bjorn », « priya », « tafsut », « okonkwo »), dans 664 phrases à annonce faible. Le modèle donne moins de 0,02
+  à 27 de ces vrais noms. L'arbitrage en aurait laissé 23 en clair. Écarté. Le « non » d'un modèle entraîné ne vaut
+  que pour des noms qui ressemblent à ceux qu'il a vus.
+- *Baisser le seuil du nouveau modèle à 0,6.* Aucun nom gagné, un mot ordinaire masqué de plus. Il reste à 0,8.
+
+**Résultats** (28 décembre, dans le conteneur, code monté, vrais modèles, `entrainement/comparer.py`).
+
+| Jeu de test | Données | v3.9 : masquées, fuites, fausses alertes | v3.10 : masquées, fuites, fausses alertes |
+|---|---|---|---|
+| Noms sans mot d'annonce (102 messages) | 64 | 62, 2, 0 | **63, 1**, 0 |
+| Noms inconnus des listes (45 messages) | 85 | 85, 0, 0 | 85, 0, 0 |
+| Messages écrits à la main (69 messages) | 100 | 100, 0, 0 | 100, 0, 0 |
+| Messages générés (50 messages) | 71 | 71, 0, 0 | 71, 0, 0 |
+| Présentations très courtes (153 messages, nouveau) | 73 | 56, 17, 24 | **69, 4**, 30 |
+| Contrôle : 150 messages du projet sans nom | 0 | 0 nom vu à tort | 0 nom vu à tort |
+
+Dans le nouveau jeu, les « fausses alertes » sont surtout les mots ordinaires placés exprès là où un nom pourrait
+être. Le détail est plus bas. Avec les seules corrections de code et l'ancien modèle : 59, 14, 24.
+
+- **Le rejeu et les vrais modèles donnent les mêmes chiffres**, ligne pour ligne, sur les cinq jeux et pour trois
+  réglages (ancien modèle, nouveau seul, les deux).
+- **Sonde de la v3.9** (139 phrases de noms inventés, 142 zones de nom) : 133 masquées en v3.9, 142 en v3.10.
+  **Contrôle neuf** : 19 noms masqués sur 20, puis 20. Mots ordinaires masqués à tort dans ces deux séries : 10
+  avant, 10 après.
+- **Messages de contrôle générés.** Ceux de la v3.7 (373 noms) : 370 masqués, puis 371. Ceux du nouvel
+  entraînement (375 noms) : 363 avec l'ancien modèle, 371 avec les deux.
+- **Noms jamais vus, cadres très courts** : les mêmes 95 noms dans 14 cadres (« ana X », « X m3ak »,
+  « lah y3tik sa7a, X », « انا X »), 806 phrases. Ancien modèle : 164 en clair. Les deux : 45. C'est le chiffre le
+  moins flatteur, et le plus proche d'un vrai client : `slm, ana okonkwo`, `bjorn m3ak`, `lah y3tik sa7a, priya`
+  sortent encore en clair.
+- **Sur le site** (image reconstruite, bouclier 3.10, quatre modèles, filet actif) : 22 présentations, 20 masquées.
+  `slm, ana dassine` -> `slm, ana [NOM_1]`, `khoya bernoussi sift liya flous w ma wsloch` ->
+  `khoya [NOM_1] sift liya flous w ma wsloch`, `salam ana yufitran` -> `salam ana [NOM_1]`, `انا زلتان` ->
+  `انا [NOM_1]`, `ana bjorn` -> `ana [NOM_1]`. En clair : `slm ana mbali`, `lah y3tik sa7a, anselme`. 12 phrases
+  ordinaires, 12 inchangées (`ana deja 3ndi compte…`, `c urgent`, `ana berkane`, `انا مشغول`).
+- **Agent, vrai modèle externe** (`openai/gpt-oss-120b` par Groq), deux messages. Le modèle a reçu
+  `khoya [NOM_1] sift liya flous w ma wsloch, chno ndir ?`. Aucune vraie valeur dans ce qu'il a reçu, compteur
+  `nb_fuites` à 0. Deux essais, pas une mesure.
+- **Coût.** Environ 210 ms par message avec quatre modèles, 160 avec trois (même mesure, même machine). Le conteneur
+  de démonstration prend 2,1 Go de mémoire.
+- Tests unitaires : 500 (490 avant, 10 nouveaux dans `test_ner_regles.py` et `test_entrainement.py`).
+
+**Ce qui reste vrai.**
+- **Des noms sortent encore en clair.** Une signature après une phrase entière : `lah y3tik sa7a 3la lkhedma. akhiyat`,
+  `lah y3tik sa7a 3la lkhedma. lkhomsi`. Après un mot d'adieu : `bslama, abla`. Après un proche :
+  `weldi kwame da3t lih lcarte`, `ختي لجين ما وصلاتش ليها الكارط`, `rajli Lina twafa lah yr7mo`. Tout en majuscules :
+  `BGHIT N7EWWEL 45 DH L HICHAM`. Et un nom d'une autre origine dans un message très court, une fois sur dix-huit
+  dans notre sonde.
+- **Plus de mots ordinaires inconnus sont masqués** : 28 sur 57 dans le nouveau jeu, 23 avant. Nouveaux :
+  `chokran bzaf akhouya`, `bnti 9arya f fransa`, `انا مزروب`, `أنا فرحان`, `انا خايف`. Toujours masqués : `ana khlest`,
+  `ana mouwaddaf`, `ana pressé`, `c chaud`, `انا ديجا عندي حساب`. Dans un message de deux mots, seul le vocabulaire
+  sépare « ana yufitran » de « ana mouwaddaf ». Le nouveau modèle penche vers « nom » : un mot masqué coûte moins
+  cher qu'un nom en clair. Les 22 mots ordinaires de la liste, eux, restent tous lisibles.
+- **Un lieu seul masqué à tort** : `souissi b3ida 3liya, kayn chi agence 9riba ?`. Le nouveau modèle étiquette
+  « souissi b3ida » d'un bloc, et « b3ida » n'est pas dans la liste.
+- **Un mot ordinaire collé à un nom reste masqué avec lui** quand un modèle les étiquette ensemble :
+  `allo, tilila kat3eyyet` -> `allo, [NOM_1]`, `moi yufitran` -> `[NOM_1]`. 34 mots connus sont dans ce cas sur
+  1 131 noms. Les retirer du bord de la zone exposerait un nom de famille qui est aussi un mot ordinaire
+  (« karim fellah »). Non fait.
+- **`ana berkane` reste lisible.** Un nom de famille qui est aussi une ville, donné seul après « ana », sort donc
+  en clair. Un nom de famille qui est aussi un mot ordinaire, en minuscules (`ahmed talib`), n'est plus ajouté au
+  prénom par l'extension.
+- **Le vocabulaire a été retouché après la mesure.** Le nouveau modèle masquait `bghit nefhem 3lach zado liya`
+  dans le jeu écrit à la main (une fausse alerte nouvelle). « nefhem » et « zado » sont maintenant reconnus comme
+  des verbes (`mots_courants.verbe_fabrique`). Le « 0 » de ce jeu n'est donc pas neutre. Trois mots de noms
+  inventés sur 7 658 sont pris pour ordinaires : « fat », « nezid », « raj3a ».
+- **Le premier modèle n'a pas été refait.** C'est le fichier du 24 décembre. `make entrainer-1` refait un modèle du
+  même type (messages longs seulement) avec le générateur d'aujourd'hui : ce ne sera pas le même fichier, et il n'a
+  pas été mesuré. Les données du second se refont à l'octet près (`make entrainer-2`, vérifié le 28 décembre).
+  Ses poids, non vérifié.
+- **Deux mises en veille du Mac** pendant l'entraînement. La première a figé le calcul au pas 500 : rien n'était
+  enregistré, il a fallu tout relancer. La seconde l'a suspendu deux heures au milieu du second passage ; il a repris
+  seul. Le fichier `entrainement.json` du modèle indique 192,5 minutes : la veille y est comptée.
+- **Même auteur** pour le jeu, les données d'entraînement et les corrections. Les noms du nouveau jeu ressemblent
+  à ceux que le générateur invente. La sonde de noms d'autres origines corrige en partie ce biais ; un jeu écrit par
+  des personnes extérieures reste la seule mesure indépendante (`data/collecte/`).
+
 ## Annexe — plateforme Streamlit et console de démonstration (notre variante)
 
 Cette annexe documente la seconde implémentation (`hideme/plateforme/` + `app/streamlit_app.py`),

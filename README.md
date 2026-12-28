@@ -249,7 +249,7 @@ docker run --rm -p 127.0.0.1:8000:8000 -v hideme-donnees:/donnees --env-file .en
 docker run --rm -p 8000:8000 --env-file .env -e HIDEME_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" hideme-api
 ```
 
-Puis ouvre <http://localhost:8000>. Le premier démarrage prend environ une minute : les deux modèles de
+Puis ouvre <http://localhost:8000>. Le premier démarrage prend environ une minute : les modèles de
 reconnaissance des noms se chargent. `make demo` et `make prod` font la même chose.
 
 L'image contient les modèles (aucun téléchargement au lancement), tourne sans droits root, et se déclare
@@ -262,7 +262,7 @@ ce cas la couche 3 n'existe que dans l'image Docker.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-make test       # 490 tests, environ 25 secondes, aucun modèle
+make test       # 500 tests, environ 30 secondes, aucun modèle
 make local      # http://localhost:8000, mode démo, modèle scripté
 ```
 
@@ -362,8 +362,8 @@ Tous les réglages sont dans [`.env.example`](.env.example).
 ```bash
 make test        # tests unitaires : bouclier, passerelle, agent scripté, API, sécurité
 make mesures     # les trois jeux de test, dans le conteneur, avec la couche 3
-make entrainer   # entraîne le modèle de noms sur place (30 à 60 minutes, processeur) -> modeles/ner-hideme
-make comparer    # le bouclier avec et sans le modèle entraîné, sur les quatre jeux de test
+make entrainer   # entraîne les deux modèles de noms sur place (environ 1 h 30, processeur) -> modeles/
+make comparer    # le bouclier sans modèle entraîné, avec un, avec les deux, sur les cinq jeux de test
 ```
 
 Mesures du 24 décembre 2026, dans le conteneur. v3.6 = deux modèles en union. v3.7 = les deux mêmes, plus le modèle
@@ -392,13 +392,33 @@ nom sur la seule parole d'un modèle. La liste est celle des données d'entraîn
 62, 2, **0** — 85, 0, 0 — 100, 0, **0** — 71, 0, **0**, et 0 nom vu à tort dans le contrôle. Aucun nom perdu. Sur 70
 phrases écrites avant tout réglage : 13 mots masqués à tort avant, 3 après.
 
+**v3.10 (28 décembre 2026).** Un nom donné dans un message très court (`slm, ana dassine`, `damya m3ak`,
+`lah y3tik sa7a, tanirt`) sortait en clair. La cause était dans les données d'entraînement : presque aucun message de
+deux mots n'y contenait un nom. Un second modèle a été entraîné avec ces messages, et il sert en union avec le
+premier, parce que les deux ne ratent pas les mêmes noms. Un cinquième jeu, écrit avant toute modification, mesure
+ces présentations ([`data/jeu_test_presentations_courtes.jsonl`](data/jeu_test_presentations_courtes.jsonl),
+153 messages, 73 noms). Mesure du 28 décembre, quatre modèles :
+
+| Jeu de test | Données | v3.9 : masquées, fuites, fausses alertes | v3.10 : masquées, fuites, fausses alertes |
+|---|---|---|---|
+| Noms sans mot d'annonce (102 messages) | 64 | 62, 2, 0 | **63, 1**, 0 |
+| Noms inconnus des listes (45 messages) | 85 | 85, 0, 0 | 85, 0, 0 |
+| Messages écrits à la main (69 messages) | 100 | 100, 0, 0 | 100, 0, 0 |
+| Messages générés (50 messages) | 71 | 71, 0, 0 | 71, 0, 0 |
+| Présentations très courtes (153 messages) | 73 | 56, 17, 24 | **69, 4**, 30 |
+| Contrôle : 150 messages du projet sans nom | 0 | 0 nom vu à tort | 0 nom vu à tort |
+
+Aucun nom perdu. Le prix : dans le dernier jeu, 28 mots ordinaires absents de la liste sont masqués, contre 23 avant
+(`chokran bzaf akhouya`, `انا مزروب`). Et sur 806 phrases très courtes avec 95 noms d'autres origines, jamais vus
+(« okonkwo », « bjorn », « priya »), 45 sortent encore en clair, contre 164 avant. Environ 210 ms par message.
+
 Avec le filet de sécurité (réglage de l'API), le rappel reste à 100 % et les références (numéro de client, de
 contrat, de virement) sont masquées elles aussi : 12 à 25 par jeu, comptées comme fausses alertes par la mesure.
 Sans la couche 3, le jeu « noms inconnus » tombe à 68 % : c'est pour cela que la production la rend obligatoire.
 
 Agent, 20 scénarios, modèle scripté, avec la couche 3 : **0 vraie valeur vue par le modèle externe**.
 
-Tests unitaires : 490, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py))
+Tests unitaires : 500, dont 34 sur MCP et la règle R8 ([`tests/unitaires/test_mcp_r8.py`](tests/unitaires/test_mcp_r8.py))
 et 36 sur le visa de données ([`tests/unitaires/test_visa.py`](tests/unitaires/test_visa.py)).
 Une partie lance les vrais serveurs MCP. Chaque chemin de fuite a son test, et la même attaque est rejouée avec la
 passerelle d'avant R8 pour montrer qu'elle réussit sans la règle.
@@ -406,7 +426,7 @@ passerelle d'avant R8 pour montrer qu'elle réussit sans la règle.
 Le détail daté de chaque version est dans [`docs/journal_evaluation.md`](docs/journal_evaluation.md), le
 fonctionnement de l'agent dans [`docs/agent.md`](docs/agent.md).
 
-## Le modèle de noms entraîné sur place (v3.7)
+## Les modèles de noms entraînés sur place (v3.7 et v3.10)
 
 **Le besoin.** Les deux modèles du commerce ratent un nom écrit en darija, en minuscules, sans mot d'annonce :
 `bghit nsift 500 dh l tarkane belghoz`, `khoya ouissal sift liya flous`. Aucune liste ne peut contenir tous les noms.
@@ -418,14 +438,25 @@ la place d'un nom dans la phrase. Un message sur deux ne contient aucun nom. Tou
 
 ```bash
 docker stop hideme     # l'entraînement prend 3 Go de mémoire
-make entrainer         # écrit modeles/ner-hideme (1,1 Go, hors du dépôt git)
-make comparer          # avant / après, sur les quatre jeux de test
-make demo              # le modèle est monté tout seul s'il existe ; sinon le service tourne comme avant
+make entrainer-1       # messages longs seulement, environ 30 min  -> modeles/ner-hideme   (1,1 Go, hors du dépôt git)
+make entrainer-2       # avec les messages très courts, environ 1 h -> modeles/ner-hideme-2 (1,1 Go, hors du dépôt git)
+make comparer          # sans modèle entraîné, avec un, avec les deux, sur les cinq jeux de test
+make demo              # chaque modèle est monté tout seul s'il existe ; sinon le service tourne comme avant
 ```
 
-**Comment il est utilisé.** En union avec les deux autres : un nom est masqué dès qu'un des trois modèles le voit.
-Seul, le modèle entraîné rate des présentations très courtes (« ana tarkane ») que les deux autres attrapent. Trois
-règles lui sont propres ([`hideme/detecteurs/ner.py`](hideme/detecteurs/ner.py)) : un seuil de 0,8 ; un nom dont il
+Sur un portable, empêcher la veille pendant le calcul (`caffeinate -i -s make entrainer-2` sur macOS) : le modèle
+n'est écrit qu'à la fin de chaque passage. Un modèle déjà présent n'est jamais écrasé.
+
+**Pourquoi deux modèles (v3.10).** Le premier n'avait presque jamais vu de nom dans un message de deux mots : il
+donnait 0,0003 à « ana yufitran ». Le second a vu 14 000 messages, dont 2 565 de trois mots au plus, la moitié avec
+un nom, l'autre moitié avec un mot ordinaire à la même place (« ana X », « c X », « lah y3tik sa7a, X »). Mis à la
+place du premier, il ferme des fuites mais perd cinq noms que le premier trouvait. Ensemble, ils ne perdent rien :
+sur 1 795 noms, 35 en clair avec le premier seul, 16 avec le second seul, 11 avec les deux.
+
+**Comment ils sont utilisés.** En union avec les deux modèles du commerce : un nom est masqué dès qu'un des quatre
+le voit. Seul, un modèle entraîné rate des présentations très courtes (« moi aylan », « allo ziri ») que les deux
+autres attrapent sur leur copie à majuscules. Trois
+règles leur sont propres ([`hideme/detecteurs/ner.py`](hideme/detecteurs/ner.py)) : un seuil de 0,8 ; un nom dont il
 n'a vu qu'un fragment de mot est écarté ; ce qui suit « <objet> dyali » n'est pas un nom (`lcarte dyali tsar9at`).
 
 **Ce que les chiffres ne disent pas.** Les données d'entraînement et le jeu « noms sans mot d'annonce » ont le même
@@ -445,16 +476,22 @@ ne sont donc plus neutres. La vraie mesure est un jeu écrit par des personnes e
 - **Un nom ou un lieu absent des listes n'est trouvé qu'avec un appui.** Pour un nom : un mot d'annonce (« c »,
   « smiti », « m3akom ») ou un des deux modèles. Pour un lieu : un mot qui le rattache à la personne (« bnt »,
   « née à », « sakna f »). « smiti c … », « ana … bghit », « salam m3akom … » suffisent (v3.6). Avec le modèle
-  entraîné sur place (v3.7), un nom de tiers sans mot d'annonce est trouvé le plus souvent (58 sur 60 dans notre
-  jeu), mais `hna tarkane`, `allo, tilila kat3eyyet` et une signature comme `lah y3tik sa7a. lkhomsi` sortent
-  encore en clair. Aucun des trois modèles n'est entraîné à reconnaître un lieu en darija.
+  entraîné sur place (v3.7), un nom de tiers sans mot d'annonce est trouvé le plus souvent (59 sur 60 dans notre
+  jeu en v3.10), mais une signature après une phrase entière, comme `lah y3tik sa7a 3la lkhedma. lkhomsi`, sort
+  encore en clair. Aucun des modèles n'est entraîné à reconnaître un lieu en darija.
+- **Un nom dans un message très court n'est pas toujours trouvé (v3.10).** Restent en clair dans notre jeu :
+  `bslama, abla`, `weldi kwame da3t lih lcarte`, `ختي لجين ما وصلاتش ليها الكارط`. Un nom d'une autre origine que
+  ceux des données d'entraînement passe plus souvent : `slm ana mbali`, `lah y3tik sa7a, anselme` (45 phrases sur
+  806 dans notre sonde). Une ville écrite seule reste lisible par règle : `ana berkane` aussi, même si Berkane est
+  un nom de famille.
 - **Un quartier seul reste lisible, une voie nommée ne l'est plus (v3.8).** `hay tamaris`, `derb sultan` : lisibles,
   c'est la règle du projet. `rue des tamaris`, `bd tamaris` : masqués. Restent lisibles : un lieu sans mot qui le
   rattache à la personne (`ana men Taskourt`), une voie avec un article en minuscules (`je suis sur la rue tamaris`),
   et un CIN écrit avec un espace au milieu d'une phrase, sans mot d'annonce (`ana zt 083336 w bghit`).
-- **Un mot ordinaire absent de la liste peut encore être masqué (v3.9).** `ana khlest`, `ana mouwaddaf`,
-  `ana pressé` : un modèle y voit un nom, et la liste des mots ordinaires ne les connaît pas. Le modèle externe lit
-  alors `[NOM_1]` à la place. À l'inverse, un nom qui est aussi un mot ordinaire (`ana talib`), écrit en minuscules
+- **Un mot ordinaire absent de la liste peut encore être masqué (v3.9, v3.10).** `ana khlest`, `ana mouwaddaf`,
+  `ana pressé`, `انا مزروب` : un modèle y voit un nom, et la liste des mots ordinaires ne les connaît pas. Le modèle
+  externe lit alors `[NOM_1]` à la place. Le second modèle entraîné en masque un peu plus que le premier : dans un
+  message de deux mots, seul le vocabulaire sépare un nom d'un mot ordinaire. À l'inverse, un nom qui est aussi un mot ordinaire (`ana talib`), écrit en minuscules
   et sans mot d'annonce, reste lisible.
 - **Un visiteur ne retrouve pas ses propres mots d'un message à l'autre.** Rien ne prouve que la personne qui écrit
   maintenant est celle qui écrivait avant : la réponse ne lui rend que l'échange en cours, et le modèle lit
@@ -520,7 +557,7 @@ hideme/
 data/                  jeux de test annotés, scénarios de l'agent, documents de la banque (RAG)
 data/collecte/         mode d'emploi et modèle de fichier pour le jeu de test écrit par des personnes extérieures
 entrainement/          données fabriquées, entraînement et comparaison du modèle de noms (couche 3)
-modeles/               le modèle entraîné sur place (hors du dépôt git, fabriqué par `make entrainer`)
+modeles/               les deux modèles entraînés sur place (hors du dépôt git, fabriqués par `make entrainer`)
 tests/unitaires/       pytest, sans modèle
 tests/eval_*.py        mesures du bouclier et de l'agent
 docs/                  journal d'évaluation, choix techniques

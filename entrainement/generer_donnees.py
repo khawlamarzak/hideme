@@ -13,13 +13,17 @@ noms : il doit apprendre la PLACE d'un nom dans la phrase et sa forme.
     (« ana deja 3ndi compte », « merci bzaf khoya ») : c'est ce qui évite les fausses alertes ;
   - des mots ordinaires glissés partout, verbes de darija compris (mots_courants.py). Sans eux, le modèle apprend
     « mot que je ne connais pas = nom » : c'est le défaut mesuré sur le premier essai (« tsar9at », « ila » masqués) ;
+  - des messages très courts (« ana X », « c X », « lah y3tik sa7a, X ») : le même cadre, une fois avec un nom, une
+    fois avec un mot ordinaire. Sans eux, le modèle apprend « message court = pas de nom » : c'est le défaut mesuré
+    le 27 décembre 2026 (« ana yufitran » noté 0,0003). Voir la partie 4 ;
   - aucun nom des jeux de test (data/jeu_test_*.jsonl) : ils sont lus au démarrage et écartés.
 
 Toutes les valeurs sont inventées. Aucun message réel.
 
 Usage :
-    python entrainement/generer_donnees.py                 # runs/ner/train.jsonl (10000) + dev.jsonl (600)
-    python entrainement/generer_donnees.py --n 12000 --graine 3
+    python entrainement/generer_donnees.py                 # runs/ner/train.jsonl (14000) + dev.jsonl (600)
+    python entrainement/generer_donnees.py --n 10000 --graine 3
+    python entrainement/generer_donnees.py --courts 0 --n 10000 --dossier runs/ner/longs    # sans messages très courts
 Format d'une ligne : {"texte": "...", "spans": [[debut, fin, "PER" | "LOC" | "ORG" | "DATE"], ...]}
 """
 
@@ -262,6 +266,10 @@ def valeur_simple(rng, nom, langue):
         return rng.choice(["REC-", "CT", "CL", "VIR"]) + _chiffres(rng, rng.choice([6, 8, 9])), None
     if nom == "num":
         return _chiffres(rng, rng.choice([7, 10, 12, 16])), None
+    if nom == "verbe":   # « khti raghad kat3eyyet » : après un nom, n'importe quel verbe peut suivre
+        return mots_courants.verbe(rng), None
+    if nom == "mot":
+        return mots_courants.mot(rng, langue), None
     raise ValueError("case inconnue : " + nom)
 
 
@@ -495,7 +503,7 @@ _PERSONNES = {"P", "P1", "PN", "PF"}
 def vocabulaire_des_gabarits():
     """Les mots courants des gabarits : un nom inventé ne doit pas tomber dessus (« dar », « compte »)."""
     mots = set(mots_courants.TOUS)
-    for _, g in GABARITS:
+    for _, g in GABARITS + [(langue, g) for langue, cadres in COURTS.items() for g in cadres]:
         for m in re.findall(r"[^\W\d_]+", _RE_CASE.sub(" ", g)):
             mots.add(listes.norm(m))
     return mots
@@ -511,15 +519,17 @@ def noms_des_jeux_de_test():
     return interdits - listes.PARTICULES
 
 
-def remplir(rng, tirage, langue, gabarit):
-    """Un gabarit -> (texte, spans). Les positions sont calculées pendant l'assemblage : jamais de recherche après coup."""
+def remplir(rng, tirage, langue, gabarit, budget=None):
+    """Un gabarit -> (texte, spans). Les positions sont calculées pendant l'assemblage : jamais de recherche après coup.
+    budget : nombre de mots ordinaires à glisser dans le message (None = au hasard, 0 pour un message court)."""
     while _RE_CHOIX.search(gabarit):
         gabarit = _RE_CHOIX.sub(lambda m: rng.choice(m.group(1).split("|")), gabarit, count=1)
     gabarit = gabarit.replace("⏎", "\n")
     minuscules = rng.random() < (0.35 if langue in ("darija", "mixte") else 0.12)
     sans_espace = rng.random() < 0.06
     texte, spans, pos = "", [], 0
-    budget = rng.choice([1, 1, 2, 3]) if rng.random() < 0.6 else 0   # mots ordinaires à glisser dans ce message
+    if budget is None:
+        budget = rng.choice([1, 1, 2, 3]) if rng.random() < 0.6 else 0   # mots ordinaires à glisser dans ce message
 
     def ajouter(litteral):
         nonlocal texte, budget
@@ -582,20 +592,123 @@ GABARITS_AVEC_NOM = [g for g in GABARITS if any("{" + c + "}" in g[1] for c in _
 GABARITS_SANS_NOM = [g for g in GABARITS if g not in GABARITS_AVEC_NOM]
 
 
-def exemple(rng, tirage, part_mots_seuls=0.2, part_avec_nom=0.62):
-    if rng.random() < part_mots_seuls:   # un message fait seulement de mots ordinaires
+# ---------------------------------------------------------------------------------------------------
+# 4. Messages très courts.  {X} = un nom OU un mot ordinaire, à la même place.  {X1} = pareil, avec un prénom.
+#    {P}, {P1}, {PN}, {PF} = toujours un nom.  {verbe} = un verbe de darija.  {mot} = un mot ordinaire.
+#    « 6* » devant un cadre = tiré six fois plus souvent.
+# ---------------------------------------------------------------------------------------------------
+# Le besoin, mesuré le 27 décembre 2026 : le modèle entraîné donnait 0,0003 à « ana yufitran » et 0,04 à « انا زلتان ».
+# Dans ses données, un message de deux mots était toujours fait de mots ordinaires (« ana mrid », « c urgent ») ; un nom
+# venait toujours avec une demande derrière. Il avait appris « message court = pas de nom ».
+# La solution : les mêmes cadres, remplis une fois par un nom, une fois par un mot ordinaire (« ana sifaw », « ana
+# mrid »). Rien d'autre que le mot ne dit lequel des deux c'est : le modèle doit apprendre le vocabulaire.
+COURTS = {
+    "darija": """
+8* (ana|ana|ana|ana|hna|hna|c|c|c|moi|moi|moi c|hada|hadi|m3ak|m3ak|m3akom|rani|ana hada|ana hiya) {X}
+4* (salam|slm|salam 3likom|ahlan|bjr|bonjour|allo|alo|mar7ba|sba7 lkhir|msa lkhir|cc|salut)(,|) (ana|ana|c|hna|m3ak|m3akom|hada|hadi|moi) {X}
+3* (salam|slm|salam 3likom|ahlan|bjr|bonjour|allo|allo|alo|mar7ba|sba7 lkhir|msa lkhir)(,|) {X}
+4* {X} (m3ak|m3ak|m3akom|m3akom|hna|hna|kat3eyyet|kay3eyyet|kayhder|kathder|kayhder m3akom|kathder m3akom|3la lkhet)
+2* (allo|alo|salam|slm|bjr)(,|) {X} (m3ak|m3akom|hna|kat3eyyet|kay3eyyet|kayhder m3akom|kathder m3akom)
+{X} (hna|m3ak|m3akom|kat3eyyet|kayhder|kathder)(,|.) (wach lcarte wjdat|lcarte ma khdamach|bghit rdv|wach wsel lvirement|3ndi so2al)( ?|)
+2* {X}
+(ana|c|hna|m3ak|moi|) {P1} (weld|wld|ould|bent|bnt|bint|ben) {PN}
+(ana|c|hna|m3ak|moi|) {P1} (weld|wld|ould|bent|bnt|bint) {P1}
+(ana|hada|hadi|c|rah|) (weld|bent|bnt|wld) (khti|khoya|3ammi|khali|lblad|nass|l7ouma|jarna|lmodir|moul dar|3ammti|khalti)(| {mot})
+(ana|c|hna|m3ak) {X} (mn|men) {V}
+(ana|c|hna) {X}(,|) (mol|moul) (lcompte|lcarte|réclamation|dossier|lcrédit)
+6* (lah y3tik sa7a|lah y3tik sa7a|lah y7fdek|lah ykhelik|chokran|choukran|chokran bzaf|merci|merci bzaf|tahiyati|bslama|beslama|wakha|safi|barak lah fik|lah yr7em lwalidin|wakha chokran|lah y3tik sa7a 3la lkhedma|lah y3tik sa7a 3la lmosa3ada|chokran 3la lmosa3ada|lah y7fdek a khoya|merci khoya|nchallah)(,|.| -|) {X}
+3* (khoya|khti|mama|bba|rajli|mrati|weldi|bnti|sa7bi|sa7bti|3ammi|khali|jari|jarti|jeddi|jedda|lwalid|lwalida) {X1} (ma wslatch liha lcarte|ma wslouch lflous|bgha y7el compte|bghat t7el compte|3ndha mochkil f lcarte|3ndo mochkil f lcompte|t9t3o lih lflous|bghat carte jdida|gal liya nji 3ndkom|galt liya n3eyyet likom|da3t lih lcarte|tsr9at liha lcarte|sift liya flous|ma jawbch|kayn f lkharij|mrid w ma y9derch yji|bgha crédit|khassha rib|ma 3ndouch compte)
+2* (khoya|khti|mama|bba|rajli|mrati|weldi|bnti|sa7bi|sa7bti|3ammi|khali|jari) {X1} {verbe} (lcarte|lflous|liya|lcompte|m3akom|)
+(khoya|khti|mama|bba|rajli|mrati|weldi|bnti|sa7bi|sa7bti) {X1}
+""",
+    "fr": """
+5* (c'est|c'est|ici|moi c'est|c|je suis|je suis|moi) {X}
+2* (Bonjour|Bonsoir|Bjr|Salut|Allo|bonjour|bonsoir|bjr|salut|allo)(,|) (c'est|ici|moi c'est|c|je suis) {X}
+2* (Bonjour|Bonsoir|Bjr|Salut|Allo|bonjour|bonsoir|bjr|salut|allo)(,|) {X}
+2* {X} à l'appareil
+(Bonjour|Bonsoir|bonjour|allo)(,|) {X} à l'appareil
+4* (Merci|Cordialement|Cdlt|Bien à vous|Salutations|Merci d'avance|Bonne journée|merci|cordialement|cdlt|bien à vous|merci d'avance|bonne journée|à bientôt)(,|.|⏎| -|) {X}
+{X}
+(Mon fils|Ma fille|Mon père|Ma mère|Mon frère|Ma sœur|Mon mari|Ma femme|mon fils|ma fille|mon mari|ma femme) {X1} (a perdu sa carte|veut ouvrir un compte|n'a pas reçu son virement|a un problème avec l'application|est à l'étranger|ne peut pas se déplacer)
+""",
+    "mixte": """
+3* (bjr|slt|salam|bonjour|cc|allo)(,|) (c|ana|hna|moi|ici|c'est) {X}( svp|)
+3* (c|ana|hna|moi|ici) {X}
+2* (merci d'avance|merci bcp|cordialement|cdlt|merci|chokran|bonne journée)(,|.|) {X}
+{X} m3akom(,|) (svp|j'ai une question|)
+(ma femme|mon mari|mon frère|ma mère|mon père|ma sœur) {X1} (bghat carte|bgha compte|ma wslouch lflous|3ndha un problème|)
+""",
+    "ar": """
+6* (انا|انا|أنا|معاك|معاكم|هادا|هادي|هذا) {X}
+3* (سلام|السلام عليكم|ألو|الو|مرحبا|صباح الخير)(،|) (انا|أنا|معاك|معاكم|هادا|هادي) {X}
+2* (سلام|السلام عليكم|ألو|الو|مرحبا|صباح الخير)(،|) {X}
+3* {X} (معاك|معاكم|معاكم|كيهدر معاكم|كتهدر معاكم|هنا)
+(ألو|الو|سلام)(،|) {X} (معاك|معاكم|كيهدر معاكم|كتهدر معاكم)
+{X}
+4* (شكرا|شكرا لكم|شكرا بزاف|تحياتي|مع تحياتي|بارك الله فيكم|الله يحفظكم|بالسلامة|مع السلامة)(،|.|) {X}
+3* (خويا|ختي|ماما|با|راجلي|مراتي|ولدي|بنتي|صاحبي|الوالد|الوالدة) {X1} (ما وصلاتش ليها الكارط|ما وصلوش الفلوس|بغا يحل كونط|بغات تحل كونط|عندها مشكل فالكارط|عندو مشكل فالحساب|تقطعو ليه الفلوس|بغات كارط جديدة|قال ليا نجي عندكم|ضاعت ليه الكارط|صيفط ليا الفلوس|ما جاوبش|كاين فالخارج|مريض وما يقدرش يجي)
+(خويا|ختي|ماما|با|راجلي|مراتي|ولدي|بنتي|صاحبي) {X1}
+(انا|أنا|) {P1} (ولد|بن|بنت|ابن) {PN}
+""",
+}
+_RE_POIDS = re.compile(r"^(\d+)\* ")
+
+
+def _cadres(bloc):
+    """« 6* cadre » : ce cadre est tiré six fois plus souvent. Les cadres les plus courts pèsent le plus : c'est sur eux
+    que le modèle se trompait."""
+    out = []
+    for ligne in bloc.strip().split("\n"):
+        m = _RE_POIDS.match(ligne)
+        out += [ligne[m.end():]] * int(m.group(1)) if m else [ligne]
+    return out
+
+
+COURTS = {langue: _cadres(bloc) for langue, bloc in COURTS.items()}
+_RE_X = re.compile(r"\{X1?\}")
+
+
+def _mot_a_la_place_d_un_nom(rng, langue):
+    """Un mot ordinaire, parfois deux, parfois rien (« khti ma wslatch liha lcarte »)."""
+    x = rng.random()
+    if x < 0.12:
+        return ""
+    m = mots_courants.mot(rng, langue)
+    return m + " " + mots_courants.mot(rng, langue) if x < 0.3 else m
+
+
+def court(rng, tirage, part_nom=0.6):
+    """Un message très court -> (texte, spans). Les cadres {X} reçoivent un nom (part_nom) ou un mot ordinaire."""
+    langue = rng.choices(["darija", "fr", "ar", "mixte"], [52, 16, 20, 12])[0]
+    gabarit = rng.choice(COURTS[langue])
+    if rng.random() < part_nom:
+        forme = rng.choices(["{P1}", "{PN}", "{PF}", "{P}"], [45, 25, 20, 10])[0]   # souvent un seul mot : « ana sifaw »
+        gabarit = gabarit.replace("{X1}", "{P1}").replace("{X}", forme)
+    else:
+        gabarit = _RE_X.sub(lambda m: _mot_a_la_place_d_un_nom(rng, langue), gabarit)
+    return remplir(rng, tirage, langue, gabarit, budget=0)
+
+
+def exemple(rng, tirage, part_mots_seuls=0.15, part_avec_nom=0.62, part_courts=0.22):
+    x = rng.random()
+    if x < part_courts:                  # un message très court, avec un nom ou avec un mot ordinaire à sa place
+        texte = ""
+        while not texte.strip():
+            texte, spans = court(rng, tirage)
+    elif x < part_courts + part_mots_seuls:   # un message fait seulement de mots ordinaires
         langue = rng.choices(["darija", "fr", "ar", "mixte"], [50, 22, 13, 15])[0]
         return {"texte": majuscules(rng, langue, mots_courants.phrase(rng, langue)), "spans": []}
-    langue, gabarit = rng.choice(GABARITS_AVEC_NOM if rng.random() < part_avec_nom else GABARITS_SANS_NOM)
-    texte, spans = remplir(rng, tirage, langue, gabarit)
-    if rng.random() < 0.2:   # deux demandes dans le même message : le nom se retrouve au milieu
-        proches = [g for g in GABARITS if g[0] == langue]
-        t2, s2 = remplir(rng, tirage, langue, rng.choice(proches)[1])
-        sep = rng.choice([" ", ". ", "\n", ", ", " w " if langue == "darija" else " "])
-        if texte[-1:] in ".?!؟" and sep in (". ", ", "):
-            sep = " "
-        decalage = len(texte) + len(sep)
-        texte, spans = texte + sep + t2, spans + [[d + decalage, f + decalage, e] for d, f, e in s2]
+    else:
+        langue, gabarit = rng.choice(GABARITS_AVEC_NOM if rng.random() < part_avec_nom else GABARITS_SANS_NOM)
+        texte, spans = remplir(rng, tirage, langue, gabarit)
+        if rng.random() < 0.2:   # deux demandes dans le même message : le nom se retrouve au milieu
+            proches = [g for g in GABARITS if g[0] == langue]
+            t2, s2 = remplir(rng, tirage, langue, rng.choice(proches)[1])
+            sep = rng.choice([" ", ". ", "\n", ", ", " w " if langue == "darija" else " "])
+            if texte[-1:] in ".?!؟" and sep in (". ", ", "):
+                sep = " "
+            decalage = len(texte) + len(sep)
+            texte, spans = texte + sep + t2, spans + [[d + decalage, f + decalage, e] for d, f, e in s2]
     for d, f, _ in spans:   # garde-fou : une étiquette ne commence ni ne finit par un espace
         assert texte[d:f].strip() == texte[d:f] and f > d, (texte, d, f)
     return {"texte": texte, "spans": spans}
@@ -603,10 +716,13 @@ def exemple(rng, tirage, part_mots_seuls=0.2, part_avec_nom=0.62):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=10000)
+    ap.add_argument("--n", type=int, default=14000)
     ap.add_argument("--dev", type=int, default=600)
     ap.add_argument("--graine", type=int, default=1)
     ap.add_argument("--dossier", default=str(RACINE / "runs" / "ner"))
+    ap.add_argument("--courts", type=float, default=0.22,
+                    help="part de messages très courts (partie 4). 0 : des messages longs seulement, comme les données du "
+                         "premier modèle (24 décembre 2026)")
     args = ap.parse_args()
 
     rng = random.Random(args.graine)
@@ -618,7 +734,7 @@ if __name__ == "__main__":
     for nom, combien in (("train", args.n), ("dev", args.dev)):
         lignes = []
         while len(lignes) < combien:
-            e = exemple(rng, tirage)
+            e = exemple(rng, tirage, part_courts=args.courts)
             # Un message avec un nom n'apparaît qu'une fois. Un message sans nom peut revenir trois fois :
             # il y a moins de façons de l'écrire, et le modèle doit en voir assez.
             limite = 1 if any(s[2] == "PER" for s in e["spans"]) else 3
@@ -630,4 +746,7 @@ if __name__ == "__main__":
         avec = sum(any(s[2] == "PER" for s in e["spans"]) for e in lignes)
         distincts = len({e["texte"][s[0]:s[1]].lower() for e in lignes for s in e["spans"] if s[2] == "PER"})
         print(f"{nom} : {len(lignes)} messages, {avec} avec un nom ({100 * avec // len(lignes)} %), {distincts} noms différents")
-    print(f"{len(GABARITS)} gabarits, {len(interdits)} mots de noms écartés (jeux de test)")
+        petits = [e for e in lignes if len(e["texte"].split()) <= 3]
+        print(f"   dont {len(petits)} de trois mots au plus : {sum(any(s[2] == 'PER' for s in e['spans']) for e in petits)} avec un nom, "
+              f"{sum(not any(s[2] == 'PER' for s in e['spans']) for e in petits)} sans")
+    print(f"{len(GABARITS)} gabarits, {sum(len(set(c)) for c in COURTS.values())} cadres courts, {len(interdits)} mots de noms écartés (jeux de test)")
