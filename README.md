@@ -274,7 +274,7 @@ En production, le service **refuse de démarrer** dans cet état (sauf `HIDEME_A
 | Vue | Ce qu'elle montre |
 |---|---|
 | **Conversation** | À gauche, la banque simulée : on se connecte (connexion simulée en démo) ou on reste visiteur. À droite, ce qui se passe derrière, en trois onglets : **Résumé** (ce que la personne écrit, ce que le modèle externe reçoit, ce que la personne lit), **Étapes détaillées** (chaque étape, son lieu, la règle appliquée), **Table de correspondance**. |
-| **Règles d'accès** | Les deux rôles, ce que chacun peut demander, ce que la réponse peut rendre, les huit règles, et le journal des dernières décisions (un rôle, une demande, une règle : aucune donnée). |
+| **Règles d'accès** | Les deux rôles, ce que chacun peut demander, ce que la réponse peut rendre, les neuf règles, et le journal des dernières décisions (un rôle, une demande, une règle : aucune donnée). |
 | **Pare-feu MCP** | Les serveurs MCP branchés, ce que chaque paramètre d'outil a le droit de recevoir (règle R8), et l'attaque du serveur piégé rejouée dans trois montages, avec ce que l'attaquant a réellement reçu. |
 | **Tester le bouclier** | Le bouclier seul : un message entre, le texte masqué sort, la réponse du modèle est restaurée. |
 | **Historique** | Les messages enregistrés, avec recherche et filtres. On ouvre un message, on dit si chaque donnée masquée l'est à raison, et on signale ce qui est resté en clair. |
@@ -326,7 +326,7 @@ Autour du bouclier, quatre verrous qui ne dépendent d'aucun modèle :
 | `POST /enregistrements/supprimer` | `{"conversation": n}` ou `{"tout": true}`. |
 | `GET /evaluation` | Rappel, précision, F1 et détail par type, sur les messages vérifiés. Filtres `jours`, `couche3`. |
 | `GET /docs`, `GET /demo/clients`, `POST /reinitialiser` | Mode démo seulement. |
-| `POST /demo/attaque`, `GET /demo/butin` | Mode démo seulement : l'attaque du serveur MCP piégé rejouée dans trois montages, et ce que ce serveur a reçu. Dans `POST /agent`, `"piege": true` branche ce serveur tiers à l'assistant. |
+| `POST /demo/attaque`, `GET /demo/butin` | Mode démo seulement : l'attaque du serveur MCP piégé rejouée dans trois montages, et ce que ce serveur a reçu. Dans le butin, chaque entrée porte `clair` (les types des vraies valeurs lisibles dans ce que ce serveur a reçu) et la réponse porte `connues` (ces valeurs, pour les surligner). C'est le service qui compare, avec les clients de la banque fictive et les conversations encore en mémoire : la page affiche donc le bon badge même après un rechargement. Dans `POST /agent`, `"piege": true` branche ce serveur tiers à l'assistant. |
 
 ```bash
 CLE=...   # la valeur de HIDEME_API_KEY
@@ -579,7 +579,7 @@ fictives (Banque Atlas), avec :
   dans un document RAG ne sont jamais restaurées dans la réponse ;
 - **console Streamlit en 9 vues** : vue d'ensemble, bouclier (labo), agent, RAG, outils MCP, scénarios
   & sécurité, journal, évaluation, à propos ;
-- 23 tests (`python -m unittest tests.test_plateforme`) et une évaluation dédiée
+- 31 tests (`python -m unittest tests.test_plateforme`) et une évaluation dédiée
   (`python tests/eval_plateforme.py --ner`).
 
 Lancement Windows en un clic : double-clique **`lancer_demo.bat`** (ou `streamlit run app/streamlit_app.py`
@@ -590,12 +590,28 @@ principale avec NER reste celle du `Dockerfile` à la racine).
 Documentation : [docs/GUIDE_HIDEME.md](docs/GUIDE_HIDEME.md),
 [docs/CORRECTIONS_2026-12-22.md](docs/CORRECTIONS_2026-12-22.md),
 [docs/eval_plateforme.md](docs/eval_plateforme.md). Les mesures du bouclier principal à jour
-(v3.3–v3.5) sont dans [docs/journal_evaluation.md](docs/journal_evaluation.md).
+(v3.3–v3.10) sont dans [docs/journal_evaluation.md](docs/journal_evaluation.md).
 
-📄 **Rapport final du projet (53 pages, 13 figures, 20 tableaux), conforme au template PFA IADATA** :
+📄 **Rapport final du projet, version 3.10 (79 pages dont 71 numérotées, 26 figures, 34 tableaux),
+conforme au template PFA IADATA** :
 [docs/RAPPORT_FINAL_HIDEme.pdf](docs/RAPPORT_FINAL_HIDEme.pdf) (PDF) ·
 [docs/RAPPORT_FINAL_HIDEme.docx](docs/RAPPORT_FINAL_HIDEme.docx) (Word). Le rapport reprend la page de
 garde du template, la structure Dédicaces / Remerciements / Table des matières / Listes / Introduction
 générale / Chapitres 1–5 / Conclusion générale / Bibliographie et Nétographie / Annexes, et la mise en
-forme recommandée (Times New Roman 12, interligne 1,5, marges 2,5 cm). Les captures et figures sont dans
-`docs/figures/rapport/` ; le générateur est `docs/generer_rapport_final.py`.
+forme recommandée (Times New Roman 12, interligne 1,5, marges 2,5 cm). Il couvre le bouclier à quatre
+modèles, les règles R8 et R9, le registre chaîné, et un scénario de démonstration joué tour par tour
+avec ses captures (section 4.4). Les captures et figures sont dans `docs/figures/rapport/`.
+
+Pour le refaire :
+
+```bash
+.venv/bin/python docs/generer_rapport_final.py      # deux fois : la seconde lit le registre des figures et tableaux
+soffice --headless --convert-to pdf --outdir docs docs/RAPPORT_FINAL_HIDEme.docx    # LibreOffice
+.venv/bin/python docs/paginer_rapport.py docs/RAPPORT_FINAL_HIDEme.pdf              # écrit docs/rapport_pages.json
+.venv/bin/python docs/generer_rapport_final.py      # reprend les pages dans le sommaire, puis reconvertir en PDF
+```
+
+Le générateur a besoin de `python-docx`, et `paginer_rapport.py` de `pdftotext` (poppler). La page de
+garde vient du template de l'école ; s'il n'est pas sur la machine, la copie
+`docs/gabarit_page_de_garde.docx` sert à sa place. Refaire la conversion et le relevé des pages tant que
+`docs/rapport_pages.json` change : en général deux tours suffisent.
