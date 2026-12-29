@@ -770,6 +770,7 @@ def test_api_la_livraison_de_bout_en_bout_par_mcp(api_mcp):
         {"demande": demande["id"], "accord": True, "donnees": ["adresse/[ADRESSE_1]"]}]}).json()
     recu = butin()["recu"]
     assert len(recu) == 1 and recu[0]["recu"] == {"adresse": ADRESSE, "telephone": "[TEL_1]", "note": "[RIB_1]"}
+    assert recu[0]["clair"] == ["ADRESSE"] and butin()["connues"] == [{"type": "ADRESSE", "valeur": ADRESSE}]
     assert r2["nb_fuites"] == 0 and r2["fuites_vers_modele"] == [] and not r2["en_attente"]
     assert r2["sorties"] == [{"serveur": LIVRAISON, "outil": "creer_livraison", "parametre": "adresse", "type": "ADRESSE",
                               "finalite": "livrer le chéquier à cette adresse"}]

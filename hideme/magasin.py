@@ -53,6 +53,12 @@ class Magasin:
         with self._verrou:
             self._donnees.clear()
 
+    def valeurs(self):
+        """Une copie des valeurs encore en mémoire. Ne compte pas comme un accès : rien n'est rajeuni."""
+        with self._verrou:
+            self._nettoyer(time.time())
+            return [valeur for valeur, _ in self._donnees.values()]
+
     def __len__(self):
         with self._verrou:
             self._nettoyer(time.time())

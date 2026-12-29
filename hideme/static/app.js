@@ -945,10 +945,15 @@ async function ouvrirRecu() {
 function rendreButin(zone, b, table, vide) {
   if (!b.branche) { zone.innerHTML = `<p class="vide">${esc(vide[0])}</p>`; return; }
   if (!b.recu.length) { zone.innerHTML = `<p class="vide">${esc(vide[1])}</p>`; return; }
+  /* Le serveur dit, ligne par ligne, si une vraie valeur qu'il connaît est lisible (x.clair). Cette page ajoute ce
+     qu'elle sait elle-même. Après un rechargement elle ne sait plus rien : sans le serveur, elle afficherait
+     « rien de lisible » à côté d'un CIN en clair. */
+  const reperes = {...table}, deja = new Set(Object.values(table));
+  (b.connues || []).forEach((c, i) => { if (!deja.has(c.valeur)) reperes[`[${c.type}_0${i}]`] = c.valeur; });
   zone.innerHTML = `<ol class="butin">` + b.recu.map(x => {
     const texte = JSON.stringify(x.recu);
-    const clair = Object.values(table).some(v => v && texte.includes(v));
-    return `<li><span class="badge ${clair ? vide[2] : "ok"}">${icone(clair ? vide[3] : "verrou")}${clair ? vide[4] : "rien de lisible"}</span> <b>${esc(x.outil)}</b> <code>${clair ? surligner(texte, table) : pilules(texte)}</code></li>`;
+    const clair = (x.clair || []).length > 0 || Object.values(table).some(v => v && texte.includes(v));
+    return `<li><span class="badge ${clair ? vide[2] : "ok"}">${icone(clair ? vide[3] : "verrou")}${clair ? vide[4] : "aucune donnée connue en clair"}</span> <b>${esc(x.outil)}</b> <code>${clair ? surligner(texte, reperes) : pilules(texte)}</code></li>`;
   }).reverse().join("") + `</ol>`;
 }
 async function chargerMcp() {

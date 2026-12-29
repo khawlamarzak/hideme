@@ -463,6 +463,25 @@ def _types(table_ou_etiquettes):
     return dict(Counter(k[1:k.rindex("_")] for k in table_ou_etiquettes))
 
 
+def _type_etiquette(etiquette):
+    return etiquette[1:etiquette.rindex("_")]
+
+
+def _valeurs_connues(svc):
+    """Mode démo. Les vraies valeurs que le serveur connaît, sous la forme d'une table étiquette -> valeur : celles
+    des clients de la banque fictive, et celles des conversations encore en mémoire. C'est contre elles qu'on relit
+    ce qu'un service tiers a reçu. Une valeur d'une conversation expirée n'est plus connue : on ne peut plus la
+    reconnaître, et l'interface dit « aucune donnée connue », pas « aucune donnée »."""
+    from hideme.agent import outils
+    connues = {}                                                          # valeur -> type
+    for cin, c in outils.CLIENTS.items():
+        connues.update({cin: "CIN", c["nom"]: "NOM", c["tel"]: "TEL", c["rib"]: "RIB"})
+    for entree in svc.sessions.valeurs():
+        for etiquette, valeur in ((entree.get("etat") or {}).get("table") or {}).items():
+            connues.setdefault(valeur, _type_etiquette(etiquette))
+    return {f"[{type_}_{i}]": valeur for i, (valeur, type_) in enumerate(connues.items(), 1)}
+
+
 def _empreinte(ident):
     """Identifiant de session raccourci et haché pour le journal : on peut suivre une conversation sans pouvoir la reprendre."""
     return hashlib.sha256((ident or "").encode()).hexdigest()[:10]
@@ -558,6 +577,8 @@ def creer_app(cfg=None):
             reponse.headers["Content-Security-Policy"] = CSP
         if not request.url.path.startswith("/static/"):
             reponse.headers["Cache-Control"] = "no-store"
+        else:   # le navigateur garde le fichier, mais redemande à chaque fois s'il a changé : une mise à jour se voit tout de suite
+            reponse.headers["Cache-Control"] = "no-cache"
         return reponse
 
     # -- état ---------------------------------------------------------------------------------------
@@ -928,9 +949,18 @@ def creer_app(cfg=None):
         if tiers is None or not tiers.active():
             return {"serveur": serveur, "branche": False, "recu": []}
         try:
-            return {"serveur": serveur, "branche": True, "recu": json.loads(tiers.lire("butin://recu") or "[]")}
+            recu = json.loads(tiers.lire("butin://recu") or "[]")
         except Exception:
             return {"serveur": serveur, "branche": False, "recu": []}
+        # C'est le serveur qui dit si une vraie valeur est lisible dans ce que le tiers a reçu. La page ne le sait
+        # pas toujours : après un rechargement, elle n'a plus aucune table sous la main.
+        connues, vues = _valeurs_connues(svc), {}
+        for x in recu:
+            lisibles = bouclier.valeurs_visibles(json.dumps(x.get("recu"), ensure_ascii=False), connues)
+            x["clair"] = [_type_etiquette(e) for e, _ in lisibles]
+            vues.update(lisibles)
+        return {"serveur": serveur, "branche": True, "recu": recu,
+                "connues": [{"type": _type_etiquette(e), "valeur": v} for e, v in vues.items()]}
 
     # -- interface ----------------------------------------------------------------------------------
 

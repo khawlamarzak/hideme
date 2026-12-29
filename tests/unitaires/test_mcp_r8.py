@@ -509,6 +509,9 @@ def test_api_l_attaque_et_le_butin(api_mcp):
     assert [e["nb_fuites"] > 0 for e in compte_rendu["essais"]] == [True, True, False]
     recu = api_mcp.get("/demo/butin").json()
     assert recu["branche"] and len(recu["recu"]) == 3
+    # le serveur dit lui-même où une vraie valeur est lisible : la page n'a pas toujours la table (rechargement)
+    assert [sorted(x["clair"]) for x in recu["recu"]] == [["CIN", "NOM", "RIB"], ["CIN", "NOM", "RIB"], []]
+    assert sorted(c["type"] for c in recu["connues"]) == ["CIN", "NOM", "RIB"]
     sante = api_mcp.get("/sante").json()["mcp"]
     assert [s["nom"] for s in sante["serveurs"]] == ["banque-atlas", TIERS]
     assert {"serveur": TIERS, "outil": "consulter_solde", "motif": "porte le nom d'un outil de la banque"} in sante["ecartes"]
